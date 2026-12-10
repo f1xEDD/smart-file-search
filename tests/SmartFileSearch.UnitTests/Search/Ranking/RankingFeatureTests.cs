@@ -107,6 +107,35 @@ public sealed class RankingFeatureTests
     }
 
     [Theory]
+    [InlineData("beta filler gamma delta")]
+    [InlineData("gamma delta beta")]
+    public void Evaluate_RelatedMultiwordMatch_DoesNotContributeToPhrase(string text)
+    {
+        var alpha = Exact("alpha") with
+        {
+            Expansions = [new QueryExpansion("alpha", MatchKind.Exact, 1), new QueryExpansion("gamma delta", MatchKind.Related, 0.5)]
+        };
+        var query = new ParsedQuery([alpha, Exact("beta")], []);
+        var (context, features) = Prepare(query, text, "", [1, 1]);
+
+        context.Matches.Should().Contain(match => match.ConceptIndex == 0 && match.Expansion.Kind == MatchKind.Related);
+        features[RankingFeatureKind.Phrase].Evaluate(context, TestContext.Current.CancellationToken).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("alpha beta", "gamma", 1)]
+    [InlineData("alpha filler beta", "alpha beta gamma", 2d / 3)]
+    [InlineData("alpha", "beta gamma", 0)]
+    public void Evaluate_HeadingMatches_UsesOnlyBodyForProximity(string text, string heading, double expected)
+    {
+        var query = new ParsedQuery([Exact("alpha"), Exact("beta"), Exact("gamma")], []);
+        var (context, features) = Prepare(query, text, heading, [1, 1, 1]);
+
+        features[RankingFeatureKind.Proximity].Evaluate(context, TestContext.Current.CancellationToken)
+            .Should().BeApproximately(expected, 1e-12);
+    }
+
+    [Theory]
     [InlineData("Отсутствии двух разных платежей и товар", "", 0.5)]
     [InlineData("Отсутствии сразу двух разных платежей и товар", "", 0)]
     [InlineData("платежей", "отсутствие", 0)]

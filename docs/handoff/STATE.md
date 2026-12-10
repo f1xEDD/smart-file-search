@@ -31,10 +31,12 @@
 | T6 | review d0a8ae0: 0 BLOCKER/3 MAJOR/6 MINOR → done, PR #5 merged (main f6a2fc9; демо без диагностик). Handoff T7/T8: маркеры отрицания сравнивать по лемме; кэшировать ThesaurusIndex по снимку | feature/t06-thesaurus | |
 | T5 | implemented c7d13cb (379 tests; 1500 pages 20.8 s, 277 MiB, index 2.6×); review 0 BLOCKER/2 MAJOR/9 MINOR → rounds 1+2 done (7cf0b7b; 446 tests; schema v2; RU 0.86×, EN 0.61×; 1500 pages 27.8 s) → PR #6: ubuntu CI упал на 2 межпроцессных тестах (дочерний процесс через xUnit-сборку) → done, PR #6 merged (main c2890aa). Round 3 нашёл shared lock Lucene.NET на Unix → исправлено | feature/t05-index (worktree t3-8dd2fda2...) | |
 | T7 | implemented 2680d67 (496 tests; p95 подготовки 4.2 мс); review 0 BLOCKER/4 MAJOR/7 MINOR/5 SUGG → done, PR #7 merged (main 77b2c2d; 525 tests; 24 опечатки p95 48 мс — следить в T9 bench) | feature/t07-query (shared checkout) | |
-| T8 | implemented (576 tests; AC-06 rank 2; search p95 96 мс); independent review in progress | feature/t08-ranking | |
+| T8 | implemented d0261f4 (576 tests; search p95 96 мс); review 0 BLOCKER/3 MAJOR/4 MINOR → round 1 done (p95 158 мс); жёсткий AC-06 (8 отвлекающих) — ранг 9, перефразировка «деньги списали…» — пусто → перенесено в калибровку T9/C1 (round 2 done: Ac06CalibrationTests; 595 tests) → PR. Для C1: бонус отрицания 0.05 слишком слаб, чтобы отличать «выдан» от «не выдан» | feature/t08-ranking | |
 | T9–T20 | not started | — | T9 ждёт T8; затем Checkpoint C1 |
 
 ## Правила, которые нельзя терять
+
+- **Не переходить к Phase 2 (T10+) автоматически** — только по явной команде пользователя (2026-12-10), даже после прохождения C1.
 
 - Код пишет только Codex (`gpt-6.2-sol`); Claude — спецификации, планы, ревью.
 - Запрещены модели Sonnet и `*astra*`. Не более 3 итераций исправлений на цикл ревью.

@@ -125,12 +125,12 @@ public sealed class QueryPipelineTests
             new SearchQuery(NaturalQuestion), snapshot, token);
 
         result.Query.Concepts.Select(concept => (concept.Original, concept.IsNegated)).Should()
-            .Equal(("оплата", false), ("прошла", false), ("товар", false), ("не был выдан", true));
+            .Equal(("оплата", false), ("прошла", false), ("товар", false), ("выдан", true));
         result.Query.Concepts[0].Expansions.Should().Contain(form => form.Term == "платёж" && form.Kind == MatchKind.Synonym);
         result.Query.Concepts[1].Expansions.Should().Contain(form => form.Term == "проведение" && form.Kind == MatchKind.Related);
         result.Query.Concepts[2].Expansions.Should().Contain(form => form.Term == "продукция" && form.Kind == MatchKind.Synonym);
         result.Query.Concepts[3].Expansions.Should().Contain(form =>
-            form.Term == "отсутствие выдачи" && form.Kind == MatchKind.Related);
+            form.Term == "невыдача" && form.Kind == MatchKind.Related);
         result.NegationMarkers.Markers.Should().Contain("отсутствие");
         result.Candidates.ConceptIdfWeights.Should().HaveCount(4).And.OnlyContain(weight => weight > 0);
         result.Candidates.Candidates.Should().Contain(hit => hit.Fragment.Text == NaturalAnswer);

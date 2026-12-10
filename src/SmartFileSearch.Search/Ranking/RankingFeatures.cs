@@ -2,7 +2,7 @@ using SmartFileSearch.Core.Search;
 
 namespace SmartFileSearch.Search.Ranking;
 
-internal sealed class RankingFeatures(MatchEvidence evidence, int negationWindow)
+internal sealed class RankingFeatures(MatchEvidence evidence, int negationWindow, double? coverageWeightTotal = null)
 {
     public readonly record struct Feature(RankingFeatureKind Kind, RankingFeatures Features) : IRankingFeature
     {
@@ -39,7 +39,7 @@ internal sealed class RankingFeatures(MatchEvidence evidence, int negationWindow
             }
         }
 
-        return Fraction(weighted, context.ConceptIdfWeights.Sum());
+        return Fraction(weighted, coverageWeightTotal ?? context.ConceptIdfWeights.Sum());
     }
 
     private static double Heading(RankingContext context)
@@ -64,8 +64,10 @@ internal sealed class RankingFeatures(MatchEvidence evidence, int negationWindow
 
     private double Phrase(RankingContext context, CancellationToken cancellationToken)
     {
-        if (_evidence.Occurrences.Any(occurrence => occurrence.Match.Expansion.Kind == MatchKind.Phrase ||
-            occurrence.EndPosition > occurrence.Match.TokenPosition))
+        if (_evidence.Occurrences.Any(occurrence =>
+            IsOwnForm(occurrence.Match.Expansion.Kind) &&
+            (context.Query.Concepts[occurrence.Match.ConceptIndex].Kind == ConceptKind.Phrase ||
+             occurrence.EndPosition > occurrence.Match.TokenPosition)))
         {
             return 1;
         }
@@ -76,10 +78,12 @@ internal sealed class RankingFeatures(MatchEvidence evidence, int negationWindow
             return 0;
         }
 
-        var starts = _evidence.Occurrences.Select(occurrence =>
+        var eligible = _evidence.Occurrences.Where(occurrence =>
+            IsOwnForm(occurrence.Match.Expansion.Kind) || occurrence.Match.Expansion.Kind == MatchKind.Typo);
+        var starts = eligible.Select(occurrence =>
             (occurrence.Match.ConceptIndex, occurrence.Match.TokenPosition, occurrence.Match.InHeading)).ToHashSet();
         var found = new bool[pairCount];
-        foreach (var occurrence in _evidence.Occurrences)
+        foreach (var occurrence in eligible)
         {
             cancellationToken.ThrowIfCancellationRequested();
             int index = occurrence.Match.ConceptIndex;
@@ -92,44 +96,40 @@ internal sealed class RankingFeatures(MatchEvidence evidence, int negationWindow
         return (double)found.Count(value => value) / pairCount;
     }
 
+    private static bool IsOwnForm(MatchKind kind) => kind is MatchKind.Exact or MatchKind.Morphological or MatchKind.Phrase;
+
     private double Proximity(CancellationToken cancellationToken)
     {
-        int matched = _evidence.Best.Count(occurrence => occurrence.HasValue);
+        var body = _evidence.Occurrences.Where(occurrence => !occurrence.Match.InHeading);
+        int matched = body.Select(occurrence => occurrence.Match.ConceptIndex).Distinct().Count();
         if (matched < 2)
         {
             return 0;
         }
 
-        int width = Math.Min(MinimumWindow(inHeading: false), MinimumWindow(inHeading: true));
-        return width == int.MaxValue ? 0 : Math.Min(1, (double)matched / width);
-
-        int MinimumWindow(bool inHeading)
+        // Sweeping by end position, the latest start per concept maximizes the window's left edge.
+        int[] latestStarts = new int[_evidence.Best.Length];
+        Array.Fill(latestStarts, -1);
+        int found = 0;
+        int minimum = int.MaxValue;
+        foreach (var occurrence in body.OrderBy(occurrence => occurrence.EndPosition))
         {
-            // Sweeping by end position, the latest start per concept maximizes the window's left edge.
-            int[] latestStarts = new int[_evidence.Best.Length];
-            Array.Fill(latestStarts, -1);
-            int found = 0;
-            int minimum = int.MaxValue;
-            foreach (var occurrence in _evidence.Occurrences.Where(occurrence => occurrence.Match.InHeading == inHeading)
-                .OrderBy(occurrence => occurrence.EndPosition))
+            cancellationToken.ThrowIfCancellationRequested();
+            int index = occurrence.Match.ConceptIndex;
+            found += latestStarts[index] == -1 ? 1 : 0;
+            latestStarts[index] = Math.Max(latestStarts[index], occurrence.Match.TokenPosition);
+            if (found == matched)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                int index = occurrence.Match.ConceptIndex;
-                found += latestStarts[index] == -1 ? 1 : 0;
-                latestStarts[index] = Math.Max(latestStarts[index], occurrence.Match.TokenPosition);
-                if (found == matched)
+                int left = latestStarts.Where(start => start >= 0).Min();
+                minimum = Math.Min(minimum, occurrence.EndPosition - left + 1);
+                if (minimum <= matched)
                 {
-                    int left = latestStarts.Where(start => start >= 0).Min();
-                    minimum = Math.Min(minimum, occurrence.EndPosition - left + 1);
-                    if (minimum <= matched)
-                    {
-                        break;
-                    }
+                    return 1;
                 }
             }
-
-            return minimum;
         }
+
+        return (double)matched / minimum;
     }
 
     private double Negation(RankingContext context, CancellationToken cancellationToken)

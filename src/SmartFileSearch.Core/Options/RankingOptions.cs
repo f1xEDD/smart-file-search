@@ -9,6 +9,9 @@ public sealed class RankingOptions
     /// <summary>Weight of concept coverage.</summary>
     public double CoverageWeight { get; set; } = 0.35;
 
+    /// <summary>Scales the coverage denominator's IDF for a concept absent from the indexed document.</summary>
+    public double UnmatchedConceptWeight { get; set; } = 1.0;
+
     /// <summary>Weight of phrase matches.</summary>
     public double PhraseWeight { get; set; } = 0.10;
 
@@ -33,6 +36,7 @@ public sealed class RankingOptions
         var errors = new List<string>();
         OptionValidation.CheckUnitInterval(Bm25Weight, nameof(Bm25Weight), errors);
         OptionValidation.CheckUnitInterval(CoverageWeight, nameof(CoverageWeight), errors);
+        OptionValidation.CheckUnitInterval(UnmatchedConceptWeight, nameof(UnmatchedConceptWeight), errors);
         OptionValidation.CheckUnitInterval(PhraseWeight, nameof(PhraseWeight), errors);
         OptionValidation.CheckUnitInterval(ProximityWeight, nameof(ProximityWeight), errors);
         OptionValidation.CheckUnitInterval(HeadingWeight, nameof(HeadingWeight), errors);

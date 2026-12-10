@@ -15,14 +15,15 @@ public sealed class SearchEngine : ISearchEngine
     private readonly QueryPipeline _pipeline;
     private readonly FragmentRanker _ranker;
 
-    public SearchEngine(LuceneDocumentIndex index, IThesaurusProvider thesaurus, SearchOptions? options = null)
+    public SearchEngine(LuceneDocumentIndex index, IThesaurusProvider thesaurus, SearchOptions? options = null,
+        ChunkingOptions? chunking = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(thesaurus);
         options ??= new SearchOptions();
         _thesaurus = thesaurus;
         _pipeline = new QueryPipeline(index, options);
-        _ranker = new FragmentRanker(options);
+        _ranker = new FragmentRanker(options, chunking);
     }
 
     public async Task<SearchResponse> SearchAsync(Guid documentId, SearchQuery query, CancellationToken cancellationToken)

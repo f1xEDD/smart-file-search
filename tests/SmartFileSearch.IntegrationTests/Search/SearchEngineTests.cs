@@ -1,7 +1,9 @@
 using AwesomeAssertions;
 using SmartFileSearch.Core.Extraction;
 using SmartFileSearch.Core.Fragments;
+using SmartFileSearch.Core.Options;
 using SmartFileSearch.Core.Search;
+using SmartFileSearch.Fixtures;
 using SmartFileSearch.IntegrationTests.Indexing;
 using SmartFileSearch.Search.Engine;
 using SmartFileSearch.Search.Thesaurus;
@@ -9,12 +11,8 @@ using Xunit;
 
 namespace SmartFileSearch.IntegrationTests.Search;
 
-public sealed class SearchEngineTests(ITestOutputHelper output)
+public sealed class SearchEngineTests
 {
-    private const string NaturalQuestion = "Что происходит, если оплата прошла, но товар не был выдан?";
-    private const string NaturalAnswer =
-        "При успешном проведении платежа и отсутствии фактической выдачи продукции инициируется возврат денежных средств";
-
     [Fact]
     [Trait("AC", "AC-06")]
     public async Task SearchAsync_NaturalQuestionWithDemoDictionary_RanksAnswerInTopThree()
@@ -22,29 +20,41 @@ public sealed class SearchEngineTests(ITestOutputHelper output)
         using var fixture = new IndexTestLibrary();
         using var provider = DemoProvider();
         var token = TestContext.Current.CancellationToken;
-        Guid id = await PublishAsync(fixture, token,
-            "Эквайринг банковских карт обслуживает платёжный терминал.",
-            "Оплата прошла успешно, терминал сформировал кассовый чек.",
-            "Выдача продукции со склада проводится после инвентаризации.",
-            "При списании денег банк проверяет реквизиты карты покупателя.",
-            "После успешной транзакции клиент получает электронный чек.",
-            NaturalAnswer,
-            "Если товар закончился, торговый автомат передаёт сигнал оператору.",
-            "Проведение платежа подтверждается регистрацией операции в терминале.",
-            "Новый товар был выдан со склада по накладной.",
-            "При отсутствии выдачи оператор проверяет датчик контейнера.",
-            "Платёж отменяется при истечении времени ожидания.",
-            "В пункте выдачи проверяют комплектность продукции и упаковку.",
-            "При оплате банковской картой сумма списывается со счёта.");
+        Guid id = await PublishAsync(fixture, token, Ac06Corpus.CreateOriginal());
 
         var engine = new SearchEngine(fixture.Index, provider);
-        var response = await engine.SearchAsync(id, new SearchQuery(NaturalQuestion), token);
+        var response = await engine.SearchAsync(id,
+            new SearchQuery(Ac06Corpus.Question, Sensitivity: SearchSensitivity.Medium), token);
 
-        int rank = Array.FindIndex(response.Results.ToArray(), result => result.Text == NaturalAnswer) + 1;
-        output.WriteLine($"AC-06: target rank {rank}, {response.Results.Length} results.");
+        int rank = Array.FindIndex(response.Results.ToArray(), result => result.Text == Ac06Corpus.Answer) + 1;
         rank.Should().BeInRange(1, 3);
         response.Results[rank - 1].Explanation.ConceptMatches.Should().Contain(
             match => match.MatchedForm == "платежа" && match.Kind == MatchKind.Synonym);
+    }
+
+    [Theory]
+    [InlineData("оплата qzxvjkpw", 1.0, false)]
+    [InlineData("оплата qzxvjkpw", 0.0, true)]
+    [InlineData("оплата товар", 0.0, false)]
+    public async Task SearchAsync_UnmatchedConceptWeight_OnlyDiscountsConceptsAbsentAcrossAllVariants(
+        string text, double unmatchedWeight, bool found)
+    {
+        using var fixture = new IndexTestLibrary();
+        using var provider = DemoProvider();
+        var token = TestContext.Current.CancellationToken;
+        Guid id = await PublishAsync(fixture, token, "Оплата оплата оплата.", "Продукция.");
+        var options = new SearchOptions { CandidateCount = 1, Ranking = new() { UnmatchedConceptWeight = unmatchedWeight } };
+        var engine = new SearchEngine(fixture.Index, provider, options);
+
+        var response = await engine.SearchAsync(id, new SearchQuery(text, Sensitivity: SearchSensitivity.High), token);
+
+        response.NoRelevantResults.Should().Be(!found);
+        if (found)
+        {
+            var explanation = response.Results.Should().ContainSingle().Which.Explanation;
+            explanation.CoverageContribution.Should().Be(options.Ranking.CoverageWeight);
+            explanation.ConceptMatches.Should().ContainSingle().Which.Contribution.Should().Be(explanation.CoverageContribution);
+        }
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using Lucene.Net.Index;
+using Lucene.Net.Search;
 using SmartFileSearch.Core.Options;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Core.Thesaurus;
@@ -74,11 +75,35 @@ public sealed class QueryPipeline
                 long selectionStart = Stopwatch.GetTimestamp();
                 IndexCandidates candidates = LuceneDocumentIndex.SelectCandidates(snapshot, documentId, expanded,
                     query.Mode, _options.CandidateCount, _options, cancellationToken);
-                return (new QueryCandidateSelection(expanded, candidates, markers), parsingTime,
+                var selection = new QueryCandidateSelection(expanded, candidates, markers);
+                double unmatchedWeight = _options.Ranking.UnmatchedConceptWeight;
+                if (unmatchedWeight != 1 && !candidates.Candidates.IsEmpty)
+                {
+                    selection = selection with { CoverageWeightTotal = GetCoverageWeightTotal(snapshot.Searcher, expanded,
+                        query.Mode, candidates.ConceptIdfWeights, unmatchedWeight, cancellationToken) };
+                }
+
+                return (selection, parsingTime,
                     Stopwatch.GetElapsedTime(expansionStart, selectionStart),
                     Stopwatch.GetElapsedTime(snapshotStart, expansionStart) + Stopwatch.GetElapsedTime(selectionStart));
             }, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
+
+    private double GetCoverageWeightTotal(IndexSearcher searcher, ParsedQuery query, SearchMode mode,
+        ImmutableArray<double> weights, double unmatchedWeight, CancellationToken cancellationToken)
+    {
+        double total = 0;
+        for (int i = 0; i < query.Concepts.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Inspect the whole index, independent of the top-N limit and of other concepts or exclusions.
+            var conceptQuery = CandidateQuery.Build(new ParsedQuery([query.Concepts[i]], []), mode, _options, cancellationToken);
+            bool present = searcher.Search(conceptQuery, 1).TotalHits > 0;
+            total += weights[i] * (present ? 1 : unmatchedWeight);
+        }
+
+        return total;
+    }
 
     internal ParsedQuery Expand(ExpansionContext context, ParsedQuery parsed, IndexReader? reader,
         CancellationToken cancellationToken)

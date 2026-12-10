@@ -104,6 +104,71 @@ public sealed class FragmentRankerTests
     }
 
     [Fact]
+    [Trait("AC", "AC-28")]
+    public void Rank_ChainOfTouchingNeighbors_MergesOnlyPairs()
+    {
+        const string text = "alpha ";
+        var candidates = Enumerable.Range(0, 5)
+            .Select(i => Candidate(i, text, start: i * text.Length, next: i < 4 ? i + 1 : null));
+
+        var results = Rank([Exact("alpha")], [.. candidates]);
+
+        results.Select(result => string.Join(",", result.FragmentIds)).Should().Equal("0,1", "2,3", "4");
+        results.Select(result => result.Text).Should().Equal(text + text, text + text, text);
+    }
+
+    [Theory]
+    [InlineData(11, false)]
+    [InlineData(12, true)]
+    [Trait("AC", "AC-28")]
+    public void Rank_TouchingNeighbors_RespectsConfiguredMaximumLength(int maxChars, bool merged)
+    {
+        var results = Rank([Exact("alpha")], [Candidate(0, "alpha ", next: 1), Candidate(1, "alpha.", start: 6)],
+            chunking: new ChunkingOptions { MaxChars = maxChars });
+
+        results.Select(result => result.Text).Should().Equal(merged ? ["alpha alpha."] : ["alpha ", "alpha."]);
+    }
+
+#if !DEBUG
+    [Fact]
+    [Trait("AC", "AC-28")]
+    public void Rank_NeighborWithInconsistentOffsetLength_LeavesBothTextsIntact()
+    {
+        var first = Candidate(0, "alpha", next: 1);
+        first = first with { Fragment = first.Fragment with { Location = new SourceLocation(0, 6) } };
+
+        var results = Rank([Exact("alpha")], [first, Candidate(1, "alpha!", 6)]);
+
+        results.Select(result => result.FragmentIds.Single()).Should().Equal(0, 1);
+        results.Select(result => result.Text).Should().Equal("alpha", "alpha!");
+    }
+#endif
+
+    [Fact]
+    [Trait("AC", "AC-18")]
+    [Trait("AC", "AC-28")]
+    public void Rank_MergedNeighbors_UnionsBestConceptMatchesAndUsesTheirCoverageForTier()
+    {
+        var gamma = Exact("gamma") with
+        {
+            Expansions = [new QueryExpansion("gamma", MatchKind.Exact, 1), new QueryExpansion("delta", MatchKind.Related, 0.5)]
+        };
+        var first = Candidate(0, "alpha delta ");
+        var next = Candidate(1, "beta gamma.", start: first.Fragment.Text.Length, bm25: 0.1);
+        var separate = Rank([Exact("alpha"), Exact("beta"), gamma], [first, next]);
+        var linked = first with { Fragment = first.Fragment with { NextId = 1 } };
+
+        var merged = Rank([Exact("alpha"), Exact("beta"), gamma], [linked, next]).Should().ContainSingle().Which;
+
+        separate[0].RelevanceTier.Should().Be(RelevanceTier.Medium);
+        merged.Score.Should().Be(separate[0].Score);
+        merged.RelevanceTier.Should().Be(RelevanceTier.High);
+        merged.Explanation.ConceptMatches.Select(match => (match.ConceptIndex, match.MatchedForm, match.Kind)).Should()
+            .Equal((0, "alpha", MatchKind.Exact), (1, "beta", MatchKind.Exact), (2, "gamma", MatchKind.Exact));
+        merged.Explanation.CoverageContribution.Should().BeApproximately(0.35, 1e-12);
+    }
+
+    [Fact]
     public void Rank_BestRelativeScoreAndCoverage_AssignsThreeTiers()
     {
         var results = Rank([Exact("alpha"), Exact("beta"), Exact("gamma")],
@@ -115,6 +180,27 @@ public sealed class FragmentRankerTests
             Bm25Only());
 
         results.Select(result => result.RelevanceTier).Should().Equal(RelevanceTier.High, RelevanceTier.Medium, RelevanceTier.Low);
+    }
+
+    [Fact]
+    public void Rank_ZeroBestScore_DoesNotAwardTierForCoverageAlone()
+    {
+        var result = Rank([Exact("alpha")], [Candidate(0, "alpha", bm25: 0)], Bm25Only()).Should().ContainSingle().Which;
+
+        result.Score.Should().Be(0);
+        result.RelevanceTier.Should().Be(RelevanceTier.Low);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-09")]
+    public void Rank_DenseRepeatOfOneConcept_PrefersSnippetWithBothConcepts()
+    {
+        const string expected = "Оплата прошла успешно, и чек отправлен покупателю.";
+        const string text = "Оплата оплата оплата. Терминал работает. Склад закрыт. Ведётся журнал. " + expected;
+
+        var result = Rank([Exact("оплата"), Exact("чек")], [Candidate(0, text)]).Should().ContainSingle().Which;
+
+        result.Text[result.SnippetRange.Start..result.SnippetRange.End].Should().Be(expected);
     }
 
     [Fact]
@@ -145,11 +231,11 @@ public sealed class FragmentRankerTests
             null, next, 0), bm25);
 
     private static ImmutableArray<SearchResult> Rank(ImmutableArray<Concept> concepts, ImmutableArray<IndexCandidate> candidates,
-        SearchOptions? options = null, SearchQuery? query = null)
+        SearchOptions? options = null, SearchQuery? query = null, ChunkingOptions? chunking = null)
     {
         var selection = new QueryCandidateSelection(new ParsedQuery(concepts, []),
             new IndexCandidates(candidates, [.. concepts.Select(_ => 1d)]), new NegationMarkers(null, []));
-        return new FragmentRanker(options ?? new SearchOptions()).Rank(selection, query ?? new SearchQuery("test"),
+        return new FragmentRanker(options ?? new SearchOptions(), chunking).Rank(selection, query ?? new SearchQuery("test"),
             TestContext.Current.CancellationToken);
     }
 }

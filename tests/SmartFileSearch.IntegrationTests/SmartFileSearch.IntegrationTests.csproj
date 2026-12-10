@@ -18,6 +18,7 @@
     <ProjectReference Include="../SmartFileSearch.TestLockHolder/SmartFileSearch.TestLockHolder.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../fixtures/Ac06Corpus.cs" Link="Fixtures/Ac06Corpus.cs" />
     <Compile Include="../fixtures/PdfFixture.cs" Link="Fixtures/PdfFixture.cs" />
   </ItemGroup>
 </Project>

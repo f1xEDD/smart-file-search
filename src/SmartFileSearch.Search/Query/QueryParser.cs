@@ -123,20 +123,14 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
                 if (!explicitlyExcluded && QueryNegation.IsParticle(token.Term))
                 {
                     negateNext = true;
-                    int last = FindLongestTerm(i, startsWithParticle: true);
-                    if (last > i)
-                    {
-                        AddDictionaryTerm(i, last);
-                        i = last;
-                    }
-
                     continue;
                 }
 
                 bool contraction = token.Kind == TokenKind.Word && positions[i].HasNotAlternative &&
                     (original.EndsWith("n't", StringComparison.OrdinalIgnoreCase) ||
                      original.EndsWith("n’t", StringComparison.OrdinalIgnoreCase));
-                if (!includeStopWords && !explicitlyExcluded && StopWords.IsStopWord(token.Term, token.Language))
+                bool stopWord = !explicitlyExcluded && QueryStopWords.Contains(token);
+                if (stopWord && (!includeStopWords || negateNext || contraction))
                 {
                     hadStopWords = true;
                     negateNext |= contraction;
@@ -183,15 +177,15 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
                     .Select(position => position.Token.Term)));
             }
 
-            int FindLongestTerm(int first, bool startsWithParticle = false)
+            int FindLongestTerm(int first)
             {
-                if (query.Mode != SearchMode.Smart || first + 1 == positions.Count)
+                var head = positions[first].Token;
+                if (query.Mode != SearchMode.Smart || first + 1 == positions.Count || QueryNegation.IsParticle(head.Term))
                 {
                     return first;
                 }
 
                 index ??= ThesaurusIndex.ForSnapshot(thesaurus, cancellationToken);
-                var head = positions[first].Token;
                 if (index.MaxTermTokens < 2 || !index.HasTermStartingWith(head.Term))
                 {
                     return first;
@@ -206,7 +200,7 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
                     var next = positions[j].Token;
                     if (!HasWhitespaceBetween(text, previous, next) || positions[j].HasNotAlternative ||
                         text.AsSpan(next.StartOffset, next.EndOffset - next.StartOffset).SequenceEqual("NOT") ||
-                        (!startsWithParticle && QueryNegation.IsParticle(next.Term)))
+                        QueryNegation.IsParticle(next.Term))
                     {
                         break;
                     }

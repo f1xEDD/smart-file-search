@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Text;
 using SmartFileSearch.Core.Extraction;
 using SmartFileSearch.Core.Search;
@@ -9,7 +10,7 @@ namespace SmartFileSearch.Search.Ranking;
 internal static class ResultAssembler
 {
     public static ImmutableArray<SearchResult> Assemble(List<RankedFragment> relevant, FragmentMatcher matcher,
-        double dedupOverlap, int maxResults, CancellationToken cancellationToken)
+        double dedupOverlap, int maxMergedChars, int maxResults, CancellationToken cancellationToken)
     {
         var distinct = new List<RankedFragment>();
         foreach (var fragment in relevant.OrderByDescending(fragment => SortScore(fragment.Score))
@@ -26,7 +27,7 @@ internal static class ResultAssembler
         foreach (var fragment in distinct.OrderBy(fragment => fragment.Fragment.FragmentId))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (groups.Count == 0 || !groups[^1].TryAppend(fragment))
+            if (groups.Count == 0 || !groups[^1].TryAppend(fragment, maxMergedChars))
             {
                 groups.Add(new ResultGroup(fragment));
             }
@@ -42,7 +43,7 @@ internal static class ResultAssembler
             groups = [.. groups.SelectMany(group => group.PreserveExclusions(matcher, cancellationToken))];
         }
 
-        double best = groups.Max(group => group.Winner.Score);
+        double best = Math.Max(groups.Max(group => group.Winner.Score), 1e-9);
         return [.. groups.OrderByDescending(group => SortScore(group.Winner.Score)).ThenBy(group => group.FirstId)
             .Take(maxResults).Select(group => group.Build(best, cancellationToken))];
     }
@@ -60,7 +61,7 @@ internal static class ResultAssembler
         score >= 0.8 * best && coverage >= 0.67 ? RelevanceTier.High :
         score >= 0.5 * best && coverage >= 0.5 ? RelevanceTier.Medium : RelevanceTier.Low;
 
-    private static TextRange SelectSnippet(string text, TextRange[] hits, CancellationToken cancellationToken)
+    private static TextRange SelectSnippet(string text, ConceptHit[] hits, CancellationToken cancellationToken)
     {
         var sentences = SentenceSplitter.Split(text).ToArray();
         if (sentences.Length == 0)
@@ -71,12 +72,14 @@ internal static class ResultAssembler
         int bestStart = sentences[0].Start.Value;
         int bestEnd = sentences[0].End.Value;
         int bestCount = 0;
+        int bestConceptCount = 0;
         int firstHit = 0;
+        var concepts = new HashSet<int>();
         for (int i = 0; i < sentences.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             int start = sentences[i].Start.Value;
-            while (firstHit < hits.Length && hits[firstHit].Start < start)
+            while (firstHit < hits.Length && hits[firstHit].Range.Start < start)
             {
                 firstHit++;
             }
@@ -85,16 +88,26 @@ internal static class ResultAssembler
             {
                 int end = sentences[j].End.Value;
                 int count = 0;
-                for (int hit = firstHit; hit < hits.Length && hits[hit].Start < end; hit++)
+                TextRange? previous = null;
+                concepts.Clear();
+                for (int hit = firstHit; hit < hits.Length && hits[hit].Range.Start < end; hit++)
                 {
-                    count += hits[hit].End <= end ? 1 : 0;
+                    var (conceptIndex, range) = hits[hit];
+                    if (range.End <= end)
+                    {
+                        concepts.Add(conceptIndex);
+                        count += range == previous ? 0 : 1;
+                        previous = range;
+                    }
                 }
 
                 long density = (long)count * (bestEnd - bestStart);
                 long bestDensity = (long)bestCount * (end - start);
-                if (density > bestDensity || (density == bestDensity && count > bestCount))
+                if (concepts.Count > bestConceptCount || (concepts.Count == bestConceptCount &&
+                    (density > bestDensity || (density == bestDensity && count > bestCount))))
                 {
                     (bestStart, bestEnd, bestCount) = (start, end, count);
+                    bestConceptCount = concepts.Count;
                 }
             }
         }
@@ -131,12 +144,22 @@ internal static class ResultAssembler
         public int FirstId => _fragments[0].Fragment.FragmentId;
         public RankedFragment Winner { get; private set; } = first;
 
-        public bool TryAppend(RankedFragment next)
+        public bool TryAppend(RankedFragment next, int maxMergedChars)
         {
-            var previous = _fragments[^1].Fragment;
-            if (previous.NextId != next.Fragment.FragmentId ||
-                next.Fragment.Location.CharStart > previous.Location.CharEnd ||
-                next.Fragment.Location.CharStart < previous.Location.CharStart)
+            var firstFragment = _fragments[0].Fragment;
+            var nextFragment = next.Fragment;
+            var left = firstFragment.Location;
+            var right = nextFragment.Location;
+            if (_fragments.Count != 1 || firstFragment.NextId != nextFragment.FragmentId ||
+                right.CharStart > left.CharEnd || right.CharStart < left.CharStart)
+            {
+                return false;
+            }
+
+            bool consistentLengths = firstFragment.Text.Length == left.CharEnd - left.CharStart &&
+                nextFragment.Text.Length == right.CharEnd - right.CharStart;
+            Debug.Assert(consistentLengths, "Fragment text length must match its source offsets before merging.");
+            if (!consistentLengths || Math.Max(left.CharEnd, right.CharEnd) - left.CharStart > maxMergedChars)
             {
                 return false;
             }
@@ -188,15 +211,33 @@ internal static class ResultAssembler
                     [.. locations.SelectMany(item => item.Regions).Distinct()]);
             }
 
-            TextRange[] hits = [.. _fragments.SelectMany(fragment =>
+            ConceptHit[] hits = [.. _fragments.SelectMany(fragment =>
             {
                 int shift = checked((int)(fragment.Fragment.Location.CharStart - start));
-                return fragment.Highlights.Select(hit => new TextRange(hit.Start + shift, hit.End + shift));
-            }).Distinct().OrderBy(hit => hit.Start).ThenBy(hit => hit.End)];
+                return fragment.Hits.Select(hit => new ConceptHit(hit.ConceptIndex,
+                    new TextRange(hit.Range.Start + shift, hit.Range.End + shift)));
+            }).Distinct().OrderBy(hit => hit.Range.Start).ThenBy(hit => hit.Range.End)];
+
+            var concepts = Winner.Concepts;
+            var explanation = Winner.Explanation;
+            double coverage = Winner.Coverage;
+            if (_fragments.Count == 2)
+            {
+                var other = ReferenceEquals(Winner, _fragments[0]) ? _fragments[1] : _fragments[0];
+                concepts = [.. concepts.Concat(other.Concepts)
+                    .OrderByDescending(concept => concept.MatchWeight).ThenBy(concept => concept.Match.Kind)
+                    .DistinctBy(concept => concept.Match.ConceptIndex).OrderBy(concept => concept.Match.ConceptIndex)];
+                coverage = concepts.Sum(concept => concept.Coverage);
+                // The group keeps the winner's score and reports the coverage of the union.
+                explanation = explanation with { CoverageContribution = concepts.Sum(concept => concept.Match.Contribution) };
+            }
+
+            explanation = explanation with { ConceptMatches = [.. concepts.Select(concept => concept.Match)] };
 
             return new SearchResult([.. _fragments.Select(fragment => fragment.Fragment.FragmentId)], text,
-                SelectSnippet(text, hits, cancellationToken), MergeHighlights(hits), location, section, Winner.Score,
-                GetTier(Winner.Score, Winner.Coverage, best), Winner.Explanation);
+                SelectSnippet(text, hits, cancellationToken),
+                MergeHighlights([.. hits.Select(hit => hit.Range).Distinct()]), location, section, Winner.Score,
+                GetTier(Winner.Score, coverage, best), explanation);
         }
 
         private string GetText(CancellationToken cancellationToken)
