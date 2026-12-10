@@ -27,11 +27,12 @@ internal sealed class PdfFixture : IDisposable
         string text, double y, double x = 48, double size = 11) =>
         page.AddText(text, size, new PdfPoint(x, y), font);
 
-    public static void AddScanPage(PdfDocumentBuilder builder)
+    public static PdfPageBuilder AddScanPage(PdfDocumentBuilder builder)
     {
         PdfPageBuilder page = builder.AddPage(PageSize.A4);
         const string image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNoaGgAAAMEAYFL09IQAAAAAElFTkSuQmCC";
         page.AddPng(Convert.FromBase64String(image), new PdfRectangle(48, 50, 548, 790));
+        return page;
     }
 
     public void Dispose() => File.Delete(Path);

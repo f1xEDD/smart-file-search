@@ -13,17 +13,18 @@ namespace SmartFileSearch.DocumentProcessing.Pdf;
 internal static class PdfPageLayout
 {
     private const char SoftHyphen = '\u00AD';
-    private const int MaximumHeadingLength = 100;
     private static readonly UnsupervisedReadingOrderDetector ReadingOrder = new(useRenderingOrder: false);
 
-    public static List<PdfPageBlock> Read(Page page, PdfOutline outline, CancellationToken cancellationToken)
+    public static List<PdfPageLine> ReadLines(Page page, IReadOnlyList<Letter> letters, CancellationToken cancellationToken)
     {
-        Word[] words = NearestNeighbourWordExtractor.Instance.GetWords(page.Letters).ToArray();
-        double bodySize = MedianSize(page.Letters);
-        Dictionary<TextBlock, string[]> tables = PdfTables.Find(words, bodySize);
+        cancellationToken.ThrowIfCancellationRequested();
+        Word[] words = NearestNeighbourWordExtractor.Instance.GetWords(letters).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<TextBlock> textBlocks = DocstrumBoundingBoxes.Instance.GetBlocks(words);
+        Dictionary<TextBlock, string[]> tables = PdfTables.Find(words, textBlocks, MedianSize(letters));
         var tableWords = tables.Keys.SelectMany(block => block.TextLines).SelectMany(line => line.Words).ToHashSet();
-        TextBlock[] layout = [.. DocstrumBoundingBoxes.Instance.GetBlocks(words.Where(word => !tableWords.Contains(word))),
-            .. tables.Keys];
+        IEnumerable<TextBlock> layout = tables.Count == 0 ? textBlocks :
+            DocstrumBoundingBoxes.Instance.GetBlocks(words.Where(word => !tableWords.Contains(word))).Concat(tables.Keys);
 
         List<PdfPageLine> lines = [];
         // Spatial reading order ignores the PDF's drawing order, which can interleave columns.
@@ -49,10 +50,14 @@ internal static class PdfPageLayout
             }
         }
 
-        Dictionary<int, PdfOutlineAnchor> anchors = outline.FindAnchors(page.Number, lines);
-        // Rank short lines by distinct half-point font sizes among the page's heading candidates.
-        var headingSizes = outline.HasBookmarks ? [] : lines.Where(line => IsHeading(line, bodySize))
-            .Select(line => SizeRankKey(line.FontSize)).Distinct().OrderDescending().ToArray();
+        return lines;
+    }
+
+    public static List<PdfPageBlock> ReadBlocks(int pageNumber, IReadOnlyList<PdfPageLine> lines,
+        PdfOutline outline, PdfHeadings headings, CancellationToken cancellationToken)
+    {
+        Dictionary<int, PdfOutlineAnchor> anchors = outline.FindAnchors(pageNumber, lines);
+        double bodySize = outline.HasBookmarks ? 0 : headings.UpdateBodySize(lines);
 
         List<PdfPageBlock> blocks = [];
         var paragraph = new StringBuilder();
@@ -64,27 +69,53 @@ internal static class PdfPageLayout
             cancellationToken.ThrowIfCancellationRequested();
             PdfPageLine line = lines[index];
             anchors.TryGetValue(index, out PdfOutlineAnchor? anchor);
-            int level = anchor is { MatchesTitle: true } ? anchor.Path.Length : 0;
-            if (headingSizes.Length > 0 && IsHeading(line, bodySize))
-            {
-                level = Array.IndexOf(headingSizes, SizeRankKey(line.FontSize)) + 1;
-            }
+            bool isHeading = IsHeading(line, bodySize);
 
-            if (line.StartsBlock || line.IsTableRow || level > 0 || anchor is not null)
+            if (line.StartsBlock || line.IsTableRow || isHeading || anchor is not null)
             {
                 FlushParagraph();
             }
 
             if (anchor is not null)
             {
-                outline.SetPath(anchor.MatchesTitle ? anchor.Path.RemoveAt(anchor.Path.Length - 1) : anchor.Path);
+                outline.SetPath(anchor.LineCount > 0 ? anchor.Path.RemoveAt(anchor.Path.Length - 1) : anchor.Path);
             }
 
-            if (level > 0)
+            if (isHeading || anchor is { LineCount: > 0 })
             {
-                outline.TrimPath(level - 1);
-                blocks.Add(new PdfPageBlock(BlockKind.Heading, line.Text, [line.Region], outline.CurrentPath, level));
-                outline.SetPath(anchor?.Path ?? outline.CurrentPath.Headings.Add(line.Text));
+                int next = index + 1;
+                if (anchor is { LineCount: > 0 })
+                {
+                    next = index + anchor.LineCount;
+                }
+                else
+                {
+                    while (next < lines.Count && !lines[next].StartsBlock && IsHeading(lines[next], bodySize) &&
+                           lines[next].FontSize == line.FontSize)
+                    {
+                        next++;
+                    }
+                }
+
+                var title = new StringBuilder(line.Text);
+                regions.Add(line.Region);
+                for (int continuation = index + 1; continuation < next; continuation++)
+                {
+                    AppendLine(title, lines[continuation - 1], lines[continuation].Text);
+                    regions.Add(lines[continuation].Region);
+                }
+
+                string heading = title.ToString();
+                if (isHeading)
+                {
+                    outline.SetPath(headings.Open(line.FontSize, heading));
+                }
+
+                int level = outline.CurrentPath.Headings.Length + 1;
+                blocks.Add(new PdfPageBlock(BlockKind.Heading, heading, regions.ToImmutable(), outline.CurrentPath, level));
+                outline.SetPath(anchor?.Path ?? outline.CurrentPath.Headings.Add(heading));
+                regions.Clear();
+                index = next - 1;
             }
             else if (line.IsTableRow)
             {
@@ -105,7 +136,8 @@ internal static class PdfPageLayout
         {
             if (paragraph.Length > 0)
             {
-                blocks.Add(new PdfPageBlock(BlockKind.Paragraph, paragraph.ToString(), regions.ToImmutable(), outline.CurrentPath));
+                blocks.Add(new PdfPageBlock(BlockKind.Paragraph, paragraph.ToString(), regions.ToImmutable(),
+                    outline.CurrentPath, EndsWithSoftHyphen: previous!.EndsWithSoftHyphen));
                 paragraph.Clear();
                 regions.Clear();
                 previous = null;
@@ -118,9 +150,8 @@ internal static class PdfPageLayout
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static bool IsHeading(PdfPageLine line, double bodySize) =>
-        !line.IsTableRow && bodySize > 0 && line.FontSize >= 1.2 * bodySize && line.Text.Length <= MaximumHeadingLength;
-
-    private static double SizeRankKey(double size) => Math.Round(size * 2);
+        !line.IsTableRow && bodySize > 0 && line.FontSize >= PdfHeadings.MinimumSizeRatio * bodySize &&
+        line.Text.Length <= PdfHeadings.MaximumTitleLength;
 
     private static double MedianSize(IEnumerable<Letter> letters)
     {
@@ -142,21 +173,70 @@ internal static class PdfPageLayout
             corners.Max(point => point.X), corners.Max(point => point.Y));
     }
 
+    public static bool HasFiniteCoordinates(Letter letter) =>
+        IsFinite(letter.StartBaseLine) && IsFinite(letter.EndBaseLine) && double.IsFinite(letter.Width) &&
+        IsFinite(letter.BoundingBox) && IsFinite(letter.GlyphRectangleLoose);
+
+    private static bool IsFinite(PdfPoint point) => double.IsFinite(point.X) && double.IsFinite(point.Y);
+
+    private static bool IsFinite(PdfRectangle bounds) =>
+        IsFinite(bounds.TopLeft) && IsFinite(bounds.TopRight) && IsFinite(bounds.BottomLeft) && IsFinite(bounds.BottomRight);
+
+    public static bool EndsWithHyphen(string text) => text[^1] is '-' or '\u2010';
+
+    public static bool TryJoinHyphen(string left, bool softHyphen, string right, out bool removeHyphen)
+    {
+        removeHyphen = false;
+        if (!Rune.TryGetRuneAt(right, 0, out Rune first))
+        {
+            return false;
+        }
+
+        if (softHyphen)
+        {
+            return Rune.IsLetterOrDigit(first);
+        }
+
+        if (!EndsWithHyphen(left) || !Rune.IsLetterOrDigit(first))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> prefix = left.AsSpan((left.LastIndexOf(' ') + 1)..^1);
+        bool hasUpperOrDigit = false;
+        bool hasLower = false;
+        foreach (Rune rune in prefix.EnumerateRunes())
+        {
+            hasUpperOrDigit |= Rune.IsUpper(rune) || Rune.IsDigit(rune);
+            hasLower |= Rune.IsLower(rune);
+        }
+
+        ReadOnlySpan<char> suffix = right.AsSpan();
+        int length = 0;
+        while (length < suffix.Length && char.IsLetter(suffix[length]))
+        {
+            length++;
+        }
+
+        bool keepHyphen = (hasUpperOrDigit && !hasLower) || Rune.IsUpper(first) || Rune.IsDigit(first) ||
+            prefix.Equals("кое", StringComparison.OrdinalIgnoreCase) ||
+            prefix.Equals("из", StringComparison.OrdinalIgnoreCase) ||
+            prefix.Equals("по", StringComparison.OrdinalIgnoreCase) ||
+            suffix[..length] is "то" or "либо" or "нибудь" or "ка" or "таки";
+        removeHyphen = !keepHyphen && Rune.IsLower(first);
+        return keepHyphen || removeHyphen;
+    }
+
     private static void AppendLine(StringBuilder paragraph, PdfPageLine? previous, string text)
     {
         if (previous is not null)
         {
-            bool lowercase = Rune.TryGetRuneAt(text, 0, out Rune first) && Rune.IsLower(first);
-            if (lowercase && previous.EndsWithSoftHyphen)
+            if (TryJoinHyphen(previous.Text, previous.EndsWithSoftHyphen, text, out bool removeHyphen))
             {
-                // Normalization already removed the soft hyphen.
-                paragraph.Append(text);
-                return;
-            }
-
-            if (lowercase && previous.Text[^1] is '-' or '\u2010')
-            {
-                paragraph.Length--;
+                if (removeHyphen)
+                {
+                    paragraph.Length--;
+                }
             }
             else
             {
@@ -172,4 +252,5 @@ internal sealed record PdfPageLine(
     string Text, PdfRegion Region, double FontSize, bool StartsBlock, bool IsTableRow, bool EndsWithSoftHyphen);
 
 internal sealed record PdfPageBlock(
-    BlockKind Kind, string Text, ImmutableArray<PdfRegion> Regions, SectionPath SectionPath, int? HeadingLevel = null);
+    BlockKind Kind, string Text, ImmutableArray<PdfRegion> Regions, SectionPath SectionPath,
+    int? HeadingLevel = null, bool EndsWithSoftHyphen = false);

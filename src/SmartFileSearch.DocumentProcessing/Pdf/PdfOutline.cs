@@ -1,19 +1,28 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using SmartFileSearch.Core.Extraction;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Outline;
 
 namespace SmartFileSearch.DocumentProcessing.Pdf;
 
-internal sealed class PdfOutline
+internal sealed partial class PdfOutline
 {
     private readonly Dictionary<int, List<Bookmark>> _byPage = [];
 
     public PdfOutline(PdfDocument pdf)
     {
-        if (pdf.TryGetBookmarks(out Bookmarks? bookmarks, allowContainerNode: true))
+        try
         {
-            AddBookmarks(bookmarks.Roots, [], pdf.NumberOfPages);
+            if (pdf.TryGetBookmarks(out Bookmarks? bookmarks, allowContainerNode: true))
+            {
+                AddBookmarks(bookmarks.Roots, [], pdf.NumberOfPages);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The outline is optional. Even a partially read outline could assign incorrect sections.
+            _byPage.Clear();
         }
     }
 
@@ -22,14 +31,6 @@ internal sealed class PdfOutline
     public SectionPath CurrentPath { get; private set; } = new([]);
 
     public void SetPath(ImmutableArray<string> headings) => CurrentPath = new SectionPath(headings);
-
-    public void TrimPath(int length)
-    {
-        if (CurrentPath.Headings.Length > length)
-        {
-            SetPath(CurrentPath.Headings[..length]);
-        }
-    }
 
     public Dictionary<int, PdfOutlineAnchor> FindAnchors(int pageNumber, IReadOnlyList<PdfPageLine> lines)
     {
@@ -48,16 +49,24 @@ internal sealed class PdfOutline
         // Prefer a title present in the page text. If no line matches, apply the bookmark as
         // section metadata at its destination without inserting a synthetic line in the text.
         List<Bookmark> unmatched = [];
+        HashSet<int> continuationLines = [];
         foreach (Bookmark bookmark in bookmarks)
         {
-            int matchingLine = Enumerable.Range(0, lines.Count)
-                .Where(index => !lines[index].IsTableRow && !anchors.ContainsKey(index) &&
-                    string.Equals(lines[index].Text, bookmark.Path[^1], StringComparison.OrdinalIgnoreCase))
-                .OrderBy(index => bookmark.Top is double top ? Math.Abs(lines[index].Region.Top - top) : 0)
-                .FirstOrDefault(-1);
-            if (matchingLine >= 0)
+            string title = NormalizeTitle(bookmark.Path[^1]);
+            var match = Enumerable.Range(0, lines.Count)
+                .Where(CanMatch)
+                .Select(index => (Index: index, LineCount: MatchLength(index, title)))
+                .Where(candidate => candidate.LineCount > 0)
+                .OrderBy(candidate => bookmark.Top is double top ? Math.Abs(lines[candidate.Index].Region.Top - top) : 0)
+                .ThenBy(candidate => candidate.LineCount)
+                .FirstOrDefault();
+            if (match.LineCount > 0)
             {
-                anchors[matchingLine] = new PdfOutlineAnchor(bookmark.Path, true);
+                anchors[match.Index] = new PdfOutlineAnchor(bookmark.Path, match.LineCount);
+                if (match.LineCount == 2)
+                {
+                    continuationLines.Add(match.Index + 1);
+                }
             }
             else
             {
@@ -70,14 +79,40 @@ internal sealed class PdfOutline
             int destination = bookmark.Top is double y
                 ? Enumerable.Range(0, lines.Count).FirstOrDefault(index => lines[index].Region.Bottom <= y + 4, lines.Count - 1)
                 : 0;
-            if (!anchors.TryGetValue(destination, out PdfOutlineAnchor? existing) || !existing.MatchesTitle)
+            if (!continuationLines.Contains(destination) &&
+                (!anchors.TryGetValue(destination, out PdfOutlineAnchor? existing) || existing.LineCount == 0))
             {
-                anchors[destination] = new PdfOutlineAnchor(bookmark.Path, false);
+                anchors[destination] = new PdfOutlineAnchor(bookmark.Path, 0);
             }
         }
 
         return anchors;
+
+        bool CanMatch(int index) =>
+            !lines[index].IsTableRow && !anchors.ContainsKey(index) && !continuationLines.Contains(index);
+
+        int MatchLength(int index, string title)
+        {
+            if (title.Length == 0)
+            {
+                return 0;
+            }
+
+            if (string.Equals(NormalizeTitle(lines[index].Text), title, StringComparison.OrdinalIgnoreCase))
+            {
+                return 1;
+            }
+
+            return index + 1 < lines.Count && CanMatch(index + 1) &&
+                string.Equals(NormalizeTitle(lines[index].Text + " " + lines[index + 1].Text),
+                    title, StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+        }
     }
+
+    private static string NormalizeTitle(string title) => LeadingSectionNumber().Replace(title, "");
+
+    [GeneratedRegex(@"^[\s\p{P}]*(?:\p{Nd}+(?:[.\-]\p{Nd}+)*(?:[\s\p{P}]+|$))?")]
+    private static partial Regex LeadingSectionNumber();
 
     private void AddBookmarks(IReadOnlyList<BookmarkNode> nodes, ImmutableArray<string> parents, int pageCount)
     {
@@ -104,4 +139,4 @@ internal sealed class PdfOutline
     private sealed record Bookmark(ImmutableArray<string> Path, double? Top);
 }
 
-internal sealed record PdfOutlineAnchor(ImmutableArray<string> Path, bool MatchesTitle);
+internal sealed record PdfOutlineAnchor(ImmutableArray<string> Path, int LineCount);

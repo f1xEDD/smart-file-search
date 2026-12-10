@@ -11,65 +11,92 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
 
     public DocumentFormat? Detect(string path, ReadOnlySpan<byte> header)
     {
-        if (HasZipSignature(header))
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        DocumentFormat? textFormat = GetTextFormat(extension);
+        DocumentFormat? damagedFormat = extension switch
         {
-            return IsWordArchive(path) ? DocumentFormat.Docx : null;
-        }
+            ".docx" => DocumentFormat.Docx,
+            ".pdf" => DocumentFormat.Pdf,
+            _ => null
+        };
 
-        if (ContainsPdfMarker(header))
+        if (header.StartsWith("%PDF-"u8))
         {
             return DocumentFormat.Pdf;
         }
 
-        DocumentFormat? textFormat = Path.GetExtension(path).ToLowerInvariant() switch
-        {
-            ".txt" or ".text" or ".log" => DocumentFormat.Txt,
-            ".md" or ".markdown" => DocumentFormat.Markdown,
-            _ => null
-        };
-
         int sampleLength = textFormat.HasValue ? TextSampleLength : PdfHeaderLength;
-        if (header.Length >= sampleLength)
+        if (HasZipSignature(header) || HasUtf16Bom(header) || header.Length >= sampleLength)
         {
-            return textFormat.HasValue && !header[..TextSampleLength].Contains((byte)0) ? textFormat : null;
+            return DetectSample(header[..Math.Min(header.Length, sampleLength)], null);
         }
 
         // The caller may have read only the minimum header. Extend the sample without reading the whole file.
         Span<byte> sample = stackalloc byte[sampleLength];
         using var source = File.OpenRead(path);
         int bytesRead = source.ReadAtLeast(sample, sampleLength, throwOnEndOfStream: false);
-        ReadOnlySpan<byte> actual = sample[..bytesRead];
-        if (HasZipSignature(actual))
-        {
-            source.Position = 0;
-            return IsWordArchive(source) ? DocumentFormat.Docx : null;
-        }
+        return DetectSample(sample[..bytesRead], source);
 
-        if (ContainsPdfMarker(actual))
+        DocumentFormat? DetectSample(ReadOnlySpan<byte> actual, Stream? stream)
         {
-            return DocumentFormat.Pdf;
-        }
+            bool hasNul = actual.Contains((byte)0);
+            bool hasUtf16Bom = HasUtf16Bom(actual);
+            if (hasUtf16Bom || HasUtf8Bom(actual))
+            {
+                return (hasUtf16Bom || !hasNul ? textFormat : null) ?? damagedFormat;
+            }
 
-        return textFormat.HasValue && !actual.Contains((byte)0) ? textFormat : null;
+            if (HasZipSignature(actual))
+            {
+                using FileStream? opened = stream is null ? File.OpenRead(path) : null;
+                Stream archive = stream ?? opened!;
+                archive.Position = 0;
+                return IsWordArchive(archive) switch
+                {
+                    true => DocumentFormat.Docx,
+                    false => null,
+                    null => damagedFormat
+                };
+            }
+
+            if (ContainsPdfMarker(actual, atStartOnly: textFormat.HasValue && !hasNul))
+            {
+                return DocumentFormat.Pdf;
+            }
+
+            return hasNul ? damagedFormat : textFormat ?? damagedFormat;
+        }
     }
 
-    internal static bool HasPdfSignature(ReadOnlySpan<byte> header) =>
-        !HasZipSignature(header) && ContainsPdfMarker(header);
+    internal static bool HasPdfSignature(string path, ReadOnlySpan<byte> header)
+    {
+        ReadOnlySpan<byte> sample = header[..Math.Min(header.Length, TextSampleLength)];
+        return !HasUtf8Bom(sample) && !HasUtf16Bom(sample) && !HasZipSignature(sample) &&
+            ContainsPdfMarker(sample, atStartOnly: GetTextFormat(Path.GetExtension(path).ToLowerInvariant()).HasValue &&
+                !sample.Contains((byte)0));
+    }
 
-    private static bool ContainsPdfMarker(ReadOnlySpan<byte> header) =>
-        header[..Math.Min(header.Length, PdfHeaderLength)].IndexOf("%PDF-"u8) >= 0;
+    private static DocumentFormat? GetTextFormat(string extension) => extension switch
+    {
+        ".txt" or ".text" or ".log" => DocumentFormat.Txt,
+        ".md" or ".markdown" => DocumentFormat.Markdown,
+        _ => null
+    };
+
+    private static bool HasUtf8Bom(ReadOnlySpan<byte> header) => header.StartsWith<byte>([0xEF, 0xBB, 0xBF]);
+
+    private static bool HasUtf16Bom(ReadOnlySpan<byte> header) =>
+        header.StartsWith<byte>([0xFF, 0xFE]) || header.StartsWith<byte>([0xFE, 0xFF]);
+
+    private static bool ContainsPdfMarker(ReadOnlySpan<byte> header, bool atStartOnly) =>
+        atStartOnly ? header.StartsWith("%PDF-"u8) :
+            header[..Math.Min(header.Length, PdfHeaderLength)].IndexOf("%PDF-"u8) >= 0;
 
     private static bool HasZipSignature(ReadOnlySpan<byte> header) =>
         header.StartsWith("PK\x03\x04"u8) || header.StartsWith("PK\x05\x06"u8) ||
         header.StartsWith("PK\x07\x08"u8);
 
-    private static bool IsWordArchive(string path)
-    {
-        using var stream = File.OpenRead(path);
-        return IsWordArchive(stream);
-    }
-
-    private static bool IsWordArchive(Stream stream)
+    private static bool? IsWordArchive(Stream stream)
     {
         try
         {
@@ -79,7 +106,7 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
         }
         catch (InvalidDataException)
         {
-            return false;
+            return null;
         }
     }
 }
