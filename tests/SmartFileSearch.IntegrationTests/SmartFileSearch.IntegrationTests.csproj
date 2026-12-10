@@ -14,5 +14,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/SmartFileSearch.Application/SmartFileSearch.Application.csproj" />
+    <ProjectReference Include="../../src/SmartFileSearch.DocumentProcessing/SmartFileSearch.DocumentProcessing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../fixtures/PdfFixture.cs" Link="Fixtures/PdfFixture.cs" />
   </ItemGroup>
 </Project>
