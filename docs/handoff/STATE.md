@@ -12,13 +12,24 @@
   Дальше — ветки `feature/tNN-*`.
 - **Код:** T0 и T1 приняты. Контракты Core заморожены — решения в `docs/adr/0001-core-contract-decisions.md`.
 
+## Пауза (2026-12-10)
+
+Пользователь перезапускает T3 Code. Новые задачи не запускаются, пока не завершатся текущие агенты
+(T3 correction round 1; T2 review — завершено). После перезапуска: проверить worktree-изоляцию (Developer Mode) и
+`watch_pull_request`; результаты ревью T2 → пакет исправлений; дельта-ревью T3 → push/PR/merge T3 и T2; затем T4.
+Незакоммиченные правки Lead в docs/** (spec §5.1/§7 уточнения, T03-correction-1.md, STATE) лежат в рабочем дереве.
+
 ## Задачи
 
 | Task | Status | Branch | Notes |
 |---|---|---|---|
 | T0 | done (b9fc7ed, CI green ×3 OS) | main | Bootstrap + CI. Backlog для T19: allowlist проверяет только прямые пакеты |
 | T1 | done (1 correction round; independent review 15 findings → all fixed) | feature/t01-core-models → PR | Core models + contracts, 124 tests |
-| T2–T20 | not started | — | см. план |
+| T1 PR | merged (#1 → main 9925f2a) | — | |
+| T3 | review done (0 BLOCKER/5 MAJOR/7 MINOR) → correction round 1 in progress (Codex): docs/handoff/T03-correction-1.md | feature/t03-pdf-extractor (local 6b5dedf, not pushed) | |
+| T2 | local commit 9c404d1 (not pushed); review done (4 MAJOR/10 MINOR) → correction round 1 READY TO SEND: docs/handoff/T02-correction-1.md (needs checkout on feature/t02-text-analysis) | feature/t02-text-analysis | 147 tests; spec §5.1 уточнён (ISO 9001) |
+| T4 | queued | — | worktree-изоляция T3 не работает: PermissionDenied на symlink (Windows). Параллельная работа — после включения Developer Mode |
+| T5–T20 | not started | — | см. план |
 
 ## Правила, которые нельзя терять
 
