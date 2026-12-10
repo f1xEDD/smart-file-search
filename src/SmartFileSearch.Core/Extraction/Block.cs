@@ -56,7 +56,7 @@ public sealed record Block
         init => _location = ValidateLocation(value, _text, nameof(Location));
     }
 
-    /// <summary>The path of enclosing headings.</summary>
+    /// <summary>The path of enclosing headings. For a heading block, this excludes the heading itself.</summary>
     public SectionPath SectionPath { get; init; }
 
     /// <summary>The one-based level of a heading.</summary>

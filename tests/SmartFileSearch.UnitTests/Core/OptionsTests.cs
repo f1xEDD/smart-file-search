@@ -15,8 +15,30 @@ public sealed class OptionsTests
         options.TargetWords.Should().Be(300);
         options.MinWords.Should().Be(200);
         options.MaxWords.Should().Be(500);
+        options.MaxChars.Should().Be(6_000);
         options.Overlap.Should().Be(0.15);
         options.Validate().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GetMaxChars_CustomWordLimitAndExplicitOverride_UsesConfiguredValue()
+    {
+        var options = new ChunkingOptions { MinWords = 20, TargetWords = 40, MaxWords = 75 };
+
+        options.MaxChars.Should().Be(900);
+        options.MaxChars = 412;
+        options.MaxWords = 100;
+        options.MaxChars.Should().Be(412);
+        options.Validate().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Validate_NonPositiveMaxChars_ReportsCharacterLimit(int maxChars)
+    {
+        new ChunkingOptions { MaxChars = maxChars }.Validate().Should().ContainSingle()
+            .Which.Should().Contain("MaxChars");
     }
 
     [Fact]
