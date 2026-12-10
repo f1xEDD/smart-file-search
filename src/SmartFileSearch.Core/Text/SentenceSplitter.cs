@@ -5,8 +5,11 @@ public static class SentenceSplitter
 {
     private static readonly string[] Abbreviations =
     [
-        "т.е", "т.к", "т.д", "т.п", "г", "гг", "стр", "рис", "ст", "п",
-        "e.g", "i.e", "etc", "Mr", "Dr", "vs", "Fig", "No"
+        "т.е", "т.к", "т.н", "н.э", "стр", "рис", "ст", "п",
+        "см", "ср", "напр", "им", "ул", "д", "руб", "коп", "тыс", "млн", "млрд", "ч", "мин", "вв",
+        "e.g", "i.e", "Mr", "Dr", "vs", "Fig", "No", "Prof", "Mrs", "Ms", "Jr", "Sr", "St",
+        "Inc", "Ltd", "Co", "al", "approx", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul",
+        "Aug", "Sep", "Sept", "Oct", "Nov", "Dec"
     ];
 
     /// <summary>Returns half-open UTF-16 ranges, omitting whitespace at sentence boundaries.</summary>
@@ -39,7 +42,7 @@ public static class SentenceSplitter
                 end++;
             }
 
-            // A punctuation mark inside a token (e.g. 192.168.0.1) cannot end a sentence.
+            // Punctuation inside a token (e.g. 192.168.0.1) cannot end a sentence.
             if (end < lastContentEnd && !char.IsWhiteSpace(text[end]))
             {
                 index = end - 1;
@@ -47,13 +50,7 @@ public static class SentenceSplitter
             }
 
             var next = SkipWhitespace(text, end);
-            var singlePeriod = text[index] == '.' && punctuationEnd == index + 1;
-            var punctuation = text.AsSpan(index, punctuationEnd - index);
-            var ellipsis = (punctuation.Contains('…') || punctuation.Length >= 3) &&
-                punctuation.IndexOfAny('!', '?', ';') < 0;
-            if (next < lastContentEnd &&
-                ((singlePeriod && IsProtectedPeriod(text, index, next)) ||
-                 (ellipsis && char.IsLower(text[next]))))
+            if (next < lastContentEnd && ContinuesSentence(text, index, punctuationEnd, next))
             {
                 index = end - 1;
                 continue;
@@ -70,6 +67,32 @@ public static class SentenceSplitter
         }
     }
 
+    private static bool ContinuesSentence(string text, int start, int end, int next)
+    {
+        var punctuation = text.AsSpan(start, end - start);
+        if (punctuation is ".")
+        {
+            return IsProtectedPeriod(text, start, next);
+        }
+
+        var ellipsis = (punctuation.Contains('…') || punctuation.Length >= 3) &&
+            punctuation.IndexOfAny('!', '?') < 0;
+        if (ellipsis && (char.IsLower(text[next]) ||
+            (punctuation.Length >= 4 && char.IsDigit(text[next]) && punctuation.IndexOfAnyExcept('.') < 0)))
+        {
+            return true;
+        }
+
+        // In Russian direct speech the lowercase attribution belongs to the same sentence.
+        if (text[next] != '—' || (!ellipsis && punctuation.IndexOfAny('!', '?') < 0))
+        {
+            return false;
+        }
+
+        var attribution = SkipWhitespace(text, next + 1);
+        return attribution < text.Length && char.IsLower(text[attribution]);
+    }
+
     private static bool IsProtectedPeriod(string text, int period, int next)
     {
         var tokenStart = period;
@@ -78,46 +101,68 @@ public static class SentenceSplitter
             tokenStart--;
         }
 
-        if (char.IsLetter(text[next]) && period - tokenStart == 1 && char.IsUpper(text[tokenStart]))
-        {
-            return true;
-        }
-
-        if (IsListMarker(text, tokenStart, period, next))
-        {
-            return true;
-        }
-
         var prefix = text.AsSpan(0, period);
-        foreach (var abbreviation in Abbreviations)
+        var token = prefix[tokenStart..];
+        var beforeToken = prefix[..tokenStart].TrimEnd();
+        var afterWhitespace = beforeToken.Length != tokenStart;
+        var startsSentence = char.IsUpper(text[next]);
+
+        if (token.Equals("г", StringComparison.OrdinalIgnoreCase) ||
+            token.Equals("гг", StringComparison.OrdinalIgnoreCase))
         {
-            var start = period - abbreviation.Length;
-            if (start >= 0 && (start == 0 || !char.IsLetterOrDigit(text[start - 1])) &&
-                prefix.EndsWith(abbreviation, StringComparison.OrdinalIgnoreCase))
+            return !startsSentence || beforeToken.IsEmpty || !char.IsDigit(beforeToken[^1]);
+        }
+
+        if (EndsWithToken(prefix, "т.д") || EndsWithToken(prefix, "т.п") || EndsWithToken(prefix, "etc") ||
+            (token.Equals("др", StringComparison.OrdinalIgnoreCase) && afterWhitespace && EndsWithToken(beforeToken, "и")))
+        {
+            return !startsSentence;
+        }
+
+        if (afterWhitespace && EndsWithToken(beforeToken, "т."))
+        {
+            if (token.Length == 1 && "дпДП".Contains(token[0]))
+            {
+                return !startsSentence;
+            }
+
+            if (token.Length == 1 && "екнЕКН".Contains(token[0]))
             {
                 return true;
             }
         }
 
-        var beforeToken = prefix[..tokenStart].TrimEnd();
-        var token = prefix[tokenStart..];
-        if (token.Equals("др", StringComparison.OrdinalIgnoreCase) &&
-            beforeToken.Length < tokenStart && beforeToken.EndsWith("и", StringComparison.OrdinalIgnoreCase) &&
-            (beforeToken.Length == 1 || !char.IsLetterOrDigit(beforeToken[^2])))
+        if ((EndsWithToken(text.AsSpan(0, period + 1), "т.") &&
+                next + 1 < text.Length && "екдпнЕКДПН".Contains(text[next]) && text[next + 1] == '.') ||
+            IsListMarker(text, tokenStart, period, next))
         {
             return true;
         }
 
-        // Recognize both compact and spaced forms such as "т.е." and "т. е.".
-        return (token.Length == 1 && "екдпЕКДП".Contains(token[0]) &&
-                beforeToken.Length < tokenStart && IsRussianAbbreviationPrefix(beforeToken)) ||
-               (IsRussianAbbreviationPrefix(text.AsSpan(0, period + 1)) &&
-                next + 1 < text.Length && "екдпЕКДП".Contains(text[next]) && text[next + 1] == '.');
+        foreach (var abbreviation in Abbreviations)
+        {
+            if (EndsWithToken(prefix, abbreviation))
+            {
+                return true;
+            }
+        }
+
+        // Preserve chains of spaced initials before a surname (A. S. Pushkin).
+        // A single capital before a capitalized word is ambiguous and ends the sentence (Plan B. Then).
+        return token.Length == 1 && char.IsUpper(token[0]) &&
+            (char.IsLower(text[next]) ||
+             (startsSentence && (IsInitialAt(text, next) ||
+                (afterWhitespace && beforeToken.Length >= 2 && IsInitialAt(text, beforeToken.Length - 2)))));
     }
 
-    private static bool IsRussianAbbreviationPrefix(ReadOnlySpan<char> text) =>
-        text.EndsWith("т.", StringComparison.OrdinalIgnoreCase) &&
-        (text.Length == 2 || !char.IsLetterOrDigit(text[^3]));
+    private static bool IsInitialAt(string text, int start) =>
+        start + 1 < text.Length && char.IsUpper(text[start]) && text[start + 1] == '.' &&
+        (start == 0 || char.IsWhiteSpace(text[start - 1])) &&
+        (start + 2 == text.Length || char.IsWhiteSpace(text[start + 2]));
+
+    private static bool EndsWithToken(ReadOnlySpan<char> text, string token) =>
+        text.EndsWith(token, StringComparison.OrdinalIgnoreCase) &&
+        (text.Length == token.Length || !char.IsLetterOrDigit(text[^(token.Length + 1)]));
 
     private static bool IsListMarker(string text, int start, int period, int next)
     {
@@ -160,8 +205,7 @@ public static class SentenceSplitter
         return index;
     }
 
-    private static bool IsTerminator(char value) => value is '.' or '!' or '?' or '…' or ';';
+    private static bool IsTerminator(char value) => value is '.' or '!' or '?' or '…';
 
     private static bool IsCloser(char value) => value is '"' or '\'' or '»' or '”' or '’' or '›' or ')' or ']' or '}';
-
 }
