@@ -11,5 +11,8 @@
     <None Include="../../dictionaries/stopwords/*.txt"
           Link="dictionaries/stopwords/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../dictionaries/thesaurus/demo-payments.json"
+          Link="dictionaries/thesaurus/demo-payments.json"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
