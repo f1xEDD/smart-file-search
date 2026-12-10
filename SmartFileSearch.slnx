@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SmartFileSearch.Core/SmartFileSearch.Core.csproj" />
+    <Project Path="src/SmartFileSearch.DocumentProcessing/SmartFileSearch.DocumentProcessing.csproj" />
+    <Project Path="src/SmartFileSearch.Search/SmartFileSearch.Search.csproj" />
+    <Project Path="src/SmartFileSearch.Infrastructure/SmartFileSearch.Infrastructure.csproj" />
+    <Project Path="src/SmartFileSearch.Application/SmartFileSearch.Application.csproj" />
+    <Project Path="src/SmartFileSearch.Cli/SmartFileSearch.Cli.csproj" />
+    <Project Path="src/SmartFileSearch.Desktop/SmartFileSearch.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SmartFileSearch.UnitTests/SmartFileSearch.UnitTests.csproj" />
+    <Project Path="tests/SmartFileSearch.IntegrationTests/SmartFileSearch.IntegrationTests.csproj" />
+    <Project Path="tests/SmartFileSearch.SearchQualityTests/SmartFileSearch.SearchQualityTests.csproj" />
+    <Project Path="tests/SmartFileSearch.Benchmarks/SmartFileSearch.Benchmarks.csproj" />
+  </Folder>
+</Solution>

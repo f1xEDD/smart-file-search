@@ -1,0 +1,25 @@
+Smart File Search — сторонние зависимости (прямые пакеты, запланированные для MVP)
+
+Apache-2.0
+  Lucene.Net, Lucene.Net.Analysis.Common, Lucene.Net.Highlighter,
+  Lucene.Net.Queries, Lucene.Net.QueryParser, Lucene.Net.Suggest
+  PdfPig
+  AwesomeAssertions
+  xunit.v3, xunit.runner.visualstudio
+
+BSD-2-Clause
+  Markdig
+
+MIT
+  Avalonia, Avalonia.Desktop, Avalonia.Fonts.Inter, Avalonia.Headless.XUnit,
+  Avalonia.Themes.Fluent
+  BenchmarkDotNet
+  CommunityToolkit.Mvvm
+  DocumentFormat.OpenXml
+  Microsoft.Data.Sqlite
+  Microsoft.Extensions.DependencyInjection, Microsoft.Extensions.Hosting,
+  Microsoft.Extensions.Options
+  Microsoft.NET.Test.Sdk
+  System.CommandLine
+
+Avalonia.Fonts.Inter распространяет семейство шрифтов Inter по SIL Open Font License 1.1.

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/SmartFileSearch.Core/SmartFileSearch.Core.csproj" />
+    <ProjectReference Include="../../src/SmartFileSearch.DocumentProcessing/SmartFileSearch.DocumentProcessing.csproj" />
+    <ProjectReference Include="../../src/SmartFileSearch.Search/SmartFileSearch.Search.csproj" />
+    <ProjectReference Include="../../src/SmartFileSearch.Infrastructure/SmartFileSearch.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/SmartFileSearch.Application/SmartFileSearch.Application.csproj" />
+    <ProjectReference Include="../../src/SmartFileSearch.Cli/SmartFileSearch.Cli.csproj" />
+    <ProjectReference Include="../../src/SmartFileSearch.Desktop/SmartFileSearch.Desktop.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,16 @@
+[Bb]in/
+[Oo]bj/
+TestResults/
+*.trx
+*.user
+*.suo
+*.userprefs
+*.nupkg
+*.snupkg
+artifacts/
+.nuget/
+.vs/
+.idea/
+BenchmarkDotNet.Artifacts/
+local-corpus/
+*.building/
