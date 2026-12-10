@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using SmartFileSearch.Core.Documents;
 using Xunit;
 
 namespace SmartFileSearch.UnitTests;
@@ -6,8 +7,8 @@ namespace SmartFileSearch.UnitTests;
 public sealed class AssemblySmokeTests
 {
     [Fact]
-    public void LoadAssembly_BootstrapMarker_UsesExpectedAssemblyName()
+    public void LoadAssembly_CoreModel_UsesExpectedAssemblyName()
     {
-        typeof(Core.AssemblyMarker).Assembly.GetName().Name.Should().Be("SmartFileSearch.Core");
+        typeof(DocumentRecord).Assembly.GetName().Name.Should().Be("SmartFileSearch.Core");
     }
 }
