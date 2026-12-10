@@ -1,5 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../SmartFileSearch.Core/SmartFileSearch.Core.csproj" />
+    <PackageReference Include="Lucene.Net" />
+    <PackageReference Include="Lucene.Net.Analysis.Common" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../dictionaries/hunspell/**/*"
+          Link="dictionaries/hunspell/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../dictionaries/stopwords/*.txt"
+          Link="dictionaries/stopwords/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
