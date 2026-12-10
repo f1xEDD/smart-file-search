@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../SmartFileSearch.Core/SmartFileSearch.Core.csproj" />
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
 </Project>
