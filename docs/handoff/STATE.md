@@ -15,7 +15,7 @@
 ## Текущее (после перезапуска T3 Code)
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
-- main = 67c0394 (T0, T1, T3 слиты).
+- main = 4c8fd3f (T0, T1, T2, T3 слиты).
 
 ## Задачи
 
@@ -25,9 +25,10 @@
 | T1 | done (1 correction round; independent review 15 findings → all fixed) | feature/t01-core-models → PR | Core models + contracts, 124 tests |
 | T1 PR | merged (#1 → main 9925f2a) | — | |
 | T3 | review done (0 BLOCKER/5 MAJOR/7 MINOR) → done, PR #2 merged (67c0394) | main | 199 tests; 1500 pages 14.5 s |
-| T2 | correction round 1 done (249 tests, AnalyzerVersion 2) → PR; backlog: вызвать AnalysisDictionaries.Preload() при старте CLI/Desktop (T9/T16) | feature/t02-text-analysis | 147 tests; spec §5.1 уточнён (ISO 9001) |
-| T4 | review bd02700: 0 BLOCKER/7 MAJOR/4 MINOR/1 SUGG → correction round 1 in progress (packet docs/handoff/T04-correction-1.md, ADR §12–15 в worktree) | feature/t04-fragmenter (worktree C:/Users/Arthas/.t3/worktrees/scratch/t3-8dd2fda2-048f128ef0fd4546/...) | |
-| T5–T20 | not started | — | см. план |
+| T2 | done, PR #3 merged (main 4c8fd3f; 249 tests, AnalyzerVersion 2); backlog: вызвать AnalysisDictionaries.Preload() при старте CLI/Desktop (T9/T16) | feature/t02-text-analysis | 147 tests; spec §5.1 уточнён (ISO 9001) |
+| T4 | correction round 1 done (fa55dc8 + merge main 504a4c9; 360 tests) → PR #4, merge после CI. Известное: документ только из заголовков даёт 0 фрагментов | feature/t04-fragmenter (worktree C:/Users/Arthas/.t3/worktrees/scratch/t3-8dd2fda2-048f128ef0fd4546/...) | |
+| T6 | implementation in progress (Codex medium, shared checkout; packet docs/handoff/T06-task.md, демо-словарь задан Lead) | feature/t06-thesaurus | |
+| T5, T7–T20 | not started | — | T5 ждёт T4 |
 
 ## Правила, которые нельзя терять
 

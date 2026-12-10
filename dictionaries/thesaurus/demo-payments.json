@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "name": "demo-payments",
+  "description": "Демо-словарь: платежи и вендинг",
+  "relations": [
+    { "from": "оплата", "to": ["платёж", "payment"], "type": "synonym" },
+    { "from": "товар", "to": ["продукция", "продукт", "goods", "product"], "type": "synonym" },
+    { "from": "выдан", "to": ["выдача", "выдать", "выданный"], "type": "synonym" },
+    { "from": "возврат", "to": ["refund", "возмещение"], "type": "synonym" },
+    { "from": "денежные средства", "to": ["деньги", "money", "funds"], "type": "synonym" },
+    { "from": "ошибка", "to": ["сбой", "error", "failure"], "type": "synonym" },
+    { "from": "клиент", "to": ["покупатель", "customer"], "type": "synonym" },
+    { "from": "чек", "to": ["квитанция", "receipt"], "type": "synonym" },
+    { "from": "терминал", "to": ["terminal"], "type": "synonym" },
+    { "from": "пройти", "to": ["провести", "проведение", "успешный"], "type": "related" },
+    { "from": "оплата", "to": ["эквайринг", "транзакция"], "type": "related" },
+    { "from": "не выдан", "to": ["невыдача", "отсутствие выдачи"], "type": "related" },
+    { "from": "сбой", "to": ["неисправность", "отказ"], "type": "related" },
+    { "from": "ВА", "to": ["вендинговый автомат", "торговый автомат"], "type": "abbreviation", "weight": 0.9 },
+    { "from": "ККТ", "to": ["контрольно-кассовая техника", "кассовый аппарат"], "type": "abbreviation" },
+    { "from": "ФН", "to": ["фискальный накопитель"], "type": "abbreviation" },
+    { "from": "ОФД", "to": ["оператор фискальных данных"], "type": "abbreviation" },
+    { "from": "торговый автомат", "to": ["vending machine"], "type": "translation", "weight": 0.8 },
+    { "from": "банковская карта", "to": ["bank card"], "type": "translation" },
+    { "from": "транзакция", "to": ["transaction"], "type": "translation" }
+  ],
+  "negationMarkers": {
+    "ru": ["не", "нет", "без", "отсутствие", "отсутствует", "невыдача", "не был"],
+    "en": ["not", "no", "without", "absence", "failed", "missing"]
+  }
+}
