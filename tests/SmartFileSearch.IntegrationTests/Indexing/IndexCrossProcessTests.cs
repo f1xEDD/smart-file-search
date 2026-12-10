@@ -1,36 +1,24 @@
 using System.Diagnostics;
 using AwesomeAssertions;
-using Lucene.Net.Store;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Infrastructure.Storage;
 using Xunit;
-using Directory = System.IO.Directory;
 
 namespace SmartFileSearch.IntegrationTests.Indexing;
 
 public sealed class IndexCrossProcessTests
 {
-    private const string ChildLockPath = "SFS_TEST_CHILD_LOCK_PATH";
     private const string ChildReady = "SmartFileSearch test lock acquired";
 
     [Fact]
     public async Task BuildAsync_WriteLockHeldBySecondProcess_RejectsWriterUntilReleased()
     {
         var token = TestContext.Current.CancellationToken;
-        if (Environment.GetEnvironmentVariable(ChildLockPath) is { } lockPath)
-        {
-            var factory = new NativeFSLockFactory(Path.GetDirectoryName(lockPath));
-            using var held = factory.MakeLock(Path.GetFileName(lockPath));
-            held.Obtain().Should().BeTrue();
-            await SignalAndWaitAsync(token);
-            return;
-        }
-
         using var fixture = new IndexTestLibrary();
         var record = await fixture.OpenTextAsync("source", token);
         await fixture.PublishAsync(record, IndexTestLibrary.Fragments(record.DocumentId, "old"), token);
         string path = Path.Combine(fixture.Paths.IndexesDirectory, ".locks", $"{record.DocumentId:D}.write.lock");
-        await WhileChildHoldsLockAsync(path, nameof(BuildAsync_WriteLockHeldBySecondProcess_RejectsWriterUntilReleased), async () =>
+        await WhileChildHoldsLockAsync("lucene-write", path, async () =>
         {
             Func<Task> build = () => fixture.Index.BuildAsync(record,
                 IndexTestLibrary.Fragments(record.DocumentId, "new"), null, token);
@@ -47,97 +35,111 @@ public sealed class IndexCrossProcessTests
     public async Task ListAsync_CorruptDatabaseHeldBySecondProcess_ReportsInUseWithoutArchiving()
     {
         var token = TestContext.Current.CancellationToken;
-        if (Environment.GetEnvironmentVariable(ChildLockPath) is { } databasePath)
-        {
-            FileMode mode = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() ? FileMode.Open : FileMode.OpenOrCreate;
-            FileAccess access = OperatingSystem.IsWindows() ? FileAccess.Read : FileAccess.ReadWrite;
-            using var database = File.Open(databasePath, mode, access, FileShare.ReadWrite);
-            if (OperatingSystem.IsLinux())
-            {
-                // SQLite's reserved locking byte.
-                database.Lock(0x40000001, 1);
-            }
-
-            await SignalAndWaitAsync(token);
-            return;
-        }
-
         using var fixture = new IndexTestLibrary();
         const string broken = "corrupted SQLite contents";
         await File.WriteAllTextAsync(fixture.Paths.DatabasePath, broken, token);
-        string lockPath = OperatingSystem.IsWindows() || OperatingSystem.IsLinux()
-            ? fixture.Paths.DatabasePath
-            : fixture.Paths.DatabasePath + ".use.lock";
-        await WhileChildHoldsLockAsync(lockPath,
-            nameof(ListAsync_CorruptDatabaseHeldBySecondProcess_ReportsInUseWithoutArchiving), async () =>
-            {
-                Func<Task> list = () => fixture.Registry.ListAsync(token);
+        await WhileChildHoldsLockAsync("database-use", fixture.Paths.DatabasePath, async () =>
+        {
+            Func<Task> list = () => fixture.Registry.ListAsync(token);
 
-                var failure = (await list.Should().ThrowAsync<DocumentDatabaseInUseException>()).Which;
-                failure.Message.Should().Contain(fixture.Paths.DatabasePath);
-                (await File.ReadAllTextAsync(fixture.Paths.DatabasePath, token)).Should().Be(broken);
-                Directory.GetFiles(fixture.Paths.DataDirectory, "app.db.corrupt-*").Should().BeEmpty();
-            }, token);
+            var failure = (await list.Should().ThrowAsync<DocumentDatabaseInUseException>()).Which;
+            failure.Message.Should().Contain(fixture.Paths.DatabasePath);
+            (await File.ReadAllTextAsync(fixture.Paths.DatabasePath, token)).Should().Be(broken);
+            Directory.GetFiles(fixture.Paths.DataDirectory, "app.db.corrupt-*").Should().BeEmpty();
+        }, token);
 
         (await fixture.Registry.ListAsync(token)).Should().BeEmpty();
         var archive = Directory.GetFiles(fixture.Paths.DataDirectory, "app.db.corrupt-*").Should().ContainSingle().Subject;
         (await File.ReadAllTextAsync(archive, token)).Should().Be(broken);
     }
 
-    private static async Task SignalAndWaitAsync(CancellationToken cancellationToken)
-    {
-        await Console.Out.WriteLineAsync(ChildReady);
-        await Console.Out.FlushAsync(cancellationToken);
-        await Console.In.ReadLineAsync(cancellationToken);
-    }
-
     private static async Task WhileChildHoldsLockAsync(
-        string path, string method, Func<Task> run, CancellationToken cancellationToken)
+        string mode, string path, Func<Task> run, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
             UseShellExecute = false,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
+            RedirectStandardError = true,
             CreateNoWindow = true,
-            ArgumentList = { typeof(IndexCrossProcessTests).Assembly.Location, "-method", $"{typeof(IndexCrossProcessTests).FullName}.{method}" }
+            ArgumentList =
+            {
+                Path.Combine(AppContext.BaseDirectory, "SmartFileSearch.TestLockHolder.dll"),
+                mode,
+                path,
+            },
         };
-        start.Environment[ChildLockPath] = path;
         using var child = Process.Start(start) ?? throw new InvalidOperationException("The test lock process did not start.");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var ready = child.StandardOutput.ReadLineAsync(CancellationToken.None).AsTask();
+        var stdout = ReadChildOutputAsync(child.StandardOutput, ready, CancellationToken.None);
+        var stderr = child.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
-            var output = new List<string>();
-            string? line;
-            while ((line = await child.StandardOutput.ReadLineAsync(timeout.Token)) is not null && line != ChildReady)
+            await WaitForChildAsync(ready, TimeSpan.FromSeconds(30), "acquire the lock", cancellationToken);
+            if (await ready != ChildReady)
             {
-                output.Add(line);
+                Assert.Fail(await ChildFailureAsync("The lock holder did not report readiness."));
             }
 
-            line.Should().Be(ChildReady, "the test process must acquire the lock; output: {0}", string.Join('\n', output));
             await run();
-            timeout.CancelAfter(TimeSpan.FromSeconds(10));
             child.StandardInput.Close();
-            string remaining = await child.StandardOutput.ReadToEndAsync(timeout.Token);
-            await child.WaitForExitAsync(timeout.Token);
-            child.ExitCode.Should().Be(0, "the lock process must release its lock and exit successfully; output: {0}", remaining);
+            await WaitForChildAsync(child.WaitForExitAsync(cancellationToken), TimeSpan.FromSeconds(10),
+                "exit after stdin closed", cancellationToken);
+            if (child.ExitCode != 0)
+            {
+                Assert.Fail(await ChildFailureAsync($"The lock holder exited with code {child.ExitCode}."));
+            }
         }
         finally
         {
-            if (!child.HasExited)
+            await StopChildAsync(child);
+        }
+
+        async Task WaitForChildAsync(Task task, TimeSpan timeout, string action, CancellationToken waitToken)
+        {
+            try
             {
-                child.StandardInput.Close();
-                try
-                {
-                    await child.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
-                }
-                catch (TimeoutException)
-                {
-                    child.Kill();
-                    await child.WaitForExitAsync(CancellationToken.None);
-                }
+                await task.WaitAsync(timeout, waitToken);
             }
+            catch (TimeoutException)
+            {
+                Assert.Fail(await ChildFailureAsync($"Timed out waiting for the lock holder to {action}."));
+            }
+        }
+
+        async Task<string> ChildFailureAsync(string message)
+        {
+            await StopChildAsync(child);
+            return $"{message}\nstdout:\n{await stdout}\nstderr:\n{await stderr}";
+        }
+    }
+
+    private static async Task<string> ReadChildOutputAsync(
+        StreamReader reader, Task<string?> firstLine, CancellationToken cancellationToken)
+    {
+        string? line = await firstLine;
+        string remaining = await reader.ReadToEndAsync(cancellationToken);
+        return line is null ? remaining : line + Environment.NewLine + remaining;
+    }
+
+    private static async Task StopChildAsync(Process child)
+    {
+        if (child.HasExited)
+        {
+            return;
+        }
+
+        child.StandardInput.Close();
+        Task exit = child.WaitForExitAsync(CancellationToken.None);
+        try
+        {
+            await exit.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+        }
+        catch (TimeoutException)
+        {
+            child.Kill();
+            await exit;
         }
     }
 }

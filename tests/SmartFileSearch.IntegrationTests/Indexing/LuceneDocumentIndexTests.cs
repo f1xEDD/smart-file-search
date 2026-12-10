@@ -171,9 +171,10 @@ public sealed class LuceneDocumentIndexTests
         var token = TestContext.Current.CancellationToken;
         using var fixture = new IndexTestLibrary();
         var record = await fixture.OpenTextAsync("source", token);
-        var factory = new NativeFSLockFactory(Path.Combine(fixture.Paths.IndexesDirectory, ".locks"));
-        using var held = factory.MakeLock($"{record.DocumentId:D}.write.lock");
-        held.Obtain().Should().BeTrue();
+        string lockDirectory = Path.Combine(fixture.Paths.IndexesDirectory, ".locks");
+        Directory.CreateDirectory(lockDirectory);
+        string lockPath = Path.Combine(lockDirectory, $"{record.DocumentId:D}.write.lock");
+        using var held = File.Open(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         Directory.CreateDirectory(fixture.StagePath(record.DocumentId));
         await fixture.Library.UpdateAsync(record with { IndexState = IndexState.Building }, token);
 

@@ -282,15 +282,15 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
 
     private string GetIndexPath(Guid documentId) => Path.Combine(IndexesDirectory, documentId.ToString("D"));
 
-    private Lucene.Net.Store.Lock AcquireWriterLock(Guid documentId) =>
+    private FileStream AcquireWriterLock(Guid documentId) =>
         TryAcquireLock(documentId, "write") ?? throw new DocumentProcessingException(DocumentErrorCode.IndexLocked,
             $"Document {documentId:D} is already being indexed.");
 
-    private async Task<Lucene.Net.Store.Lock> AcquirePublicationLockAsync(
+    private async Task<FileStream> AcquirePublicationLockAsync(
         Guid documentId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Lucene.Net.Store.Lock? publicationLock;
+        FileStream? publicationLock;
         while ((publicationLock = TryAcquireLock(documentId, "publish")) is null)
         {
             await Task.Delay(15, cancellationToken).ConfigureAwait(false);
@@ -299,13 +299,21 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
         return publicationLock;
     }
 
-    private Lucene.Net.Store.Lock? TryAcquireLock(Guid documentId, string operation)
+    private FileStream? TryAcquireLock(Guid documentId, string operation)
     {
-        // The lock directory stays put while the Lucene directory is renamed.
-        var factory = new NativeFSLockFactory(Path.Combine(IndexesDirectory, ".locks"));
-        var indexLock = factory.MakeLock($"{documentId:D}.{operation}.lock");
-        // Dispose releases the named lock in Lucene even if this handle did not obtain it.
-        return indexLock.Obtain() ? indexLock : null;
+        // Keep a stable lock file across releases and index directory renames.
+        // FileShare.None acquires an exclusive lock on Unix as well as on Windows.
+        string lockDirectory = Path.Combine(IndexesDirectory, ".locks");
+        Directory.CreateDirectory(lockDirectory);
+        string lockPath = Path.Combine(lockDirectory, $"{documentId:D}.{operation}.lock");
+        try
+        {
+            return File.Open(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException exception) when ((exception.HResult & 0xffff) is 11 or 32 or 33 or 35)
+        {
+            return null;
+        }
     }
 
     private static void DeleteDirectory(string path)

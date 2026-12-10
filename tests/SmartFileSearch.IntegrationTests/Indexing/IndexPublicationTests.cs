@@ -4,8 +4,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using AwesomeAssertions;
 using Lucene.Net.Index;
-using Lucene.Net.Store;
-using Directory = System.IO.Directory;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Fragments;
@@ -58,9 +56,8 @@ public sealed class IndexPublicationTests(ITestOutputHelper output)
         Array.Sort(sequentialSamples);
         TimeSpan sequentialMedian = sequentialSamples[sequentialSamples.Length / 2];
 
-        var locks = new NativeFSLockFactory(Path.Combine(fixture.Paths.IndexesDirectory, ".locks"));
-        using var publicationLock = locks.MakeLock($"{record.DocumentId:D}.publish.lock");
-        publicationLock.Obtain().Should().BeTrue();
+        string lockPath = Path.Combine(fixture.Paths.IndexesDirectory, ".locks", $"{record.DocumentId:D}.publish.lock");
+        using var publicationLock = File.Open(lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
