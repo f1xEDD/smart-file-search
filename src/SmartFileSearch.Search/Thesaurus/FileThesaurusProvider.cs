@@ -6,11 +6,12 @@ namespace SmartFileSearch.Search.Thesaurus;
 
 /// <summary>Loads local thesaurus layers in precedence order and caches the resulting snapshot.</summary>
 public sealed class FileThesaurusProvider(
-    string demoPath, IEnumerable<(string Path, bool IsEnabled)> userDictionaries, SearchOptions? options = null)
+    string demoPath, IEnumerable<(string Path, bool IsEnabled)> userDictionaries, SearchOptions? options = null,
+    bool demoEnabled = true)
     : IThesaurusProvider, IDisposable
 {
     private readonly ImmutableArray<(string Path, bool IsEnabled)> _files =
-        [(Path.GetFullPath(demoPath), true), ..userDictionaries.Select(file => (Path.GetFullPath(file.Path), file.IsEnabled))];
+        [(Path.GetFullPath(demoPath), demoEnabled), ..userDictionaries.Select(file => (Path.GetFullPath(file.Path), file.IsEnabled))];
     private readonly ThesaurusLoader _loader = new(options);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ImmutableArray<FileStamp> _stamps = [];

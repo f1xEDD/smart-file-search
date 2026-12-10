@@ -74,9 +74,9 @@ public sealed class ThesaurusLoaderTests
     [Theory]
     [InlineData("""{"schemaVersion":2,"relations":[]}""", ThesaurusDiagnosticCode.UnsupportedSchemaVersion)]
     [InlineData("""{"schemaVersion":"1"}""", ThesaurusDiagnosticCode.UnsupportedSchemaVersion)]
+    [InlineData("""{"relations":["legacy-looking"]}""", ThesaurusDiagnosticCode.UnsupportedSchemaVersion)]
     [InlineData("""{"schemaVersion":1, """, ThesaurusDiagnosticCode.ParseError)]
-    [InlineData("""{"\uD800":["broken"]}""", ThesaurusDiagnosticCode.ParseError)]
-    [InlineData("""{"term":["\uD800"]}""", ThesaurusDiagnosticCode.ParseError)]
+    [InlineData("""{"term":["target"]} []""", ThesaurusDiagnosticCode.ParseError)]
     [InlineData("[]", ThesaurusDiagnosticCode.ParseError)]
     [Trait("AC", "AC-30")]
     public async Task LoadAsync_InvalidDocument_SkipsSourceAndReportsFile(
@@ -110,7 +110,7 @@ public sealed class ThesaurusLoaderTests
                 { "from": "чек", "to": ["receipt"], "type": "synonym", "weight": -0.1 },
                 { "from": "чек", "to": ["receipt"], "type": "synonym", "weight": 1e500 },
                 { "from": "чек", "to": ["receipt"], "type": "synonym", "weight": "heavy" },
-                { "from": "чек", "to": ["receipt", " "], "type": "synonym" },
+                { "from": "чек", "to": ["receipt", " ", 4, "квитанция"], "type": "synonym", "weight": 1 },
                 { "from": "чек", "to": ["receipt"], "type": "synonym", "weight": 1 },
                 { "from": "платёж", "to": ["платеж"], "type": "synonym" }
               ]
@@ -128,8 +128,143 @@ public sealed class ThesaurusLoaderTests
             new ThesaurusDiagnostic(path, 6, ThesaurusDiagnosticCode.InvalidWeight, "чек"),
             new ThesaurusDiagnostic(path, 7, ThesaurusDiagnosticCode.InvalidWeight, "чек"),
             new ThesaurusDiagnostic(path, 8, ThesaurusDiagnosticCode.EmptyTerm, " "),
+            new ThesaurusDiagnostic(path, 8, ThesaurusDiagnosticCode.ParseError, "чек"),
+            new ThesaurusDiagnostic(path, 9, ThesaurusDiagnosticCode.DuplicateTerm, "receipt"),
             new ThesaurusDiagnostic(path, 10, ThesaurusDiagnosticCode.DuplicateTerm, "платеж"));
-        source!.Relations.Select(relation => (relation.From, relation.To.Single(), relation.Weight)).Should()
-            .Equal(("оплата", "платёж", 0.0), ("чек", "receipt", 1.0));
+        source!.Relations.Select(relation => (relation.From, relation.Weight)).Should()
+            .Equal(("оплата", 0.0), ("чек", 1.0));
+        source.Relations[0].To.Should().Equal("платёж");
+        source.Relations[1].To.Should().Equal("receipt", "квитанция");
+    }
+
+    [Theory]
+    [InlineData("""{"\uD800":["broken"],"term":["\uD800","alias"],"other":["extra"]}""")]
+    [InlineData("""
+        {"relations":[
+          {"from":"\uD800","to":["broken"],"type":"related"},
+          {"from":"term","to":["\uD800","alias"],"type":"related"},
+          {"from":"other","to":["extra"],"type":"related"}],"schemaVersion":1}
+        """)]
+    [InlineData("""
+        {"schemaVersion":1,"relations":[
+          {"from":"broken","to":["ignored"],"type":"related","direction":"\uD800"},
+          {"from":"term","to":["\uD800","alias"],"type":"related"},
+          {"from":"other","to":["extra"],"type":"related"}]}
+        """)]
+    [Trait("AC", "AC-30")]
+    public async Task LoadAsync_InvalidUnicodeString_ReportsEntryAndPreservesOtherValues(string json)
+    {
+        using var files = new ThesaurusTestFiles();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string path = await files.WriteAsync("unicode.json", json, token);
+
+        var (source, diagnostics) = await new ThesaurusLoader().LoadAsync(path, true, token);
+
+        source!.Relations.Select(relation => (relation.From, relation.To.Single())).Should()
+            .Equal(("term", "alias"), ("other", "extra"));
+        diagnostics.Should().Equal(
+            new ThesaurusDiagnostic(path, 0, ThesaurusDiagnosticCode.ParseError, null),
+            new ThesaurusDiagnostic(path, 1, ThesaurusDiagnosticCode.ParseError, "term"));
+    }
+
+    [Fact]
+    [Trait("AC", "AC-30")]
+    public async Task LoadAsync_LemmaSelfRelationAndReversedBoth_RejectsOnlyDuplicateTargets()
+    {
+        using var files = new ThesaurusTestFiles();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string path = await files.WriteAsync("duplicates.json", """
+            {"schemaVersion":1,"relations":[
+              {"from":"оплата","to":["оплаты","платёж"],"type":"synonym"},
+              {"from":"платежа","to":["оплата","payment"],"type":"synonym"},
+              {"from":"выдан","to":["выданный","выдача"],"type":"synonym"},
+              {"from":"A","to":["B"],"type":"related"},
+              {"from":"B","to":["A"],"type":"related"}
+            ]}
+            """, token);
+
+        var (source, diagnostics) = await new ThesaurusLoader().LoadAsync(path, true, token);
+
+        diagnostics.Should().Equal(
+            new ThesaurusDiagnostic(path, 0, ThesaurusDiagnosticCode.DuplicateTerm, "оплаты"),
+            new ThesaurusDiagnostic(path, 1, ThesaurusDiagnosticCode.DuplicateTerm, "оплата"),
+            new ThesaurusDiagnostic(path, 2, ThesaurusDiagnosticCode.DuplicateTerm, "выданный"));
+        source!.Relations.Select(relation => relation.To.Single()).Should().Equal("платёж", "payment", "выдача", "B", "A");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [Trait("AC", "AC-30")]
+    public async Task LoadAsync_FileSizeAtAndAboveLimit_AcceptsOnlyWithinLimit(int excess)
+    {
+        const int limit = 16 * 1024 * 1024;
+        using var files = new ThesaurusTestFiles();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        const string prefix = """{"term":["alias"]}""";
+        string path = await files.WriteAsync("size.json", prefix + new string(' ', limit + excess - prefix.Length),
+            token);
+
+        var (source, diagnostics) = await new ThesaurusLoader().LoadAsync(path, true, token);
+
+        if (excess == 0)
+        {
+            diagnostics.Should().BeEmpty();
+            source!.Relations.Should().ContainSingle().Which.To.Should().Equal("alias");
+        }
+        else
+        {
+            source.Should().BeNull();
+            diagnostics.Should().Equal(new ThesaurusDiagnostic(path, null, ThesaurusDiagnosticCode.ParseError, null));
+        }
+    }
+
+    [Theory]
+    [InlineData(64)]
+    [InlineData(66)]
+    [Trait("AC", "AC-30")]
+    public async Task LoadAsync_TargetsAtAndAboveLimit_KeepsFirst64AndNextRelation(int targetCount)
+    {
+        using var files = new ThesaurusTestFiles();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string[] targets = [.. Enumerable.Range(0, targetCount).Select(index => $"target-{index}")];
+        string values = System.Text.Json.JsonSerializer.Serialize(targets);
+        string path = await files.WriteAsync("targets.json", $$"""
+            {"schemaVersion":1,"relations":[
+              {"from":"term","to":{{values}},"type":"related"},
+              {"from":"next","to":["other"],"type":"related"}
+            ]}
+            """, token);
+
+        var (source, diagnostics) = await new ThesaurusLoader().LoadAsync(path, true, token);
+
+        diagnostics.Should().Equal(targetCount > 64
+            ? [new ThesaurusDiagnostic(path, 0, ThesaurusDiagnosticCode.ParseError, "term")]
+            : []);
+        source!.Relations[0].To.Should().Equal(targets.Take(64));
+        source.Relations[1].To.Should().Equal("other");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-30")]
+    public async Task LoadAsync_RelationsAboveLimit_LoadsFirst100000InBothFormats(bool schema)
+    {
+        using var files = new ThesaurusTestFiles();
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var entries = Enumerable.Range(0, 100_002).Select(index => schema
+            ? $$"""{"from":"source-{{index}}","to":["target"],"type":"related"}"""
+            : $$""" "source-{{index}}":["target"] """);
+        string relations = string.Join(',', entries);
+        string path = await files.WriteAsync("relations.json", schema
+            ? $$"""{"relations":[{{relations}}],"schemaVersion":1}"""
+            : $$"""{ {{relations}} }""", token);
+
+        var (source, diagnostics) = await new ThesaurusLoader().LoadAsync(path, true, token);
+
+        diagnostics.Should().Equal(new ThesaurusDiagnostic(path, 100_000, ThesaurusDiagnosticCode.ParseError, null));
+        source!.Relations.Should().HaveCount(100_000);
+        source.Relations[^1].From.Should().Be("source-99999");
     }
 }

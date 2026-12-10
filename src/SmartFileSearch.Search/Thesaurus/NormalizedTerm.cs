@@ -3,6 +3,7 @@ using SmartFileSearch.Search.Analysis;
 
 namespace SmartFileSearch.Search.Thesaurus;
 
+/// <summary>A term grouped by analyzer position. A hyphenated token and its analyzed parts share one position.</summary>
 internal sealed record NormalizedTerm(
     string Exact, string LemmaKey, ImmutableArray<ImmutableArray<string>> Positions)
 {
@@ -33,16 +34,19 @@ internal sealed record NormalizedTerm(
             positions.MoveToImmutable());
     }
 
-    public bool Matches(NormalizedTerm other)
+    public bool Matches(NormalizedTerm other) =>
+        Positions.Length == other.Positions.Length && StartsWith(other);
+
+    public bool StartsWith(NormalizedTerm prefix)
     {
-        if (Positions.Length != other.Positions.Length)
+        if (Positions.Length < prefix.Positions.Length)
         {
             return false;
         }
 
-        for (int i = 0; i < Positions.Length; i++)
+        for (int i = 0; i < prefix.Positions.Length; i++)
         {
-            if (!Positions[i].Any(other.Positions[i].Contains))
+            if (!Positions[i].Any(prefix.Positions[i].Contains))
             {
                 return false;
             }

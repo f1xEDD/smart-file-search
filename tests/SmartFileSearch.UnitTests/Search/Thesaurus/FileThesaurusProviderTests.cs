@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using AwesomeAssertions;
 using SmartFileSearch.Core.Thesaurus;
+using SmartFileSearch.Search.Analysis;
 using SmartFileSearch.Search.Thesaurus;
 using Xunit;
 
@@ -31,9 +32,10 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
         snapshot.Diagnostics.Should().BeEmpty();
         ThesaurusSource demo = snapshot.Sources.Should().ContainSingle().Subject;
         demo.Name.Should().Be("demo-payments");
-        demo.Relations.Should().HaveCount(20);
+        demo.Relations.Should().HaveCount(23);
         demo.NegationMarkers.Single(group => group.Language == "ru").Markers.Should().BeEquivalentTo(
-            ["не", "нет", "без", "отсутствие", "отсутствует", "невыдача", "не был"]);
+            ["не", "нет", "без", "отсутствие", "отсутствует", "невыдача", "не был",
+             "отсутствии", "отсутствия", "невыдачи"]);
         demo.NegationMarkers.Single(group => group.Language == "en").Markers.Should().BeEquivalentTo(
             ["not", "no", "without", "absence", "failed", "missing"]);
 
@@ -44,17 +46,45 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
         index.Lookup("Платёж").Should().Equal(index.Lookup("платеж"));
         index.Lookup("товар").Should().ContainSingle(match => match.TargetTerm == "продукция");
         index.Lookup("продукция").Should().ContainSingle(match => match.TargetTerm == "товар");
-        index.Lookup("выдан").Select(match => match.TargetTerm).Should().BeEquivalentTo("выдача", "выдать", "выданный");
+        index.Lookup("выдан").Select(match => match.TargetTerm).Should().BeEquivalentTo("выдача", "выдать");
         index.Lookup("выдача").Should().ContainSingle(match => match.TargetTerm == "выдан");
         index.Lookup("пройти").Select(match => match.TargetTerm).Should()
             .Equal("проведение", "провести", "успешный");
+        foreach (string form in new[] { "прошла", "прошел", "прошло", "прошли", "пройдет" })
+        {
+            index.Lookup(form).Select(match => match.TargetTerm).Should()
+                .Equal(["проведение", "провести", "успешный"], "the analyzer should match {0}", form);
+        }
+
+        foreach (string phrase in new[] { "не был выдан", "не выдан" })
+        {
+            index.Lookup(phrase).Should().OnlyContain(match => match.Type == ThesaurusRelationType.Related)
+                .And.HaveCount(2);
+            index.Lookup(phrase).Select(match => match.TargetTerm).Should().Equal("невыдача", "отсутствие выдачи");
+        }
+
+        foreach (var (query, target, fragment) in new[]
+        {
+            ("оплата", "платёж", "платежа"),
+            ("прошла", "проведение", "проведении"),
+            ("товар", "продукция", "продукции"),
+            ("выдан", "выдача", "выдачи")
+        })
+        {
+            string match = index.Lookup(query).Should().ContainSingle(result => result.TargetTerm == target)
+                .Which.TargetTerm;
+            var fragmentLemmas = TextAnalyzer.Analyze(fragment, SearchFields.Lemma).Select(token => token.Term);
+            TextAnalyzer.Analyze(match, SearchFields.Lemma).Select(token => token.Term)
+                .Intersect(fragmentLemmas).Should().NotBeEmpty();
+        }
+
         index.Lookup("ВА").Select(match => match.TargetTerm).Should().Equal("вендинговый автомат", "торговый автомат");
         index.Lookup("торговых автоматов").Should().ContainSingle(match => match.TargetTerm == "vending machine");
     }
 
     [Fact]
     [Trait("AC", "AC-06")]
-    public async Task GetSnapshotAsync_OrderedLayers_OverridesWeightAndDirectionAndExcludesDisabledEntries()
+    public async Task GetSnapshotAsync_InflectedForwardOverride_PreservesReverseDirectionAndExcludesDisabledEntries()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
         using var files = new ThesaurusTestFiles();
@@ -95,7 +125,8 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
             .Which.Should().Be(("платежа", ThesaurusRelationType.Synonym, 0.2, snapshot.Sources[2]));
         index.Lookup("оплата").Should().NotContain(match =>
             match.TargetTerm == "платёж" || match.TargetTerm == "перечисление");
-        index.Lookup("платеж").Should().NotContain(match => match.TargetTerm == "оплата");
+        index.Lookup("платеж").Should().ContainSingle(match => match.TargetTerm == "оплата")
+            .Which.Should().Be(("оплата", ThesaurusRelationType.Synonym, 0.95, snapshot.Sources[1]));
         snapshot.NegationMarkers.Language.Should().BeNull();
         snapshot.NegationMarkers.Markers.Should().OnlyHaveUniqueItems()
             .And.Contain(["не", "невозможно", "никогда", "never", "not"]).And.NotContain("neither");
@@ -104,6 +135,22 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
         snapshot.Sources[2].NegationMarkers.Single(group => group.Language == "en").Markers.Should()
             .Equal("never", "not");
         snapshot.Sources[3].NegationMarkers.Single().Markers.Should().Equal("neither");
+    }
+
+    [Fact]
+    [Trait("AC", "AC-06")]
+    public async Task GetSnapshotAsync_DisabledDemo_RetainsSourceButContributesNoMatchesOrMarkers()
+    {
+        using var provider = new FileThesaurusProvider(ThesaurusTestFiles.DemoPath, [], demoEnabled: false);
+
+        ThesaurusSnapshot snapshot = await provider.GetSnapshotAsync(TestContext.Current.CancellationToken);
+
+        var demo = snapshot.Sources.Should().ContainSingle().Which;
+        demo.IsEnabled.Should().BeFalse();
+        demo.Relations.Should().NotBeEmpty();
+        demo.NegationMarkers.Should().NotBeEmpty();
+        snapshot.NegationMarkers.Markers.Should().BeEmpty();
+        new ThesaurusIndex(snapshot).Lookup("оплата").Should().BeEmpty();
     }
 
     [Theory]
@@ -140,7 +187,8 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
         using var provider = new FileThesaurusProvider(ThesaurusTestFiles.DemoPath, [(path, true)]);
 
         ThesaurusSnapshot before = await provider.GetSnapshotAsync(token);
-        before.Diagnostics.Should().Equal(new ThesaurusDiagnostic(path, null, ThesaurusDiagnosticCode.ParseError, null));
+        before.Diagnostics.Should().Equal(
+            new ThesaurusDiagnostic(path, null, ThesaurusDiagnosticCode.ParseError, null));
         before.Sources.Should().ContainSingle();
 
         await File.WriteAllTextAsync(path, """{"term":["alias"]}""", token);

@@ -15,7 +15,7 @@
 ## Текущее (после перезапуска T3 Code)
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
-- main = 4c8fd3f (T0, T1, T2, T3 слиты).
+- main = 0888685 (T0–T4 слиты).
 
 ## Задачи
 
@@ -26,9 +26,10 @@
 | T1 PR | merged (#1 → main 9925f2a) | — | |
 | T3 | review done (0 BLOCKER/5 MAJOR/7 MINOR) → done, PR #2 merged (67c0394) | main | 199 tests; 1500 pages 14.5 s |
 | T2 | done, PR #3 merged (main 4c8fd3f; 249 tests, AnalyzerVersion 2); backlog: вызвать AnalysisDictionaries.Preload() при старте CLI/Desktop (T9/T16) | feature/t02-text-analysis | 147 tests; spec §5.1 уточнён (ISO 9001) |
-| T4 | correction round 1 done (fa55dc8 + merge main 504a4c9; 360 tests) → PR #4, merge после CI. Известное: документ только из заголовков даёт 0 фрагментов | feature/t04-fragmenter (worktree C:/Users/Arthas/.t3/worktrees/scratch/t3-8dd2fda2-048f128ef0fd4546/...) | |
-| T6 | implementation in progress (Codex medium, shared checkout; packet docs/handoff/T06-task.md, демо-словарь задан Lead) | feature/t06-thesaurus | |
-| T5, T7–T20 | not started | — | T5 ждёт T4 |
+| T4 | done, PR #4 merged (main 0888685; 360 tests). Известное: документ только из заголовков даёт 0 фрагментов | feature/t04-fragmenter (worktree C:/Users/Arthas/.t3/worktrees/scratch/t3-8dd2fda2-048f128ef0fd4546/...) | |
+| T6 | review d0a8ae0: 0 BLOCKER/3 MAJOR/6 MINOR → corrections 1+2 done (291 tests, демо без диагностик) → PR. Handoff T7/T8: маркеры отрицания сравнивать по лемме; кэшировать ThesaurusIndex по снимку | feature/t06-thesaurus | |
+| T5 | implemented c7d13cb (pushed; 379 tests; 1500 pages 20.8 s, peak 277 MiB, index 2.6× text); independent review in progress | feature/t05-index (worktree t3-8dd2fda2...) | |
+| T7–T20 | not started | — | T7 ждёт T5 и T6 |
 
 ## Правила, которые нельзя терять
 
