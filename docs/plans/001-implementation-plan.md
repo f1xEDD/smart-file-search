@@ -32,7 +32,7 @@
 
 ```
 bm25: k1=1.2, b=0.75; candidates=200
-weights: bm25=0.35, coverage=0.35, phrase=0.10, proximity=0.10, heading=0.05, typoPenalty=0.05 (за опечатку)
+weights: bm25=0.35, coverage=0.35, phrase=0.10, proximity=0.10, heading=0.05, negationBonus=0.05 (window 3 tokens), typoPenalty=0.05 (за опечатку)
 matchKind: exact=1.0, morph=0.9, synonym=0.8, abbreviation=0.8, translation=0.75, typo=0.6, related=0.5, partial=0.3
 coverageThreshold: low=0.34, medium=0.5, high=0.67
 dedupOverlap=0.5; maxExpansionsPerConcept=8; maxExpansionsPerQuery=64
