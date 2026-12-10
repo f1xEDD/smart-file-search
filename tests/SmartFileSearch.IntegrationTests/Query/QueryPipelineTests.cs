@@ -25,9 +25,9 @@ public sealed class QueryPipelineTests
         var token = TestContext.Current.CancellationToken;
         using var fixture = new IndexTestLibrary();
         Guid id = await PublishAsync(fixture, token, "Срок платежа истёк.", "Архив документов.");
-        var source = new ThesaurusSource(1, "test", null, null, true,
-            [new("payment", ["платёж"], ThesaurusRelationType.Translation, 0.75, ThesaurusDirection.Both)], []);
-        var snapshot = new ThesaurusSnapshot([source], [], new NegationMarkers(null, []));
+        using var provider = DemoProvider();
+        var snapshot = await provider.GetSnapshotAsync(token);
+        snapshot.Diagnostics.Should().BeEmpty();
 
         var result = await new QueryPipeline(fixture.Index).SelectCandidatesAsync(id, new SearchQuery(text), snapshot, token);
 
@@ -47,7 +47,9 @@ public sealed class QueryPipelineTests
             new SearchQuery("эквайрнг"), EmptySnapshot(), token);
 
         result.Query.Concepts.Single().Expansions.Should().Contain(new QueryExpansion("эквайринг", MatchKind.Typo, 0.6));
-        result.Query.Notices.Should().ContainSingle().Which.Args.Should().Equal("TypoCorrection", "эквайрнг", "эквайринг");
+        var notice = result.Query.Notices.Should().ContainSingle().Which;
+        notice.Code.Should().Be(QueryNoticeCode.TypoCorrected);
+        notice.Args.Should().Equal("эквайрнг", "эквайринг");
         var hit = result.Candidates.Candidates.Should().ContainSingle().Which;
         hit.Fragment.Text.Should().Be("эквайринг");
         hit.Bm25Score.Should().BeGreaterThan(0);
@@ -123,11 +125,12 @@ public sealed class QueryPipelineTests
             new SearchQuery(NaturalQuestion), snapshot, token);
 
         result.Query.Concepts.Select(concept => (concept.Original, concept.IsNegated)).Should()
-            .Equal(("оплата", false), ("прошла", false), ("товар", false), ("выдан", true));
+            .Equal(("оплата", false), ("прошла", false), ("товар", false), ("не был выдан", true));
         result.Query.Concepts[0].Expansions.Should().Contain(form => form.Term == "платёж" && form.Kind == MatchKind.Synonym);
         result.Query.Concepts[1].Expansions.Should().Contain(form => form.Term == "проведение" && form.Kind == MatchKind.Related);
         result.Query.Concepts[2].Expansions.Should().Contain(form => form.Term == "продукция" && form.Kind == MatchKind.Synonym);
-        result.Query.Concepts[3].Expansions.Should().Contain(form => form.Term == "выдача" && form.Kind == MatchKind.Synonym);
+        result.Query.Concepts[3].Expansions.Should().Contain(form =>
+            form.Term == "отсутствие выдачи" && form.Kind == MatchKind.Related);
         result.NegationMarkers.Markers.Should().Contain("отсутствие");
         result.Candidates.ConceptIdfWeights.Should().HaveCount(4).And.OnlyContain(weight => weight > 0);
         result.Candidates.Candidates.Should().Contain(hit => hit.Fragment.Text == NaturalAnswer);
@@ -217,6 +220,68 @@ public sealed class QueryPipelineTests
         result.Candidates.Candidates.Should().ContainSingle().Which.Fragment.FragmentId.Should().Be(0);
     }
 
+    [Fact]
+    [Trait("AC", "AC-23")]
+    public async Task SelectCandidatesAsync_MultiwordDemoTerm_ExactIgnoresDictionaryAndSmartMatchesAllWords()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new IndexTestLibrary();
+        using var provider = DemoProvider();
+        var snapshot = await provider.GetSnapshotAsync(token);
+        Guid id = await PublishAsync(fixture, token, "карта банковская", "банковская кредитная карта",
+            "банковская карта", "карта и банковская", "карта клиента", "bank card");
+        var pipeline = new QueryPipeline(fixture.Index);
+        var query = new SearchQuery("банковская карта", SearchMode.Exact);
+
+        var exact = await pipeline.SelectCandidatesAsync(id, query, snapshot, token);
+        var exactWithoutDictionary = await pipeline.SelectCandidatesAsync(id, query, EmptySnapshot(), token);
+        var smartWithoutPartial = await new QueryPipeline(fixture.Index, new SearchOptions { PartialWeight = 0 })
+            .SelectCandidatesAsync(id, query with { Mode = SearchMode.Smart }, snapshot, token);
+
+        exact.Query.Concepts.Select(concept => concept.Original).Should().Equal("банковская", "карта");
+        exact.Candidates.Candidates.Select(hit => hit.Fragment.FragmentId).Should().BeEquivalentTo([0, 1, 2, 3]);
+        exact.Candidates.Candidates.Select(hit => (hit.Fragment.FragmentId, hit.Bm25Score)).Should()
+            .Equal(exactWithoutDictionary.Candidates.Candidates.Select(hit => (hit.Fragment.FragmentId, hit.Bm25Score)));
+        smartWithoutPartial.Query.Concepts.Should().ContainSingle().Which.Original.Should().Be("банковская карта");
+        smartWithoutPartial.Candidates.Candidates.Should().Contain(hit => hit.Fragment.FragmentId == 1 && hit.Bm25Score > 0);
+        smartWithoutPartial.Candidates.Candidates.Should().NotContain(hit => hit.Fragment.FragmentId == 4);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-24")]
+    public async Task SelectCandidatesAsync_EightMaximumWeightRelatedLinks_RetainsExactAndMorphology()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new IndexTestLibrary();
+        Guid id = await PublishAsync(fixture, token, "оплатой", "архив");
+        var source = new ThesaurusSource(1, "test", null, null, true,
+            [new("оплата", ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8"],
+                ThesaurusRelationType.Related, 1.0, ThesaurusDirection.Forward)], []);
+        var snapshot = new ThesaurusSnapshot([source], [], new NegationMarkers(null, []));
+
+        var result = await new QueryPipeline(fixture.Index).SelectCandidatesAsync(id, new SearchQuery("оплата"),
+            snapshot, token);
+
+        var forms = result.Query.Concepts.Should().ContainSingle().Which.Expansions;
+        forms.Should().HaveCount(8).And.Contain(form => form.Kind == MatchKind.Exact)
+            .And.Contain(form => form.Kind == MatchKind.Morphological);
+        result.Candidates.Candidates.Should().ContainSingle().Which.Fragment.Text.Should().Be("оплатой");
+    }
+
+    [Fact]
+    public async Task SelectCandidatesAsync_OneSharedNgram_RequiresEnoughNgramsToMatch()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new IndexTestLibrary();
+        Guid id = await PublishAsync(fixture, token, "abcxxz", "abcdefghijklmnqqqq", "qqq");
+
+        var result = await new QueryPipeline(fixture.Index).SelectCandidatesAsync(id,
+            new SearchQuery("abcdefghijklmnop"), EmptySnapshot(), token);
+
+        result.Query.Concepts.Single().Expansions.Should().ContainSingle(form => form.Kind == MatchKind.Partial);
+        result.Candidates.Candidates.Should().ContainSingle().Which.Fragment.FragmentId.Should().Be(1);
+    }
+
     [Theory]
     [InlineData(SearchMode.Smart)]
     [InlineData(SearchMode.Exact)]
@@ -263,6 +328,22 @@ public sealed class QueryPipelineTests
 
         result.Query.Notices.Should().ContainSingle().Which.Code.Should().Be(QueryNoticeCode.StopWordsOnly);
         result.Candidates.Candidates.Should().HaveCount(count);
+    }
+
+    [Fact]
+    public async Task SelectCandidatesAsync_StopWordFallbackWithUnclosedQuote_DeduplicatesNoticeByCodeAndArgs()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new IndexTestLibrary();
+        Guid id = await PublishAsync(fixture, token, "как оформить возврат");
+
+        var result = await new QueryPipeline(fixture.Index).SelectCandidatesAsync(id,
+            new SearchQuery("как \""), EmptySnapshot(), token);
+
+        result.Query.Notices.Select(notice => notice.Code).Should()
+            .Equal(QueryNoticeCode.UnknownSyntax, QueryNoticeCode.StopWordsOnly);
+        result.Query.Notices[0].Args.Should().Equal("UnclosedQuote");
+        result.Candidates.Candidates.Should().ContainSingle();
     }
 
     private static ThesaurusSnapshot EmptySnapshot() => new([], [], new NegationMarkers(null, []));

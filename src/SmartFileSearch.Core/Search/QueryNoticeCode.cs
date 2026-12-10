@@ -13,5 +13,8 @@ public enum QueryNoticeCode
     StopWordsOnly,
 
     /// <summary>The query contains unrecognized syntax.</summary>
-    UnknownSyntax
+    UnknownSyntax,
+
+    /// <summary>A spelling correction was added to the query.</summary>
+    TypoCorrected
 }

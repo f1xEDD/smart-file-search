@@ -36,7 +36,17 @@ public sealed class QueryPipeline
             if (query.Mode == SearchMode.Smart && parsed.Notices.Any(notice => notice.Code == QueryNoticeCode.StopWordsOnly))
             {
                 ParsedQuery fallback = _parser.Parse(query, thesaurus, includeStopWords: true, cancellationToken);
-                parsed = fallback with { Notices = parsed.Notices.AddRange(fallback.Notices).Distinct().ToImmutableArray() };
+                var notices = parsed.Notices.ToBuilder();
+                foreach (var notice in fallback.Notices)
+                {
+                    if (!notices.Any(existing => existing.Code == notice.Code &&
+                        existing.Args.SequenceEqual(notice.Args, StringComparer.Ordinal)))
+                    {
+                        notices.Add(notice);
+                    }
+                }
+
+                parsed = fallback with { Notices = notices.ToImmutable() };
             }
 
             var markers = QueryNegation.GetLemmas(thesaurus, cancellationToken);
@@ -59,7 +69,7 @@ public sealed class QueryPipeline
         CancellationToken cancellationToken)
     {
         ParsedQuery expanded = _morphology.Apply(context, parsed, cancellationToken);
-        if (context.Mode == SearchMode.Smart)
+        if (context.Mode == SearchMode.Smart && HasOptionalExpansionBudget(expanded.Concepts))
         {
             if (reader is not null)
             {
@@ -73,50 +83,78 @@ public sealed class QueryPipeline
         return ApplyLimits(expanded, cancellationToken);
     }
 
+    private bool HasOptionalExpansionBudget(ImmutableArray<Concept> concepts)
+    {
+        // Skip optional stages only when their expansions would all be dropped by the limits.
+        int remaining = _options.MaxExpansionsPerQuery;
+        bool anyConceptHasRoom = false;
+        foreach (var concept in concepts)
+        {
+            int required = concept.Expansions.Where(IsRequired).DistinctBy(expansion => (expansion.Term, expansion.Kind)).Count();
+            remaining -= required;
+            if (remaining <= 0)
+            {
+                return false;
+            }
+
+            anyConceptHasRoom |= required < _options.MaxExpansionsPerConcept;
+        }
+
+        return anyConceptHasRoom;
+    }
+
     private ParsedQuery ApplyLimits(ParsedQuery query, CancellationToken cancellationToken)
     {
-        int conceptCount = query.Concepts.Length;
-        var concepts = query.Concepts.AddRange(query.Exclusions);
+        var required = new QueryExpansion[query.Concepts.Length][];
         var perConcept = new List<(int ConceptIndex, QueryExpansion Expansion)>();
-        for (int i = 0; i < concepts.Length; i++)
+        int requiredCount = 0;
+        for (int i = 0; i < query.Concepts.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            perConcept.AddRange(Sort(concepts[i].Expansions)
-                .DistinctBy(expansion => (expansion.Term, expansion.Kind))
-                .Take(_options.MaxExpansionsPerConcept)
+            var ordered = SortUnique(query.Concepts[i].Expansions).ToArray();
+            required[i] = ordered.Where(IsRequired).ToArray();
+            requiredCount += required[i].Length;
+            perConcept.AddRange(ordered.Where(expansion => !IsRequired(expansion))
+                .Take(Math.Max(0, _options.MaxExpansionsPerConcept - required[i].Length))
                 .Select(expansion => (i, expansion)));
         }
 
-        // Apply the overall budget to the strongest variants across all concepts. Equal forms keep input order.
+        // Required forms stay even when they alone exceed the configured budgets.
         var retained = perConcept.OrderByDescending(item => item.Expansion.Weight)
             .ThenBy(item => item.Expansion.Kind)
             .ThenBy(item => item.Expansion.Term, StringComparer.Ordinal)
-            .Take(_options.MaxExpansionsPerQuery)
+            .Take(Math.Max(0, _options.MaxExpansionsPerQuery - requiredCount))
             .ToLookup(item => item.ConceptIndex, item => item.Expansion);
         var notices = query.Notices.ToBuilder();
         var reportedTypos = new HashSet<(string Original, string Correction)>();
-        var result = ImmutableArray.CreateBuilder<Concept>(concepts.Length);
-        for (int i = 0; i < concepts.Length; i++)
+        var result = ImmutableArray.CreateBuilder<Concept>(query.Concepts.Length);
+        for (int i = 0; i < query.Concepts.Length; i++)
         {
-            var concept = concepts[i] with { Expansions = [.. retained[i]] };
+            cancellationToken.ThrowIfCancellationRequested();
+            var concept = query.Concepts[i] with { Expansions = [.. Sort(required[i].Concat(retained[i]))] };
             foreach (var correction in concept.Expansions.Where(expansion => expansion.Kind == MatchKind.Typo))
             {
                 if (reportedTypos.Add((concept.Original, correction.Term)))
                 {
-                    // Core's syntax notice is the extensible carrier for corrections to the input text.
-                    notices.Add(new QueryNotice(QueryNoticeCode.UnknownSyntax,
-                        ["TypoCorrection", concept.Original, correction.Term]));
+                    notices.Add(new QueryNotice(QueryNoticeCode.TypoCorrected, [concept.Original, correction.Term]));
                 }
             }
 
             result.Add(concept);
         }
 
-        var finalized = result.MoveToImmutable();
-        return new ParsedQuery(finalized[..conceptCount], finalized[conceptCount..], notices.ToImmutable());
+        return new ParsedQuery(result.MoveToImmutable(),
+            [.. query.Exclusions.Select(exclusion => exclusion with { Expansions = [.. SortUnique(exclusion.Expansions)] })],
+            notices.ToImmutable());
     }
 
-    private static IOrderedEnumerable<QueryExpansion> Sort(ImmutableArray<QueryExpansion> expansions) =>
+    private static bool IsRequired(QueryExpansion expansion) =>
+        expansion.Kind is MatchKind.Exact or MatchKind.Phrase or MatchKind.Morphological;
+
+    private static IEnumerable<QueryExpansion> SortUnique(IEnumerable<QueryExpansion> expansions) =>
+        Sort(expansions).DistinctBy(expansion => (expansion.Term, expansion.Kind));
+
+    private static IOrderedEnumerable<QueryExpansion> Sort(IEnumerable<QueryExpansion> expansions) =>
         expansions.OrderByDescending(expansion => expansion.Weight)
             .ThenBy(expansion => expansion.Kind)
             .ThenBy(expansion => expansion.Term, StringComparer.Ordinal);

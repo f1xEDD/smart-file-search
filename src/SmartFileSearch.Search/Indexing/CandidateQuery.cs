@@ -4,6 +4,7 @@ using Lucene.Net.Search;
 using SmartFileSearch.Core.Options;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Search.Analysis;
+using SmartFileSearch.Search.Query;
 using LuceneQuery = Lucene.Net.Search.Query;
 
 namespace SmartFileSearch.Search.Indexing;
@@ -29,8 +30,12 @@ internal static class CandidateQuery
         foreach (Concept concept in query.Concepts)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            result.Add(BuildConcept(concept, mode, options, allowUnexpandedMorphology),
-                mode == SearchMode.Exact ? Occur.MUST : Occur.SHOULD);
+            var (body, headings) = BuildConcept(concept, mode, options, allowUnexpandedMorphology);
+            result.Add(body, mode == SearchMode.Exact ? Occur.MUST : Occur.SHOULD);
+            if (headings is not null)
+            {
+                result.Add(headings, Occur.SHOULD);
+            }
         }
 
         foreach (Concept exclusion in query.Exclusions)
@@ -87,11 +92,11 @@ internal static class CandidateQuery
     private static double Idf(int documentCount, int frequency) =>
         Math.Log(1 + (documentCount - frequency + 0.5) / (frequency + 0.5));
 
-    private static DisjunctionMaxQuery BuildConcept(
+    private static (DisjunctionMaxQuery Body, BooleanQuery? Headings) BuildConcept(
         Concept concept, SearchMode mode, SearchOptions options, bool allowUnexpandedMorphology)
     {
-        var forms = new List<(LuceneQuery Form, float Boost)>();
-        var indexes = new Dictionary<LuceneQuery, int>();
+        var forms = new OrderedDictionary<LuceneQuery, float>();
+        var headingForms = new OrderedDictionary<LuceneQuery, float>();
         bool smart = mode == SearchMode.Smart;
         var exactTokens = TextAnalyzer.Analyze(concept.Original, SearchFields.Exact);
         bool multiword = IsMultiword(exactTokens);
@@ -125,7 +130,7 @@ internal static class CandidateQuery
                 switch (expansion.Kind)
                 {
                     case MatchKind.Partial:
-                        Add(new TermQuery(new Term(SearchFields.Ngram, expansion.Term)), expansion.Weight);
+                        Add(PartialExpansionStage.BuildWordQuery(expansion.Term), expansion.Weight, forms);
                         break;
                     case MatchKind.Synonym or MatchKind.Abbreviation or MatchKind.Translation or MatchKind.Related or MatchKind.Typo:
                         AddExpandedForm(expansion);
@@ -141,7 +146,19 @@ internal static class CandidateQuery
             disjunction.Add(form);
         }
 
-        return disjunction;
+        if (headingForms.Count == 0)
+        {
+            return (disjunction, null);
+        }
+
+        var headings = new BooleanQuery(disableCoord: true) { Boost = HeadingBoost };
+        foreach (var (form, boost) in headingForms)
+        {
+            form.Boost = boost;
+            headings.Add(form, Occur.SHOULD);
+        }
+
+        return (disjunction, headings);
 
         void AddMorphology()
         {
@@ -165,13 +182,18 @@ internal static class CandidateQuery
                     }
                 }
             }
+
+            if (smart && multiword && concept.Kind == ConceptKind.Term)
+            {
+                double weight = expansions.GetValueOrDefault(concept.Original, options.MorphologicalWeight);
+                Add(BuildForm(concept.Original, SearchFields.Lemma, wholeOnly: false, allWords: true), weight, forms);
+                Add(BuildForm(concept.Original, SearchFields.HeadingLemma, wholeOnly: false, allWords: true), weight,
+                    headingForms);
+            }
         }
 
         void AddExpandedForm(QueryExpansion expansion)
         {
-            double weight = expansion.Kind == MatchKind.Typo
-                ? expansion.Weight
-                : options.GetMatchWeight(expansion.Kind) * expansion.Weight;
             var tokens = TextAnalyzer.Analyze(expansion.Term, SearchFields.Exact);
             if (tokens.Count == 0)
             {
@@ -180,21 +202,21 @@ internal static class CandidateQuery
 
             if (tokens[^1].Position == tokens[0].Position)
             {
-                AddInField(expansion.Term, SearchFields.Exact, weight);
+                AddInField(expansion.Term, SearchFields.Exact, expansion.Weight);
                 foreach (string field in MorphologyFields)
                 {
-                    AddInField(expansion.Term, field, weight * options.MorphologicalWeight);
+                    AddInField(expansion.Term, field, expansion.Weight);
                 }
             }
             else
             {
-                AddInField(expansion.Term, SearchFields.Lemma, weight);
+                AddInField(expansion.Term, SearchFields.Lemma, expansion.Weight);
             }
         }
 
         void AddInField(string term, string field, double weight, bool wholeOnly = false, bool analyzed = false)
         {
-            Add(analyzed ? new TermQuery(new Term(field, term)) : BuildForm(term, field, wholeOnly), weight);
+            Add(analyzed ? new TermQuery(new Term(field, term)) : BuildForm(term, field, wholeOnly), weight, forms);
             if (!smart || field == SearchFields.Stem)
             {
                 return;
@@ -202,28 +224,15 @@ internal static class CandidateQuery
 
             string heading = field == SearchFields.Lemma ? SearchFields.HeadingLemma : SearchFields.Heading;
             Add(analyzed ? new TermQuery(new Term(heading, term)) : BuildForm(term, heading, wholeOnly),
-                weight * HeadingBoost);
+                weight, headingForms);
         }
+    }
 
-        void Add(LuceneQuery? form, double boost)
+    private static void Add(LuceneQuery? form, double boost, OrderedDictionary<LuceneQuery, float> forms)
+    {
+        if (form is not null && (!forms.TryGetValue(form, out float previous) || (float)boost > previous))
         {
-            if (form is null)
-            {
-                return;
-            }
-
-            if (indexes.TryGetValue(form, out int index))
-            {
-                if (boost > forms[index].Boost)
-                {
-                    forms[index] = (form, (float)boost);
-                }
-            }
-            else
-            {
-                indexes.Add(form, forms.Count);
-                forms.Add((form, (float)boost));
-            }
+            forms[form] = (float)boost;
         }
     }
 
@@ -235,7 +244,7 @@ internal static class CandidateQuery
     private static bool IsMultiword(IReadOnlyList<AnalyzedToken> tokens) =>
         tokens.Count > 1 && tokens[^1].Position > tokens[0].Position;
 
-    private static LuceneQuery? BuildForm(string text, string field, bool wholeOnly)
+    private static LuceneQuery? BuildForm(string text, string field, bool wholeOnly, bool allWords = false)
     {
         var positions = TextAnalyzer.Analyze(text, field)
             .GroupBy(token => token.Position)
@@ -250,10 +259,18 @@ internal static class CandidateQuery
 
         if (positions.Length == 1)
         {
-            var terms = positions[0].Terms;
-            return terms.Length == 1
-                ? new TermQuery(terms[0])
-                : new DisjunctionMaxQuery([.. terms.Select(term => new TermQuery(term))], 0);
+            return PositionQuery(positions[0].Terms);
+        }
+
+        if (allWords)
+        {
+            var conjunction = new BooleanQuery(disableCoord: true);
+            foreach (var position in positions)
+            {
+                conjunction.Add(PositionQuery(position.Terms), Occur.MUST);
+            }
+
+            return conjunction;
         }
 
         int start = positions[0].Position;
@@ -276,4 +293,8 @@ internal static class CandidateQuery
 
         return alternatives;
     }
+
+    private static LuceneQuery PositionQuery(Term[] terms) => terms.Length == 1
+        ? new TermQuery(terms[0])
+        : new DisjunctionMaxQuery([.. terms.Select(term => new TermQuery(term))], 0);
 }

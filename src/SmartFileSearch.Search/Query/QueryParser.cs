@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text;
+using Lucene.Net.Analysis.TokenAttributes;
 using SmartFileSearch.Core.Options;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Core.Thesaurus;
@@ -11,6 +13,10 @@ namespace SmartFileSearch.Search.Query;
 /// <summary>Parses search syntax using the same tokens and offsets as the index.</summary>
 public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
 {
+    private const int MaxConcepts = 64;
+    private const int MaxPhraseTokens = 32;
+    private const int MaxQueryTokens = 256;
+    private static readonly SearchAnalyzer Analyzer = new();
     private readonly SearchOptions _options = options ?? new();
 
     public ParsedQuery Parse(SearchQuery query, ThesaurusSnapshot thesaurus, CancellationToken cancellationToken) =>
@@ -31,15 +37,18 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
         bool hadStopWords = false;
         bool excludeNext = false;
         bool negateNext = false;
-        bool truncated = false;
+        int? truncatedAt = null;
+        bool stopReading = false;
+        int remainingTokens = MaxQueryTokens;
+        int conceptLimit = Math.Min(_options.MaxConcepts, MaxConcepts);
         ThesaurusIndex? index = null;
-        for (int start = 0; start < text.Length && !truncated;)
+        for (int start = 0; start < text.Length && !stopReading;)
         {
             cancellationToken.ThrowIfCancellationRequested();
             int open = text.IndexOf('"', start);
             int end = open < 0 ? text.Length : open;
-            ReadTerms(text[start..end]);
-            if (open < 0 || truncated)
+            ReadTerms(start, end);
+            if (open < 0 || stopReading)
             {
                 break;
             }
@@ -47,13 +56,26 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
             excludeNext |= IsUnaryMinus(text, open);
             int close = text.IndexOf('"', open + 1);
             end = close < 0 ? text.Length : close;
-            string phrase = text[(open + 1)..end].Trim();
-            var tokens = TextAnalyzer.Analyze(phrase, SearchFields.Exact);
-            if (tokens.Count > 0)
+            int phraseLimit = Math.Min(MaxPhraseTokens, remainingTokens);
+            var positions = ReadPositions(text, open + 1, end, phraseLimit, out bool extra, cancellationToken);
+            if (positions.Count > 0)
             {
-                Add(phrase, ConceptKind.Phrase, CanonicalText(tokens));
+                int phraseEnd = extra ? positions[^1].Token.EndOffset : end;
+                Add(text[(open + 1)..phraseEnd].Trim(), ConceptKind.Phrase,
+                    string.Join(' ', positions.Select(position => position.Token.Term)));
+            }
+            else
+            {
+                excludeNext = false;
             }
 
+            if (extra)
+            {
+                stopReading |= phraseLimit == remainingTokens;
+                truncatedAt ??= stopReading ? MaxQueryTokens : MaxPhraseTokens;
+            }
+
+            remainingTokens -= positions.Count;
             if (close < 0)
             {
                 notices.Add(new QueryNotice(QueryNoticeCode.UnknownSyntax, ["UnclosedQuote"]));
@@ -63,10 +85,15 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
             start = close + 1;
         }
 
-        if (truncated)
+        if (truncatedAt is int limit)
         {
             notices.Add(new QueryNotice(QueryNoticeCode.Truncated,
-                [_options.MaxConcepts.ToString(System.Globalization.CultureInfo.InvariantCulture)]));
+                [limit.ToString(CultureInfo.InvariantCulture)]));
+        }
+
+        if (excludeNext && !stopReading)
+        {
+            notices.Add(new QueryNotice(QueryNoticeCode.UnknownSyntax, ["DanglingNot"]));
         }
 
         if (concepts.Count == 0)
@@ -77,28 +104,36 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
 
         return new ParsedQuery(concepts.ToImmutable(), exclusions.ToImmutable(), notices.ToImmutable());
 
-        void ReadTerms(string segment)
+        void ReadTerms(int start, int end)
         {
-            var positions = TextAnalyzer.Analyze(segment, SearchFields.Exact).GroupBy(token => token.Position).ToArray();
-            for (int i = 0; i < positions.Length && !truncated; i++)
+            var positions = ReadPositions(text, start, end, remainingTokens, out bool extra, cancellationToken);
+            remainingTokens -= positions.Count;
+            for (int i = 0; i < positions.Count && !stopReading; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var token = positions[i].First();
-                string original = segment[token.StartOffset..token.EndOffset];
-                if (original == "NOT" && !IsUnaryMinus(segment, token.StartOffset))
+                var token = positions[i].Token;
+                string original = text[token.StartOffset..token.EndOffset];
+                if (original == "NOT" && !IsUnaryMinus(text, token.StartOffset))
                 {
                     excludeNext = true;
                     continue;
                 }
 
-                bool explicitlyExcluded = excludeNext || IsUnaryMinus(segment, token.StartOffset);
+                bool explicitlyExcluded = excludeNext || IsUnaryMinus(text, token.StartOffset);
                 if (!explicitlyExcluded && QueryNegation.IsParticle(token.Term))
                 {
                     negateNext = true;
+                    int last = FindLongestTerm(i, startsWithParticle: true);
+                    if (last > i)
+                    {
+                        AddDictionaryTerm(i, last);
+                        i = last;
+                    }
+
                     continue;
                 }
 
-                bool contraction = token.Kind == TokenKind.Word && positions[i].Any(alternative => alternative.Term == "not") &&
+                bool contraction = token.Kind == TokenKind.Word && positions[i].HasNotAlternative &&
                     (original.EndsWith("n't", StringComparison.OrdinalIgnoreCase) ||
                      original.EndsWith("n’t", StringComparison.OrdinalIgnoreCase));
                 if (!includeStopWords && !explicitlyExcluded && StopWords.IsStopWord(token.Term, token.Language))
@@ -109,10 +144,10 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
                 }
 
                 excludeNext = explicitlyExcluded;
-                if (i + 1 < positions.Length && IsSpacedIdentifier(original, token, positions[i + 1].First(), segment))
+                if (i + 1 < positions.Count && IsSpacedIdentifier(original, token, positions[i + 1].Token, text))
                 {
-                    var number = positions[++i].First();
-                    Add(segment[token.StartOffset..number.EndOffset], ConceptKind.Identifier, $"{token.Term} {number.Term}");
+                    var number = positions[++i].Token;
+                    Add(text[token.StartOffset..number.EndOffset], ConceptKind.Identifier, $"{token.Term} {number.Term}");
                 }
                 else if (token.Kind == TokenKind.IdentifierWhole)
                 {
@@ -123,9 +158,7 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
                     int last = contraction ? i : FindLongestTerm(i);
                     if (last > i)
                     {
-                        var tail = positions[last].First();
-                        Add(segment[token.StartOffset..tail.EndOffset], ConceptKind.Term,
-                            string.Join(' ', positions[i..(last + 1)].Select(position => position.First().Term)));
+                        AddDictionaryTerm(i, last);
                         i = last;
                     }
                     else
@@ -137,34 +170,48 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
                 negateNext |= contraction && !explicitlyExcluded;
             }
 
-            int FindLongestTerm(int first)
+            if (extra)
             {
-                if (first + 1 == positions.Length)
+                truncatedAt ??= MaxQueryTokens;
+                stopReading = true;
+            }
+
+            void AddDictionaryTerm(int first, int last)
+            {
+                string original = text[positions[first].Token.StartOffset..positions[last].Token.EndOffset];
+                Add(original, ConceptKind.Term, string.Join(' ', positions.GetRange(first, last - first + 1)
+                    .Select(position => position.Token.Term)));
+            }
+
+            int FindLongestTerm(int first, bool startsWithParticle = false)
+            {
+                if (query.Mode != SearchMode.Smart || first + 1 == positions.Count)
                 {
                     return first;
                 }
 
                 index ??= ThesaurusIndex.ForSnapshot(thesaurus, cancellationToken);
-                var head = positions[first].First();
+                var head = positions[first].Token;
                 if (index.MaxTermTokens < 2 || !index.HasTermStartingWith(head.Term))
                 {
                     return first;
                 }
 
                 int longest = first;
-                int limit = first + Math.Min(index.MaxTermTokens, positions.Length - first);
+                int limit = first + Math.Min(index.MaxTermTokens, positions.Count - first);
                 for (int j = first + 1; j < limit; j++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var previous = positions[j - 1].First();
-                    var next = positions[j].First();
-                    if (!HasWhitespaceBetween(segment, previous, next) || QueryNegation.IsParticle(next.Term) ||
-                        positions[j].Any(alternative => alternative.Term == "not"))
+                    var previous = positions[j - 1].Token;
+                    var next = positions[j].Token;
+                    if (!HasWhitespaceBetween(text, previous, next) || positions[j].HasNotAlternative ||
+                        text.AsSpan(next.StartOffset, next.EndOffset - next.StartOffset).SequenceEqual("NOT") ||
+                        (!startsWithParticle && QueryNegation.IsParticle(next.Term)))
                     {
                         break;
                     }
 
-                    string term = segment[head.StartOffset..next.EndOffset];
+                    string term = text[head.StartOffset..next.EndOffset];
                     if (!index.HasTermStartingWith(term))
                     {
                         break;
@@ -182,9 +229,10 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
 
         void Add(string original, ConceptKind kind, string term)
         {
-            if (concepts.Count + exclusions.Count >= _options.MaxConcepts)
+            if (concepts.Count + exclusions.Count >= conceptLimit)
             {
-                truncated = true;
+                truncatedAt ??= conceptLimit;
+                stopReading = true;
                 return;
             }
 
@@ -197,11 +245,56 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
         }
     }
 
-    private static string CanonicalText(IReadOnlyList<AnalyzedToken> tokens) =>
-        string.Join(' ', tokens.DistinctBy(token => token.Position).Select(token => token.Term));
+    private static List<TokenPosition> ReadPositions(string text, int start, int end, int limit, out bool extra,
+        CancellationToken cancellationToken)
+    {
+        if (start == end)
+        {
+            extra = false;
+            return [];
+        }
+
+        using var stream = Analyzer.GetTokenStream(SearchFields.Exact, new SegmentReader(text, start, end, cancellationToken));
+        var term = stream.AddAttribute<ICharTermAttribute>();
+        var offset = stream.AddAttribute<IOffsetAttribute>();
+        var increment = stream.AddAttribute<IPositionIncrementAttribute>();
+        var keyword = stream.AddAttribute<IKeywordAttribute>();
+        var type = stream.AddAttribute<ITypeAttribute>();
+        var positions = new List<TokenPosition>();
+        int position = -1;
+        stream.Reset();
+        while (stream.IncrementToken())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (increment.PositionIncrement == 0)
+            {
+                if (term.ToString() == "not")
+                {
+                    positions[^1] = positions[^1] with { HasNotAlternative = true };
+                }
+
+                continue;
+            }
+
+            if (positions.Count == limit)
+            {
+                extra = true;
+                return positions;
+            }
+
+            position += increment.PositionIncrement;
+            string value = term.ToString();
+            positions.Add(new TokenPosition(new AnalyzedToken(value, position, start + offset.StartOffset,
+                start + offset.EndOffset, TokenText.GetLanguage(value), SearchTokenizer.GetKind(keyword, type))));
+        }
+
+        stream.End();
+        extra = false;
+        return positions;
+    }
 
     private static bool IsUnaryMinus(string text, int offset) =>
-        offset > 0 && text[offset - 1] == '-' &&
+        offset > 0 && text[offset - 1] is '-' or '–' or '−' &&
         (offset == 1 || char.IsWhiteSpace(text[offset - 2]) || text[offset - 2] is '(' or '[' or '{' or '"');
 
     private static bool HasWhitespaceBetween(string text, AnalyzedToken previous, AnalyzedToken next) =>
@@ -212,4 +305,21 @@ public sealed class QueryParser(SearchOptions? options = null) : IQueryParser
         HasWhitespaceBetween(text, first, second) &&
         original.EnumerateRunes().Count() >= 2 && original.EnumerateRunes().All(Rune.IsUpper) &&
         second.Term.EnumerateRunes().All(Rune.IsDigit);
+
+    private readonly record struct TokenPosition(AnalyzedToken Token, bool HasNotAlternative = false);
+
+    private sealed class SegmentReader(string text, int start, int end, CancellationToken cancellationToken) : TextReader
+    {
+        private int _offset = start;
+
+        public override int Read()
+        {
+            if ((_offset & 1023) == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            return _offset == end ? -1 : text[_offset++];
+        }
+    }
 }

@@ -32,7 +32,7 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
         snapshot.Diagnostics.Should().BeEmpty();
         ThesaurusSource demo = snapshot.Sources.Should().ContainSingle().Subject;
         demo.Name.Should().Be("demo-payments");
-        demo.Relations.Should().HaveCount(23);
+        demo.Relations.Should().HaveCount(24);
         demo.NegationMarkers.Single(group => group.Language == "ru").Markers.Should().BeEquivalentTo(
             ["не", "нет", "без", "отсутствие", "отсутствует", "невыдача", "не был",
              "отсутствии", "отсутствия", "невыдачи"]);
@@ -43,6 +43,8 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
         index.Lookup("оплата").Should().ContainSingle(match =>
             match.TargetTerm == "платёж" && match.Type == ThesaurusRelationType.Synonym);
         index.Lookup("платежа").Should().ContainSingle(match => match.TargetTerm == "оплата");
+        index.Lookup("payments").Should().ContainSingle(match =>
+            match.TargetTerm == "платёж" && match.Type == ThesaurusRelationType.Translation && match.Weight == 0.75);
         index.Lookup("Платёж").Should().Equal(index.Lookup("платеж"));
         index.Lookup("товар").Should().ContainSingle(match => match.TargetTerm == "продукция");
         index.Lookup("продукция").Should().ContainSingle(match => match.TargetTerm == "товар");

@@ -18,7 +18,7 @@ public sealed class QueryPreparationPerformanceTests(ITestOutputHelper output)
 {
     [Fact]
     [Trait("Category", "Slow")]
-    public async Task Prepare_WarmDemoDictionaryAndFifteenHundredPageIndex_StaysWithinP95Budget()
+    public async Task Prepare_NormalAndPathologicalQueriesOnWarmIndex_StayWithinP95Budget()
     {
         const int pages = 1500;
         const int linesPerPage = 18;
@@ -76,39 +76,64 @@ public sealed class QueryPreparationPerformanceTests(ITestOutputHelper output)
             new("unrecognizd reconcilation"),
             new("ВА банковская карта клиенту")
         ];
+        var longPhrase = new SearchQuery("\"" + string.Join(' ', Enumerable.Repeat("оплата", 5000)) + "\"");
+        var misspellings = Enumerable.Range(0, 64)
+            .Select(i => $"эквайрин{(char)('б' + i / 8)}{(char)('б' + i % 8)}").ToArray();
+        var manyMisspellings = new SearchQuery(string.Join(' ', misspellings));
+        var correctableMisspellings = new SearchQuery(string.Join(' ', misspellings.Take(24)));
 
-        double[] elapsed = await fixture.Index.WithSnapshotAsync(indexed.DocumentId, snapshot =>
+        var measurements = await fixture.Index.WithSnapshotAsync(indexed.DocumentId, snapshot =>
         {
-            for (int i = 0; i < queries.Length * 16; i++)
+            Prepare(longPhrase).Notices.Should().ContainSingle().Which.Code.Should().Be(QueryNoticeCode.Truncated);
+            Prepare(manyMisspellings).Concepts.Should().HaveCount(64);
+            Prepare(correctableMisspellings).Notices.Should().Contain(notice => notice.Code == QueryNoticeCode.TypoCorrected);
+
+            return (Normal: Measure(queries, samples), LongPhrase: Measure([longPhrase], 100),
+                ManyMisspellings: Measure([manyMisspellings], 100), Correctable: Measure([correctableMisspellings], 100));
+
+            double[] Measure(SearchQuery[] inputs, int count)
             {
-                Prepare(queries[i % queries.Length]);
+                for (int i = 0; i < inputs.Length * 16; i++)
+                {
+                    Prepare(inputs[i % inputs.Length]);
+                }
+
+                var ticks = new double[count];
+                for (int i = 0; i < ticks.Length; i++)
+                {
+                    long start = Stopwatch.GetTimestamp();
+                    Prepare(inputs[i % inputs.Length]);
+                    ticks[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                }
+
+                return ticks;
             }
 
-            var ticks = new double[samples];
-            for (int i = 0; i < ticks.Length; i++)
-            {
-                long start = Stopwatch.GetTimestamp();
-                Prepare(queries[i % queries.Length]);
-                ticks[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            }
-
-            return ticks;
-
-            void Prepare(SearchQuery query)
+            ParsedQuery Prepare(SearchQuery query)
             {
                 var context = new ExpansionContext(indexed.DocumentId, query.Mode, thesaurus);
                 ParsedQuery parsed = parser.Parse(query, thesaurus, token);
                 ParsedQuery expanded = pipeline.Expand(context, parsed, snapshot.Reader, token);
                 _ = CandidateQuery.Build(expanded, query.Mode, options, token);
+                return expanded;
             }
         }, token);
 
-        Array.Sort(elapsed);
-        double p50 = elapsed[(int)Math.Ceiling(elapsed.Length * 0.50) - 1];
-        double p95 = elapsed[(int)Math.Ceiling(elapsed.Length * 0.95) - 1];
-        output.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"Parse + expand + build: {pages} PDF pages, {indexed.Stats.FragmentCount} indexed fragments, " +
-            $"{queries.Length} queries, {samples} warm samples, p50 {p50:F3} ms, p95 {p95:F3} ms, max {elapsed[^1]:F3} ms."));
-        p95.Should().BeLessThanOrEqualTo(50);
+        output.WriteLine(FormattableString.Invariant(
+            $"Parse + expand + build: {pages} PDF pages, {indexed.Stats.FragmentCount} indexed fragments."));
+        Report("8 normal queries", measurements.Normal).Should().BeLessThanOrEqualTo(50);
+        Report("5000-token phrase", measurements.LongPhrase).Should().BeLessThanOrEqualTo(50);
+        Report("64 distinct misspellings", measurements.ManyMisspellings).Should().BeLessThanOrEqualTo(50);
+        _ = Report("24 distinct misspellings with retained corrections", measurements.Correctable);
+
+        double Report(string label, double[] elapsed)
+        {
+            Array.Sort(elapsed);
+            double p50 = elapsed[(int)Math.Ceiling(elapsed.Length * 0.50) - 1];
+            double p95 = elapsed[(int)Math.Ceiling(elapsed.Length * 0.95) - 1];
+            output.WriteLine(FormattableString.Invariant(
+                $"{label}, {elapsed.Length} warm samples, p50 {p50:F3} ms, p95 {p95:F3} ms, max {elapsed[^1]:F3} ms."));
+            return p95;
+        }
     }
 }

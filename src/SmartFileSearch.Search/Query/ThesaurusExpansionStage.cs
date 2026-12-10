@@ -12,23 +12,19 @@ internal sealed class ThesaurusExpansionStage : QueryExpansionStage
         ExpansionContext context, Concept concept, CancellationToken cancellationToken)
     {
         var index = ThesaurusIndex.ForSnapshot(context.Thesaurus, cancellationToken);
-        var seeds = concept.Expansions.Where(expansion => expansion.Kind == MatchKind.Morphological)
-            .Select(expansion => expansion.Term).Prepend(concept.Original).Distinct(StringComparer.Ordinal);
-        foreach (string seed in seeds)
+        // Lookup matches the original spelling and its lemma alternatives at each position.
+        foreach (var relation in index.Lookup(concept.Original))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (var relation in index.Lookup(seed))
+            var kind = relation.Type switch
             {
-                var kind = relation.Type switch
-                {
-                    ThesaurusRelationType.Synonym => MatchKind.Synonym,
-                    ThesaurusRelationType.Abbreviation => MatchKind.Abbreviation,
-                    ThesaurusRelationType.Translation => MatchKind.Translation,
-                    ThesaurusRelationType.Related => MatchKind.Related,
-                    _ => throw new ArgumentOutOfRangeException(nameof(concept), relation.Type, "Unknown relation type.")
-                };
-                yield return new QueryExpansion(relation.TargetTerm, kind, relation.Weight, relation.Source.Name);
-            }
+                ThesaurusRelationType.Synonym => MatchKind.Synonym,
+                ThesaurusRelationType.Abbreviation => MatchKind.Abbreviation,
+                ThesaurusRelationType.Translation => MatchKind.Translation,
+                ThesaurusRelationType.Related => MatchKind.Related,
+                _ => throw new ArgumentOutOfRangeException(nameof(concept), relation.Type, "Unknown relation type.")
+            };
+            yield return new QueryExpansion(relation.TargetTerm, kind, relation.Weight, relation.Source.Name);
         }
     }
 }
