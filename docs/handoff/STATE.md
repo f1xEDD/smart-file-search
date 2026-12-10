@@ -16,7 +16,7 @@
 
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
-- main = c2890aa (T0–T6 слиты). Shared checkout на feature/t07-query.
+- main = 77b2c2d (T0–T7 слиты). Shared checkout на feature/t08-ranking.
 
 ## Задачи
 
@@ -30,8 +30,9 @@
 | T4 | done, PR #4 merged (main 0888685; 360 tests). Известное: документ только из заголовков даёт 0 фрагментов | feature/t04-fragmenter (worktree C:/Users/Arthas/.t3/worktrees/scratch/t3-8dd2fda2-048f128ef0fd4546/...) | |
 | T6 | review d0a8ae0: 0 BLOCKER/3 MAJOR/6 MINOR → done, PR #5 merged (main f6a2fc9; демо без диагностик). Handoff T7/T8: маркеры отрицания сравнивать по лемме; кэшировать ThesaurusIndex по снимку | feature/t06-thesaurus | |
 | T5 | implemented c7d13cb (379 tests; 1500 pages 20.8 s, 277 MiB, index 2.6×); review 0 BLOCKER/2 MAJOR/9 MINOR → rounds 1+2 done (7cf0b7b; 446 tests; schema v2; RU 0.86×, EN 0.61×; 1500 pages 27.8 s) → PR #6: ubuntu CI упал на 2 межпроцессных тестах (дочерний процесс через xUnit-сборку) → done, PR #6 merged (main c2890aa). Round 3 нашёл shared lock Lucene.NET на Unix → исправлено | feature/t05-index (worktree t3-8dd2fda2...) | |
-| T7 | implemented 2680d67 (496 tests; p95 подготовки 4.2 мс); review 0 BLOCKER/4 MAJOR/7 MINOR/5 SUGG → round 1 done (525 tests; p95 обычных 6.8 мс; 24 опечатки p95 48 мс — на грани, следить в T9 bench) → PR | feature/t07-query (shared checkout) | |
-| T8–T20 | not started | — | T8 ждёт T7 |
+| T7 | implemented 2680d67 (496 tests; p95 подготовки 4.2 мс); review 0 BLOCKER/4 MAJOR/7 MINOR/5 SUGG → done, PR #7 merged (main 77b2c2d; 525 tests; 24 опечатки p95 48 мс — следить в T9 bench) | feature/t07-query (shared checkout) | |
+| T8 | implemented (576 tests; AC-06 rank 2; search p95 96 мс); independent review in progress | feature/t08-ranking | |
+| T9–T20 | not started | — | T9 ждёт T8; затем Checkpoint C1 |
 
 ## Правила, которые нельзя терять
 

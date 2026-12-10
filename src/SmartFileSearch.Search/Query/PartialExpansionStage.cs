@@ -24,25 +24,39 @@ internal sealed class PartialExpansionStage(SearchOptions options) : QueryExpans
 
     internal static BooleanQuery? BuildWordQuery(string word)
     {
+        var (grams, minimum) = SampleGrams(word);
+        if (grams.Length == 0)
+        {
+            return null;
+        }
+
+        var query = new BooleanQuery(disableCoord: true) { MinimumNumberShouldMatch = minimum };
+        foreach (string gram in grams)
+        {
+            query.Add(new TermQuery(new Term(SearchFields.Ngram, gram)), Occur.SHOULD);
+        }
+
+        return query;
+    }
+
+    internal static (string[] Grams, int Minimum) SampleGrams(string word)
+    {
         // The index analyzer emits grams by position and then length. Keep that order when sampling.
         var grams = TextAnalyzer.Analyze(word, SearchFields.Ngram)
             .Select(token => token.Term).Distinct(StringComparer.Ordinal).ToArray();
         int count = Math.Min(grams.Length, MaxGrams);
         if (count < 2)
         {
-            return null;
+            return ([], 0);
         }
 
-        var query = new BooleanQuery(disableCoord: true)
-        {
-            MinimumNumberShouldMatch = Math.Max(2, (3 * count + 4) / 5)
-        };
+        var sampled = new string[count];
         for (int i = 0; i < count; i++)
         {
             int index = i * (grams.Length - 1) / (count - 1);
-            query.Add(new TermQuery(new Term(SearchFields.Ngram, grams[index])), Occur.SHOULD);
+            sampled[i] = grams[index];
         }
 
-        return query;
+        return (sampled, Math.Max(2, (3 * count + 4) / 5));
     }
 }
