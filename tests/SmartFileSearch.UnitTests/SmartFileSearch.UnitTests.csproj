@@ -21,4 +21,10 @@
     <ProjectReference Include="../../src/SmartFileSearch.Cli/SmartFileSearch.Cli.csproj" />
     <ProjectReference Include="../../src/SmartFileSearch.Desktop/SmartFileSearch.Desktop.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../fixtures/PdfFixture.cs" Link="Fixtures/PdfFixture.cs" />
+    <None Include="../fixtures/fonts/DejaVuSans.ttf" Link="fixtures/fonts/DejaVuSans.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/pdf/*.pdf" Link="fixtures/pdf/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
