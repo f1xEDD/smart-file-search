@@ -27,9 +27,15 @@ public sealed class DocumentLibrary(
     public async Task<DocumentRecord?> GetAsync(Guid documentId, CancellationToken cancellationToken)
     {
         await RestoreRegistryIfNeededAsync(cancellationToken).ConfigureAwait(false);
+        return await GetVerifiedRecordAsync(documentId, commitOnly: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<DocumentRecord?> GetVerifiedRecordAsync(
+        Guid documentId, bool commitOnly, CancellationToken cancellationToken)
+    {
         while (await registry.GetAsync(documentId, cancellationToken).ConfigureAwait(false) is { } record)
         {
-            DocumentRecord checkedRecord = await VerifyIndexAsync(record, cancellationToken).ConfigureAwait(false);
+            DocumentRecord checkedRecord = await VerifyIndexAsync(record, commitOnly, cancellationToken).ConfigureAwait(false);
             if (checkedRecord == record ||
                 await registry.TrySaveAsync(checkedRecord, record, cancellationToken).ConfigureAwait(false))
             {
@@ -47,13 +53,14 @@ public sealed class DocumentLibrary(
         var result = ImmutableArray.CreateBuilder<DocumentRecord>(records.Length);
         foreach (DocumentRecord record in records)
         {
-            DocumentRecord checkedRecord = await VerifyIndexAsync(record, cancellationToken).ConfigureAwait(false);
+            DocumentRecord checkedRecord = await VerifyIndexAsync(record, commitOnly: true, cancellationToken).ConfigureAwait(false);
             if (checkedRecord == record ||
                 await registry.TrySaveAsync(checkedRecord, record, cancellationToken).ConfigureAwait(false))
             {
                 result.Add(checkedRecord);
             }
-            else if (await GetAsync(record.DocumentId, cancellationToken).ConfigureAwait(false) is { } latest)
+            else if (await GetVerifiedRecordAsync(record.DocumentId, commitOnly: true, cancellationToken)
+                         .ConfigureAwait(false) is { } latest)
             {
                 result.Add(latest);
             }
@@ -93,7 +100,11 @@ public sealed class DocumentLibrary(
 
     public async Task RecoverInterruptedBuildsAsync(CancellationToken cancellationToken)
     {
-        await RestoreRegistryIfNeededAsync(cancellationToken).ConfigureAwait(false);
+        if (!await RestoreRegistryIfNeededAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         var records = await registry.ListAsync(cancellationToken).ConfigureAwait(false);
         var documentIds = records.Select(record => record.DocumentId).Concat(indexes.EnumerateIndexIds()).Distinct().Order();
         foreach (Guid documentId in documentIds)
@@ -118,7 +129,10 @@ public sealed class DocumentLibrary(
         }
     }
 
-    /// <summary>Rechecks the source after indexing and marks its record stale if it changed.</summary>
+    /// <summary>Rechecks the source fingerprint captured at the start of this build.</summary>
+    /// <param name="document">T11 passes the source record used for BuildAsync, before or after saving Ready.
+    /// A Ready record produced by that build can also be used if it carries the original source fingerprint.</param>
+    /// <param name="cancellationToken">Cancels the registry update.</param>
     public async Task<bool> ValidateBuildSourceAsync(DocumentRecord document, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -129,10 +143,14 @@ public sealed class DocumentLibrary(
         }
 
         while (await registry.GetAsync(document.DocumentId, cancellationToken).ConfigureAwait(false) is { } current &&
-               current.ContentSha256 == document.ContentSha256 && current.IndexedAtUtc == document.IndexedAtUtc)
+               current.ContentSha256 == document.ContentSha256 &&
+               current.SizeBytes == document.SizeBytes && current.LastWriteUtc == document.LastWriteUtc &&
+               current.FilePath.Equals(document.FilePath, OperatingSystem.IsWindows()
+                   ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
         {
-            if (await registry.TrySaveAsync(current with { IndexState = IndexState.Stale }, current, cancellationToken)
-                .ConfigureAwait(false))
+            if (current.IndexState == IndexState.Stale ||
+                await registry.TrySaveAsync(current with { IndexState = IndexState.Stale }, current, cancellationToken)
+                    .ConfigureAwait(false))
             {
                 break;
             }
@@ -158,7 +176,7 @@ public sealed class DocumentLibrary(
             else
             {
                 var (hash, header) = await ReadFingerprintAsync(path, stamp, progress, cancellationToken).ConfigureAwait(false);
-                previous ??= await registry.FindByHashAsync(hash, cancellationToken).ConfigureAwait(false);
+                previous ??= await FindMovedDocumentAsync(hash, cancellationToken).ConfigureAwait(false);
                 if (previous is not null && previous.ContentSha256 == hash)
                 {
                     candidate = previous with
@@ -178,12 +196,13 @@ public sealed class DocumentLibrary(
                         : previous with
                         {
                             SizeBytes = stamp.Size, LastWriteUtc = stamp.LastWriteUtc, ContentSha256 = hash,
-                            FilePath = path, FileName = Path.GetFileName(path), Format = format, IndexState = IndexState.Stale
+                            FilePath = path, FileName = Path.GetFileName(path), Format = format,
+                            IndexState = previous.IndexState == IndexState.Ready ? IndexState.Stale : previous.IndexState
                         };
                 }
             }
 
-            candidate = await VerifyIndexAsync(candidate, cancellationToken).ConfigureAwait(false);
+            candidate = await VerifyIndexAsync(candidate, commitOnly: false, cancellationToken).ConfigureAwait(false);
             if (candidate == previous)
             {
                 return candidate;
@@ -201,7 +220,36 @@ public sealed class DocumentLibrary(
         }
     }
 
-    private async Task<DocumentRecord> VerifyIndexAsync(DocumentRecord record, CancellationToken cancellationToken)
+    private async Task<DocumentRecord?> FindMovedDocumentAsync(string hash, CancellationToken cancellationToken)
+    {
+        foreach (DocumentRecord matching in await registry.FindByHashAsync(hash, cancellationToken).ConfigureAwait(false))
+        {
+            try
+            {
+                var stamp = ReadStamp(matching.FilePath);
+                var (existingHash, _) = await ReadFingerprintAsync(matching.FilePath, stamp, null, cancellationToken)
+                    .ConfigureAwait(false);
+                if (existingHash != hash)
+                {
+                    return matching;
+                }
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return matching;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException ||
+                exception is DocumentProcessingException { Code: DocumentErrorCode.FileChangedDuringIndexing })
+            {
+                // An unreadable or changing source is not evidence of a move.
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<DocumentRecord> VerifyIndexAsync(
+        DocumentRecord record, bool commitOnly, CancellationToken cancellationToken)
     {
         if (record.IndexState != IndexState.Ready)
         {
@@ -215,47 +263,62 @@ public sealed class DocumentLibrary(
 
         try
         {
-            DocumentRecord published = await indexes.GetPublishedDocumentAsync(record.DocumentId, cancellationToken)
-                .ConfigureAwait(false);
-            if (published.ContentSha256 == record.ContentSha256 &&
-                published.IndexSchemaVersion == record.IndexSchemaVersion && published.AnalyzerVersion == record.AnalyzerVersion)
-            {
-                return record;
-            }
+            var published = await (commitOnly
+                ? indexes.ReadPublishedCommitAsync(record.DocumentId, cancellationToken)
+                : indexes.GetPublishedDocumentAsync(record.DocumentId, cancellationToken)).ConfigureAwait(false);
+            return VerifyIndexMetadata(record, published);
         }
         catch (DocumentProcessingException exception) when (exception.Code == DocumentErrorCode.CorruptedIndex)
         {
-            // An unreadable index needs the same rebuild as a missing or incompatible one.
+            return record with { IndexState = IndexState.Stale };
         }
-
-        return record with { IndexState = IndexState.Stale };
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Keep the last known state. The next read retries access to the index.
+            return record;
+        }
     }
 
-    private async Task RestoreRegistryIfNeededAsync(CancellationToken cancellationToken)
+    private static DocumentRecord VerifyIndexMetadata(DocumentRecord record, DocumentRecord published) =>
+        published.ContentSha256 == record.ContentSha256 &&
+        published.IndexSchemaVersion == record.IndexSchemaVersion && published.AnalyzerVersion == record.AnalyzerVersion
+            ? record
+            : record with { IndexState = IndexState.Stale };
+
+    private async Task<bool> RestoreRegistryIfNeededAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (_registryReady)
         {
-            return;
+            return true;
         }
 
         if (!await registry.NeedsIndexRecoveryAsync(cancellationToken).ConfigureAwait(false))
         {
             _registryReady = true;
-            return;
+            return true;
         }
 
+        bool recoveryComplete = true;
         foreach (Guid documentId in indexes.EnumerateIndexIds().Distinct().Order())
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                await indexes.TryRecoverAsync(documentId, static _ => Task.FromResult(false), cancellationToken)
+                if (!await indexes.TryRecoverAsync(documentId, static _ => Task.FromResult(false), cancellationToken)
+                        .ConfigureAwait(false))
+                {
+                    recoveryComplete = false;
+                    continue;
+                }
+
+                DocumentRecord published = await indexes.ReadPublishedCommitAsync(documentId, cancellationToken)
                     .ConfigureAwait(false);
-                DocumentRecord published = await indexes.GetPublishedDocumentAsync(documentId, cancellationToken)
-                    .ConfigureAwait(false);
-                var record = await VerifyIndexAsync(published, cancellationToken).ConfigureAwait(false);
-                await registry.TrySaveAsync(record, null, cancellationToken).ConfigureAwait(false);
+                var record = published.IndexSchemaVersion == versions.IndexSchemaVersion &&
+                    published.AnalyzerVersion == versions.AnalyzerVersion
+                        ? published
+                        : published with { IndexState = IndexState.Stale };
+                await registry.RestoreAsync(record, cancellationToken).ConfigureAwait(false);
             }
             catch (DocumentProcessingException exception) when (exception.Code == DocumentErrorCode.CorruptedIndex)
             {
@@ -263,8 +326,13 @@ public sealed class DocumentLibrary(
             }
         }
 
-        await registry.CompleteIndexRecoveryAsync(cancellationToken).ConfigureAwait(false);
-        _registryReady = true;
+        if (recoveryComplete)
+        {
+            await registry.CompleteIndexRecoveryAsync(cancellationToken).ConfigureAwait(false);
+            _registryReady = true;
+        }
+
+        return recoveryComplete;
     }
 
     private static async Task<(string Hash, byte[] Header)> ReadFingerprintAsync(
@@ -315,11 +383,6 @@ public sealed class DocumentLibrary(
     private static SourceStamp ReadStamp(string path)
     {
         var file = new FileInfo(path);
-        if (!file.Exists)
-        {
-            throw new FileNotFoundException($"The source file was not found: '{path}'.", path);
-        }
-
         return new SourceStamp(file.Length, file.LastWriteTimeUtc);
     }
 

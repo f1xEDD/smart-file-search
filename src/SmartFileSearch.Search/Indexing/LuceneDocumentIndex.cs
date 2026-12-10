@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Lucene.Net.Index;
 using Lucene.Net.Search;
-using Lucene.Net.Search.Similarities;
 using Lucene.Net.Store;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
@@ -25,55 +24,78 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
     private const string PreviousSuffix = ".previous";
     private static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-    private static readonly System.Threading.Lock ReaderGate = new();
-    private static readonly Dictionary<string, CachedReader> Readers = new(PathComparer);
-    private readonly HashSet<string> _readPaths = new(PathComparer);
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public string IndexesDirectory { get; } = Path.GetFullPath(indexesDirectory);
 
     public Task<Fragment?> GetFragmentAsync(Guid documentId, int fragmentId, CancellationToken cancellationToken) =>
-        ReadAsync<Fragment?>(documentId, snapshot =>
+        Task.Run(() => WithSnapshotAsync<Fragment?>(documentId, snapshot =>
         {
             var query = new TermQuery(new Term(FragmentFields.FragmentId, FragmentFields.FormatId(fragmentId)));
             var hits = snapshot.Searcher.Search(query, 1).ScoreDocs;
             return hits.Length == 0 ? null : GetFragment(snapshot, documentId, hits[0].Doc);
-        }, cancellationToken);
+        }, cancellationToken), cancellationToken);
 
     public Task<IndexCandidates> FindCandidatesAsync(
         Guid documentId, ParsedQuery query, SearchMode mode, int maxCandidates, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentOutOfRangeException.ThrowIfNegative(maxCandidates);
-        return ReadAsync(documentId, snapshot =>
+        return Task.Run(() => WithSnapshotAsync(documentId, snapshot =>
         {
             Query luceneQuery = CandidateQuery.Build(query, mode);
             var weights = CandidateQuery.GetIdfWeights(snapshot.Reader, query, cancellationToken);
             return new IndexCandidates(Find(snapshot, documentId, luceneQuery, maxCandidates, cancellationToken), weights);
-        }, cancellationToken);
+        }, cancellationToken), cancellationToken);
     }
 
     /// <summary>Opens the current index and reads its provenance without consulting the source file.</summary>
     public Task<DocumentRecord> GetPublishedDocumentAsync(Guid documentId, CancellationToken cancellationToken) =>
-        ReadAsync(documentId, snapshot =>
-        {
-            if (snapshot.PublishedDocument is { } published)
-            {
-                return published;
-            }
+        WithSnapshotAsync(documentId, snapshot => snapshot.PublishedDocument ??=
+            DecodePublishedDocument(documentId, GetIndexPath(documentId), snapshot.Reader.IndexCommit.UserData),
+            cancellationToken);
 
-            var data = snapshot.Reader.IndexCommit.UserData;
+    /// <summary>Reads the published commit without opening a search reader or warming the reader cache.</summary>
+    public Task<DocumentRecord> ReadPublishedCommitAsync(Guid documentId, CancellationToken cancellationToken) =>
+        Task.Run(async () =>
+        {
+            string path = GetIndexPath(documentId);
+            using var pathLock = await IndexPathLocks.EnterAsync(path, cancellationToken).ConfigureAwait(false);
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                ReadGeneration(path);
+                using var directory = FSDirectory.Open(new DirectoryInfo(path));
+                var segments = new SegmentInfos();
+                segments.Read(directory);
+                return DecodePublishedDocument(documentId, path, segments.UserData);
+            }
+            catch (Exception exception) when (IsIndexReadFailure(exception))
+            {
+                throw CorruptedIndex(documentId, exception);
+            }
+        }, cancellationToken);
+
+    private static DocumentRecord DecodePublishedDocument(Guid documentId, string path, IDictionary<string, string> data)
+    {
+        try
+        {
             if (!data.TryGetValue(RecordCommitKey, out string? json) ||
                 JsonSerializer.Deserialize<DocumentRecord>(json) is not { } record || record.DocumentId != documentId)
             {
                 throw new InvalidDataException("Missing or invalid document metadata in the index commit.");
             }
 
-            snapshot.PublishedDocument = record.Stats is null
+            return record.Stats is null
                 ? record
-                : record with { Stats = record.Stats with { IndexSizeBytes = GetIndexSize(GetIndexPath(documentId)) } };
-            return snapshot.PublishedDocument;
-        }, cancellationToken);
+                : record with { Stats = record.Stats with { IndexSizeBytes = GetIndexSize(path) } };
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException("Invalid document metadata in the index commit.", exception);
+        }
+    }
 
     /// <summary>Removes all index files for the document after closing its cached reader.</summary>
     public Task DeleteAsync(Guid documentId, Func<Task> deleteRecord, CancellationToken cancellationToken) =>
@@ -81,16 +103,14 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var writerLock = AcquireWriterLock(documentId);
+            string path = GetIndexPath(documentId);
+            using var pathLock = await IndexPathLocks.EnterAsync(path, cancellationToken).ConfigureAwait(false);
             using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false);
-            lock (ReaderGate)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                string path = GetIndexPath(documentId);
-                CloseReader(path);
-                DeleteDirectory(path + BuildingSuffix);
-                DeleteDirectory(path + PreviousSuffix);
-                DeleteDirectory(path);
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            CloseReader(path);
+            DeleteDirectory(path + BuildingSuffix);
+            DeleteDirectory(path + PreviousSuffix);
+            DeleteDirectory(path);
 
             await deleteRecord().ConfigureAwait(false);
         }, cancellationToken);
@@ -107,25 +127,23 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
                 return false;
             }
 
+            string path = GetIndexPath(documentId);
+            using var pathLock = await IndexPathLocks.EnterAsync(path, cancellationToken).ConfigureAwait(false);
             using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false);
             bool removePublished = await isOrphan(cancellationToken).ConfigureAwait(false);
-            lock (ReaderGate)
+            if (removePublished)
             {
-                string path = GetIndexPath(documentId);
-                if (removePublished)
-                {
-                    CloseReader(path);
-                    DeleteDirectory(path);
-                    DeleteDirectory(path + PreviousSuffix);
-                }
-                else
-                {
-                    RestorePreviousDirectory(path);
-                }
-
-                DeleteDirectory(path + BuildingSuffix);
-                return true;
+                CloseReader(path);
+                DeleteDirectory(path);
+                DeleteDirectory(path + PreviousSuffix);
             }
+            else
+            {
+                RestorePreviousDirectory(path);
+            }
+
+            DeleteDirectory(path + BuildingSuffix);
+            return true;
         }, cancellationToken);
 
     /// <summary>Lists document identifiers with a published, staged, or retained index directory.</summary>
@@ -151,106 +169,99 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
     }
 
     internal Task<int> GetDocFreqAsync(Guid documentId, Term term, CancellationToken cancellationToken) =>
-        ReadAsync(documentId, snapshot => snapshot.Reader.DocFreq(term), cancellationToken);
+        WithSnapshotAsync(documentId, snapshot => snapshot.Reader.DocFreq(term), cancellationToken);
 
     internal Task<long> GetTotalTermFreqAsync(Guid documentId, Term term, CancellationToken cancellationToken) =>
-        ReadAsync(documentId, snapshot => snapshot.Reader.TotalTermFreq(term), cancellationToken);
+        WithSnapshotAsync(documentId, snapshot => snapshot.Reader.TotalTermFreq(term), cancellationToken);
 
     internal Task<int> GetNumDocsAsync(Guid documentId, CancellationToken cancellationToken) =>
-        ReadAsync(documentId, snapshot => snapshot.Reader.NumDocs, cancellationToken);
+        WithSnapshotAsync(documentId, snapshot => snapshot.Reader.NumDocs, cancellationToken);
 
     internal Task<ImmutableArray<IndexCandidate>> SearchAsync(
         Guid documentId, Query query, int maxCandidates, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxCandidates);
-        return ReadAsync(documentId, snapshot => Find(snapshot, documentId, query, maxCandidates, cancellationToken),
+        return WithSnapshotAsync(documentId, snapshot => Find(snapshot, documentId, query, maxCandidates, cancellationToken),
             cancellationToken);
     }
 
-    public void Dispose()
+    /// <summary>Runs a batch of reads against one generation. The snapshot is valid only within the callback.</summary>
+    /// <remarks>Use the supplied reader and searcher directly. Publication for this path waits for the callback to finish.</remarks>
+    internal async Task<T> WithSnapshotAsync<T>(
+        Guid documentId, Func<IndexSnapshot, T> read, CancellationToken cancellationToken)
     {
-        lock (ReaderGate)
-        {
-            foreach (string path in _readPaths)
-            {
-                CloseReader(path);
-            }
-
-            _readPaths.Clear();
-            _disposed = true;
-        }
-    }
-
-    private Task<T> ReadAsync<T>(Guid documentId, Func<CachedReader, T> read, CancellationToken cancellationToken) =>
-        Task.Run(async () =>
-        {
-            using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false);
-            lock (ReaderGate)
-            {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                cancellationToken.ThrowIfCancellationRequested();
-                string path = GetIndexPath(documentId);
-                CachedReader? snapshot = null;
-                try
-                {
-                    snapshot = GetReader(path);
-                    if (snapshot.ReadFailure is not null)
-                    {
-                        throw snapshot.ReadFailure;
-                    }
-
-                    T result = read(snapshot);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return result;
-                }
-                catch (Exception exception) when (IsIndexReadFailure(exception))
-                {
-                    if (snapshot is not null)
-                    {
-                        snapshot.ReadFailure = exception;
-                    }
-
-                    throw new DocumentProcessingException(DocumentErrorCode.CorruptedIndex,
-                        $"The index for document {documentId:D} could not be read. Rebuild the index.", exception);
-                }
-            }
-        }, cancellationToken);
-
-    private static bool IsIndexReadFailure(Exception exception) =>
-        exception is IOException or UnauthorizedAccessException or JsonException or FormatException
-            or ArgumentOutOfRangeException or OverflowException or InvalidDataException;
-
-    private CachedReader GetReader(string path)
-    {
-        string generation = File.ReadAllText(Path.Combine(path, GenerationFile));
-        if (Readers.TryGetValue(path, out var existing) && existing.Generation == generation)
-        {
-            _readPaths.Add(path);
-            return existing;
-        }
-
-        CloseReader(path);
-        FSDirectory directory = FSDirectory.Open(new DirectoryInfo(path));
+        ArgumentNullException.ThrowIfNull(read);
+        string path = GetIndexPath(documentId);
+        using var pathLock = await IndexPathLocks.EnterAsync(path, cancellationToken).ConfigureAwait(false);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancellationToken.ThrowIfCancellationRequested();
+        IndexSnapshot? snapshot = null;
         try
         {
-            var reader = DirectoryReader.Open(directory);
-            var snapshot = new CachedReader(generation, directory, reader);
-            Readers.Add(path, snapshot);
-            _readPaths.Add(path);
-            return snapshot;
+            // A missing marker can be the gap between the two publication moves. Recheck under the publication lock.
+            snapshot = BorrowReader(path, TryReadGeneration(path));
+            if (snapshot is null)
+            {
+                using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken)
+                    .ConfigureAwait(false);
+                string generation = ReadGeneration(path);
+                snapshot = BorrowReader(path, generation) ?? OpenReader(path, generation);
+            }
+
+            T result = read(snapshot);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
         }
-        catch
+        catch (Exception exception) when (IsIndexReadFailure(exception))
         {
-            directory.Dispose();
-            throw;
+            CloseReader(path);
+            throw CorruptedIndex(documentId, exception);
+        }
+        finally
+        {
+            snapshot?.Release();
         }
     }
 
-    private static Fragment GetFragment(CachedReader snapshot, Guid documentId, int luceneId) =>
+    private static bool IsIndexReadFailure(Exception exception) =>
+        exception is CorruptIndexException or IndexFormatTooOldException or IndexFormatTooNewException
+            or EndOfStreamException or InvalidDataException;
+
+    private static DocumentProcessingException CorruptedIndex(Guid documentId, Exception exception) =>
+        new(DocumentErrorCode.CorruptedIndex,
+            $"The index for document {documentId:D} could not be read. Rebuild the index.", exception);
+
+    private static string ReadGeneration(string path)
+    {
+        string? generation = TryReadGeneration(path);
+        if (!Guid.TryParseExact(generation, "N", out _))
+        {
+            throw new InvalidDataException($"The index directory is missing or its generation marker is invalid: '{path}'.");
+        }
+
+        return generation;
+    }
+
+    private static string? TryReadGeneration(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(Path.Combine(path, GenerationFile), FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    private static Fragment GetFragment(IndexSnapshot snapshot, Guid documentId, int luceneId) =>
         FragmentFields.Decode(documentId, snapshot.Searcher.Doc(luceneId));
 
     private static ImmutableArray<IndexCandidate> Find(
-        CachedReader snapshot, Guid documentId, Query query, int maxCandidates, CancellationToken cancellationToken)
+        IndexSnapshot snapshot, Guid documentId, Query query, int maxCandidates, CancellationToken cancellationToken)
     {
         int count = Math.Min(maxCandidates, snapshot.Reader.NumDocs);
         if (count == 0)
@@ -297,40 +308,11 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
         return indexLock.Obtain() ? indexLock : null;
     }
 
-    private static void CloseReader(string path)
-    {
-        if (Readers.Remove(path, out var snapshot))
-        {
-            snapshot.Dispose();
-        }
-    }
-
     private static void DeleteDirectory(string path)
     {
         if (Directory.Exists(path))
         {
             Directory.Delete(path, recursive: true);
-        }
-    }
-
-    private sealed class CachedReader(string generation, FSDirectory directory, DirectoryReader reader) : IDisposable
-    {
-        public string Generation { get; } = generation;
-        public DirectoryReader Reader { get; } = reader;
-        public IndexSearcher Searcher { get; } = new(reader) { Similarity = new BM25Similarity(1.2f, 0.75f) };
-        public Exception? ReadFailure { get; set; }
-        public DocumentRecord? PublishedDocument { get; set; }
-
-        public void Dispose()
-        {
-            try
-            {
-                Reader.Dispose();
-            }
-            finally
-            {
-                directory.Dispose();
-            }
         }
     }
 }

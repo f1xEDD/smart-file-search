@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -16,6 +17,8 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
         """;
     private readonly SemaphoreSlim _initialization = new(1);
     private readonly string _databasePath = paths.DatabasePath;
+    private readonly string _databaseUseLockPath = paths.DatabasePath + ".use.lock";
+    private readonly string _indexesDirectory = paths.IndexesDirectory;
     private readonly string _connectionString = new SqliteConnectionStringBuilder
     {
         DataSource = paths.DatabasePath,
@@ -29,15 +32,26 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
     public Task<DocumentRecord?> FindByPathAsync(string filePath, CancellationToken cancellationToken) =>
         FindAsync("WHERE path_key = $value", PathKey(filePath), cancellationToken);
 
-    public Task<DocumentRecord?> FindByHashAsync(string hash, CancellationToken cancellationToken) =>
-        FindAsync("WHERE content_sha256 = $value ORDER BY index_state != $ready, indexed_at_utc DESC, document_id LIMIT 1",
+    public Task<ImmutableArray<DocumentRecord>> FindByHashAsync(string hash, CancellationToken cancellationToken) =>
+        ReadDocumentsAsync("WHERE content_sha256 = $hash ORDER BY index_state != $ready, indexed_at_utc DESC, document_id",
             hash, cancellationToken);
 
-    public async Task<ImmutableArray<DocumentRecord>> ListAsync(CancellationToken cancellationToken)
+    public Task<ImmutableArray<DocumentRecord>> ListAsync(CancellationToken cancellationToken) =>
+        ReadDocumentsAsync("ORDER BY file_path, document_id", null, cancellationToken);
+
+    private async Task<ImmutableArray<DocumentRecord>> ReadDocumentsAsync(
+        string condition, string? hash, CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var lease = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        var connection = lease.Connection;
         await using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT {RecordColumns} FROM documents ORDER BY file_path, document_id;";
+        command.CommandText = $"SELECT {RecordColumns} FROM documents {condition};";
+        if (hash is not null)
+        {
+            command.Parameters.AddWithValue("$hash", hash);
+            command.Parameters.AddWithValue("$ready", (int)IndexState.Ready);
+        }
+
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         var documents = ImmutableArray.CreateBuilder<DocumentRecord>();
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -52,7 +66,8 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
     public async Task<bool> TrySaveAsync(
         DocumentRecord document, DocumentRecord? expected, CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var lease = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        var connection = lease.Connection;
         await using var transaction = connection.BeginTransaction(deferred: false);
         DocumentRecord? actual = await FindAsync(connection, transaction, "WHERE document_id = $value",
             document.DocumentId.ToString("D"), cancellationToken).ConfigureAwait(false);
@@ -68,6 +83,45 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
             return false;
         }
 
+        await SaveAsync(connection, transaction, document, PathKey(document.FilePath), cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>Recovers a commit while preserving the original path when another row already owns it.</summary>
+    public async Task RestoreAsync(DocumentRecord document, CancellationToken cancellationToken)
+    {
+        await using var lease = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        var connection = lease.Connection;
+        await using var transaction = connection.BeginTransaction(deferred: false);
+        if (await FindAsync(connection, transaction, "WHERE document_id = $value", document.DocumentId.ToString("D"),
+                cancellationToken).ConfigureAwait(false) is not null)
+        {
+            return;
+        }
+
+        string pathKey = PathKey(document.FilePath);
+        var owner = await FindAsync(connection, transaction, "WHERE path_key = $value", pathKey, cancellationToken)
+            .ConfigureAwait(false);
+        if (owner is not null)
+        {
+            document = document with { IndexState = IndexState.Stale };
+            // Regular path keys are absolute. This key preserves the row without claiming the occupied path.
+            pathKey = $"recovered:{document.DocumentId:D}";
+        }
+
+        await SaveAsync(connection, transaction, document, pathKey, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        if (owner is not null)
+        {
+            Trace.TraceWarning("Recovered index {0:D} as stale: path '{1}' is owned by document {2:D}.",
+                document.DocumentId, document.FilePath, owner.DocumentId);
+        }
+    }
+
+    private static async Task SaveAsync(SqliteConnection connection, SqliteTransaction transaction,
+        DocumentRecord document, string pathKey, CancellationToken cancellationToken)
+    {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
@@ -83,7 +137,7 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
             """;
         command.Parameters.AddWithValue("$id", document.DocumentId.ToString("D"));
         command.Parameters.AddWithValue("$path", document.FilePath);
-        command.Parameters.AddWithValue("$path_key", PathKey(document.FilePath));
+        command.Parameters.AddWithValue("$path_key", pathKey);
         command.Parameters.AddWithValue("$name", document.FileName);
         command.Parameters.AddWithValue("$size", document.SizeBytes);
         command.Parameters.AddWithValue("$last_write", Timestamp(document.LastWriteUtc));
@@ -96,13 +150,12 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
         command.Parameters.AddWithValue("$indexed_at", document.IndexedAtUtc is { } indexedAt ? Timestamp(indexedAt) : DBNull.Value);
         command.Parameters.AddWithValue("$stats", document.Stats is { } stats ? JsonSerializer.Serialize(stats) : DBNull.Value);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return true;
     }
 
     public async Task DeleteAsync(Guid documentId, CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var lease = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        var connection = lease.Connection;
         await using var command = connection.CreateCommand();
         command.CommandText = "DELETE FROM documents WHERE document_id = $id;";
         command.Parameters.AddWithValue("$id", documentId.ToString("D"));
@@ -111,7 +164,8 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
 
     public async Task<bool> NeedsIndexRecoveryAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var lease = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        var connection = lease.Connection;
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT EXISTS(SELECT 1 FROM pending_index_recovery);";
         return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))! != 0;
@@ -119,7 +173,8 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
 
     public async Task CompleteIndexRecoveryAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var lease = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        var connection = lease.Connection;
         await using var command = connection.CreateCommand();
         command.CommandText = "DELETE FROM pending_index_recovery;";
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -127,7 +182,7 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
 
     public void Dispose() => _initialization.Dispose();
 
-    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    private async Task<RegistryConnection> OpenAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!_initialized)
@@ -147,15 +202,20 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
             }
         }
 
+        var useLock = OpenDatabaseUseLock(FileShare.ReadWrite);
         var connection = new SqliteConnection(_connectionString);
         try
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-            return connection;
+            return new RegistryConnection(connection, useLock);
         }
         catch
         {
-            await connection.DisposeAsync().ConfigureAwait(false);
+            using (useLock)
+            {
+                await connection.DisposeAsync().ConfigureAwait(false);
+            }
+
             throw;
         }
     }
@@ -166,23 +226,87 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
         await using var initializationLock = await LockInitializationAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            using var useLock = OpenDatabaseUseLock(FileShare.ReadWrite);
             await MigrateAsync(recoverIndexes: false, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode is 5 or 6)
+        {
+            throw new DocumentDatabaseInUseException(_databasePath, exception);
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode is 11 or 26)
         {
-            string damagedPath = _databasePath + ".corrupt-" +
-                DateTimeOffset.UtcNow.ToString("yyyyMMddTHHmmssfffffffZ", CultureInfo.InvariantCulture);
-            foreach (string suffix in new[] { "", "-wal", "-shm", "-journal" })
-            {
-                if (File.Exists(_databasePath + suffix))
-                {
-                    File.Move(_databasePath + suffix, damagedPath + suffix);
-                }
-            }
-
+            using var useLock = OpenDatabaseUseLock(FileShare.None);
+            ArchiveDamagedDatabase();
             await MigrateAsync(recoverIndexes: true, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private FileStream OpenDatabaseUseLock(FileShare share)
+    {
+        try
+        {
+            return File.Open(_databaseUseLockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, share);
+        }
+        catch (IOException exception) when (IsSharingViolation(exception))
+        {
+            throw new DocumentDatabaseInUseException(_databasePath, exception);
+        }
+    }
+
+    private void ArchiveDamagedDatabase()
+    {
+        try
+        {
+            // On Windows the handle excludes other readers/writers but permits our rename.
+            // Linux permits renames of open files. Check SQLite's reserved locking byte range there.
+            using var database = File.Open(_databasePath, FileMode.Open, FileAccess.ReadWrite, FileShare.Delete);
+            if (OperatingSystem.IsLinux())
+            {
+                database.Lock(0x40000000, 512);
+            }
+
+            string damagedPath = _databasePath + ".corrupt-" +
+                DateTimeOffset.UtcNow.ToString("yyyyMMddTHHmmssfffffffZ", CultureInfo.InvariantCulture);
+            var movedSidecars = new List<string>(3);
+            try
+            {
+                foreach (string suffix in new[] { "-wal", "-shm", "-journal" })
+                {
+                    if (File.Exists(_databasePath + suffix))
+                    {
+                        File.Move(_databasePath + suffix, damagedPath + suffix);
+                        movedSidecars.Add(suffix);
+                    }
+                }
+
+                File.Move(_databasePath, damagedPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                foreach (string suffix in movedSidecars)
+                {
+                    try
+                    {
+                        File.Move(damagedPath + suffix, _databasePath + suffix);
+                    }
+                    catch (Exception rollbackFailure) when (rollbackFailure is IOException or UnauthorizedAccessException)
+                    {
+                        Trace.TraceWarning("Could not restore database sidecar '{0}': {1}",
+                            _databasePath + suffix, rollbackFailure.Message);
+                    }
+                }
+
+                throw;
+            }
+        }
+        catch (IOException exception) when (IsSharingViolation(exception) ||
+            (OperatingSystem.IsLinux() && (exception.HResult & 0xffff) == 13))
+        {
+            throw new DocumentDatabaseInUseException(_databasePath, exception);
+        }
+    }
+
+    private static bool IsSharingViolation(IOException exception) => (exception.HResult & 0xffff) is 11 or 32 or 33 or 35;
 
     private async Task<FileStream> LockInitializationAsync(CancellationToken cancellationToken)
     {
@@ -194,7 +318,7 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
             {
                 return File.Open(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException exception) when ((exception.HResult & 0xffff) is 11 or 32 or 33 or 35)
+            catch (IOException exception) when (IsSharingViolation(exception))
             {
                 await Task.Delay(25, cancellationToken).ConfigureAwait(false);
             }
@@ -250,7 +374,7 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (recoverIndexes)
+        if (recoverIndexes || (version == 0 && HasPublishedIndexes()))
         {
             command.CommandText = "INSERT INTO pending_index_recovery (pending) VALUES (1);";
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -259,9 +383,16 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private bool HasPublishedIndexes() =>
+        Directory.Exists(_indexesDirectory) && Directory.EnumerateDirectories(_indexesDirectory)
+            .Any(path => Guid.TryParseExact(Path.GetFileName(path), "D", out _) ||
+                (Path.GetExtension(path) == ".previous" &&
+                 Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "D", out _)));
+
     private async Task<DocumentRecord?> FindAsync(string condition, string value, CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var lease = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        var connection = lease.Connection;
         return await FindAsync(connection, null, condition, value, cancellationToken).ConfigureAwait(false);
     }
 
@@ -273,7 +404,6 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
         command.Transaction = transaction;
         command.CommandText = $"SELECT {RecordColumns} FROM documents {condition};";
         command.Parameters.AddWithValue("$value", value);
-        command.Parameters.AddWithValue("$ready", (int)IndexState.Ready);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadRecord(reader) : null;
     }
@@ -294,6 +424,19 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
         reader.IsDBNull(12) ? null : JsonSerializer.Deserialize<IndexStats>(reader.GetString(12)));
 
     private static string PathKey(string path) => OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
+
+    private sealed class RegistryConnection(SqliteConnection connection, FileStream useLock) : IAsyncDisposable
+    {
+        public SqliteConnection Connection { get; } = connection;
+
+        public async ValueTask DisposeAsync()
+        {
+            using (useLock)
+            {
+                await Connection.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
 
     private static string Timestamp(DateTimeOffset timestamp) => timestamp.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 }

@@ -11,7 +11,7 @@ namespace SmartFileSearch.Search.Indexing;
 
 internal static class FragmentFields
 {
-    internal const int SchemaVersion = 1;
+    internal const int SchemaVersion = 2;
     internal const string FragmentId = "fragment_id";
     private const string OriginalText = "original_text";
     private const string Location = "location";
@@ -21,8 +21,11 @@ internal static class FragmentFields
     private const string Next = "next";
     private const string WordCount = "word_count";
 
-    private static readonly string[] BodyFields = [SearchFields.Exact, SearchFields.Stem, SearchFields.Lemma, SearchFields.Ngram];
-    private static readonly FieldType AnalyzedFieldType = CreateAnalyzedFieldType();
+    private static readonly string[] BodyFields = [SearchFields.Exact, SearchFields.Stem, SearchFields.Lemma];
+    private static readonly FieldType AnalyzedFieldType =
+        CreateAnalyzedFieldType(IndexOptions.DOCS_AND_FREQS_AND_POSITIONS);
+    private static readonly FieldType NgramFieldType =
+        CreateAnalyzedFieldType(IndexOptions.DOCS_AND_FREQS, omitNorms: true);
 
     public static Document Encode(Fragment fragment)
     {
@@ -41,6 +44,8 @@ internal static class FragmentFields
         {
             document.Add(new Field(field, fragment.Text, AnalyzedFieldType));
         }
+
+        document.Add(new Field(SearchFields.Ngram, fragment.Text, NgramFieldType));
 
         if (fragment.PrevId is int previous)
         {
@@ -73,11 +78,12 @@ internal static class FragmentFields
 
     public static string FormatId(int fragmentId) => fragmentId.ToString(CultureInfo.InvariantCulture);
 
-    private static FieldType CreateAnalyzedFieldType()
+    private static FieldType CreateAnalyzedFieldType(IndexOptions indexOptions, bool omitNorms = false)
     {
         var type = new FieldType(TextField.TYPE_NOT_STORED)
         {
-            IndexOptions = IndexOptions.DOCS_AND_FREQS_AND_POSITIONS_AND_OFFSETS
+            IndexOptions = indexOptions,
+            OmitNorms = omitNorms
         };
         type.Freeze();
         return type;

@@ -59,12 +59,19 @@ public sealed class LuceneDocumentIndexTests
         using var directory = FSDirectory.Open(new DirectoryInfo(fixture.Paths.GetIndexDirectory(record.DocumentId)));
         using var reader = DirectoryReader.Open(directory);
         var fields = MultiFields.GetMergedFieldInfos(reader);
-        foreach (var name in new[] { SearchFields.Exact, SearchFields.Stem, SearchFields.Lemma, SearchFields.Ngram,
+        fixture.Versions.IndexSchemaVersion.Should().Be(2);
+        foreach (var name in new[] { SearchFields.Exact, SearchFields.Stem, SearchFields.Lemma,
                      SearchFields.Heading, SearchFields.HeadingLemma })
         {
-            fields.FieldInfo(name).IndexOptions.Should().Be(IndexOptions.DOCS_AND_FREQS_AND_POSITIONS_AND_OFFSETS);
-            fields.FieldInfo(name).HasVectors.Should().BeFalse();
+            var field = fields.FieldInfo(name);
+            field.IndexOptions.Should().Be(IndexOptions.DOCS_AND_FREQS_AND_POSITIONS);
+            field.HasVectors.Should().BeFalse();
         }
+
+        var ngram = fields.FieldInfo(SearchFields.Ngram);
+        ngram.IndexOptions.Should().Be(IndexOptions.DOCS_AND_FREQS);
+        ngram.HasNorms.Should().BeFalse();
+        ngram.HasVectors.Should().BeFalse();
     }
 
     [Fact]
