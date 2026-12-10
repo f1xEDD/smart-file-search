@@ -1,11 +1,16 @@
+using System.Diagnostics.CodeAnalysis;
 using Lucene.Net.Analysis;
 using Lucene.Net.Analysis.Hunspell;
 using Lucene.Net.Analysis.TokenAttributes;
 
 namespace SmartFileSearch.Search.Analysis;
 
-internal sealed class HunspellLemmatizer : IDisposable
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "The reused Lucene filter and its in-memory token source hold no resources to release.")]
+internal sealed class HunspellLemmatizer
 {
+    public const int MaxVariants = 8;
+
     private readonly SingleTermStream _source = new();
     private readonly HunspellStemFilter _filter;
 
@@ -14,37 +19,40 @@ internal sealed class HunspellLemmatizer : IDisposable
         _filter = new HunspellStemFilter(_source, AnalysisDictionaries.GetHunspell(language));
     }
 
-    public string? GetLemmas(ICharTermAttribute term, out string[] remaining)
+    public void GetLemmas(ICharTermAttribute term, List<string> variants)
     {
         _filter.Reset();
         _source.SetTerm(term);
-        remaining = [];
 
-        if (!_filter.IncrementToken() || !_source.Term.WasReplaced)
+        if (_filter.IncrementToken() && _source.Term.WasReplaced)
         {
-            _filter.End();
-            return null;
-        }
-
-        string? first = TokenText.Normalize(_source.Term.ToString());
-        if (_filter.IncrementToken())
-        {
-            var variants = new SortedSet<string>(StringComparer.Ordinal) { first };
             do
             {
-                variants.Add(TokenText.Normalize(_source.Term.ToString()));
+                string lemma = TokenText.Normalize(_source.Term.ToString());
+                if (lemma.Length is > 0 and <= TokenText.MaxTokenLength)
+                {
+                    variants.Add(lemma);
+                }
             }
             while (_filter.IncrementToken());
-
-            first = variants.Min;
-            remaining = variants.Skip(1).ToArray();
         }
 
         _filter.End();
-        return first;
-    }
+        if (variants.Count > 1)
+        {
+            variants.Sort(StringComparer.Ordinal);
+            int count = 1;
+            for (int i = 1; i < variants.Count && count < MaxVariants; i++)
+            {
+                if (!string.Equals(variants[i], variants[count - 1], StringComparison.Ordinal))
+                {
+                    variants[count++] = variants[i];
+                }
+            }
 
-    public void Dispose() => _filter.Dispose();
+            variants.RemoveRange(count, variants.Count - count);
+        }
+    }
 
     private sealed class SingleTermStream : TokenStream
     {
@@ -74,7 +82,8 @@ internal sealed class HunspellLemmatizer : IDisposable
 
     private sealed class HunspellTermAttribute : CharTermAttribute, ICharTermAttribute
     {
-        // Hunspell leaves an unknown term untouched and replaces a known term even if its lemma has the same text.
+        // Stemmer is internal in beta00018. The Hunspell buffer-write regression test guards
+        // this distinction between a known unchanged lemma and an unknown word.
         public bool WasReplaced { get; private set; }
 
         ICharTermAttribute ICharTermAttribute.SetEmpty()

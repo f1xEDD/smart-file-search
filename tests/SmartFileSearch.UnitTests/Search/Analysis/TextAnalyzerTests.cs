@@ -6,18 +6,16 @@ namespace SmartFileSearch.UnitTests.Search.Analysis;
 
 public sealed class TextAnalyzerTests
 {
-    [Fact]
+    [Theory]
+    [InlineData("платёж", "платеж")]
+    [InlineData("платежа", "платеж")]
+    [InlineData("платежами", "платежи")]
+    [InlineData("платежей", "платежей")]
     [Trait("AC", "AC-04")]
-    public void Analyze_RussianPaymentInflections_ShareAMorphologicalTerm()
+    public void Analyze_RussianPaymentForm_HasDictionaryLemmaAndCommonSnowballStem(string form, string lemma)
     {
-        string[] forms = ["платёж", "платежа", "платежами", "платежей"];
-        IEnumerable<string> common = Terms(forms[0]);
-        foreach (string form in forms.Skip(1))
-        {
-            common = common.Intersect(Terms(form), StringComparer.Ordinal);
-        }
-
-        common.Should().Contain("платеж");
+        TextAnalyzer.Analyze(form, SearchFields.Lemma).Select(token => token.Term).Should().Equal(lemma);
+        TextAnalyzer.Analyze(form, SearchFields.Stem).Select(token => token.Term).Should().Equal("платеж");
         TextAnalyzer.Analyze("платёж", SearchFields.Exact)
             .Should().Equal(TextAnalyzer.Analyze("платеж", SearchFields.Exact));
     }
@@ -37,12 +35,13 @@ public sealed class TextAnalyzerTests
 
     [Fact]
     [Trait("AC", "AC-04")]
-    public void Analyze_VydanAndVydacha_ProduceDistinctLemmasAndStems()
+    public void Analyze_HunspellBufferWriteCompatibility_KnownRussianWordsKeepLemmasDistinctFromSnowball()
     {
-        TextAnalyzer.Analyze("выдан выдача", SearchFields.Lemma)
-            .Select(token => token.Term).Should().Equal("выданный", "выдача");
-        TextAnalyzer.Analyze("выдан выдача", SearchFields.Stem)
-            .Select(token => token.Term).Should().Equal("выда", "выдач");
+        const string text = "выдан выдача доставка";
+        TextAnalyzer.Analyze(text, SearchFields.Lemma)
+            .Select(token => token.Term).Should().Equal("выданный", "выдача", "доставка");
+        TextAnalyzer.Analyze(text, SearchFields.Stem)
+            .Select(token => token.Term).Should().Equal("выда", "выдач", "доставк");
     }
 
     [Fact]
@@ -60,10 +59,11 @@ public sealed class TextAnalyzerTests
 
     [Theory]
     [InlineData("ERR-1024", "err-1024", "ERR|1024")]
-    [InlineData("e-mail", "e-mail", "e|mail")]
     [InlineData("v2.3.1", "v2.3.1", "v2|3|1")]
     [InlineData("192.168.0.1", "192.168.0.1", "192|168|0|1")]
     [InlineData("A-12/3", "a-12/3", "A|12|3")]
+    [InlineData("MAX_PATH", "max_path", "MAX|PATH")]
+    [InlineData("user_id", "user_id", "user|id")]
     [Trait("AC", "AC-16")]
     public void Analyze_CompactIdentifier_EmitsWholeAndPartsWithOriginalOffsets(
         string identifier, string whole, string parts)
@@ -76,6 +76,8 @@ public sealed class TextAnalyzerTests
         tokens.Select(token => text[token.StartOffset..token.EndOffset]).Should()
             .Equal(new[] { identifier }.Concat(surfaces).Append("42"));
         tokens.Take(tokens.Count - 1).Should().OnlyContain(token => token.Position == 0);
+        tokens[0].Kind.Should().Be(TokenKind.IdentifierWhole);
+        tokens.Skip(1).SkipLast(1).Should().OnlyContain(token => token.Kind == TokenKind.IdentifierPart);
         tokens[^1].Position.Should().Be(1);
     }
 
@@ -85,10 +87,10 @@ public sealed class TextAnalyzerTests
     {
         TextAnalyzer.Analyze("ISO 9001; ГОСТ 34: X100 руEN abc.def", SearchFields.Exact).Should().Equal(
             new AnalyzedToken("iso", 0, 0, 3, TokenLanguage.English),
-            new AnalyzedToken("9001", 1, 4, 8, TokenLanguage.None),
+            new AnalyzedToken("9001", 1, 4, 8, TokenLanguage.None, TokenKind.IdentifierWhole),
             new AnalyzedToken("гост", 2, 10, 14, TokenLanguage.Russian),
-            new AnalyzedToken("34", 3, 15, 17, TokenLanguage.None),
-            new AnalyzedToken("x100", 4, 19, 23, TokenLanguage.None),
+            new AnalyzedToken("34", 3, 15, 17, TokenLanguage.None, TokenKind.IdentifierWhole),
+            new AnalyzedToken("x100", 4, 19, 23, TokenLanguage.None, TokenKind.IdentifierWhole),
             new AnalyzedToken("руen", 5, 24, 28, TokenLanguage.None),
             new AnalyzedToken("abc", 6, 29, 32, TokenLanguage.English),
             new AnalyzedToken("def", 7, 33, 36, TokenLanguage.English));
@@ -129,6 +131,131 @@ public sealed class TextAnalyzerTests
         const string text = "\0Ⓐ ofﬁce Ａ－１２ co\u00adoperate e-\u00admail cafe\u0301 плате-\r\nжа";
         TextAnalyzer.Analyze(text, SearchFields.Exact).Select(token => token.Term)
             .Should().Equal("a", "office", "a-12", "a", "12", "cooperate", "e-mail", "e", "mail", "café", "плате", "жа");
+    }
+
+    [Fact]
+    [Trait("AC", "AC-16")]
+    public void Analyze_MultiletterCompatibilitySymbols_AreSeparatorsWithOriginalOffsets()
+    {
+        TextAnalyzer.Analyze("Договор №123 и № 5, Word™", SearchFields.Exact).Should().Equal(
+            new AnalyzedToken("договор", 0, 0, 7, TokenLanguage.Russian),
+            new AnalyzedToken("123", 1, 9, 12, TokenLanguage.None, TokenKind.IdentifierWhole),
+            new AnalyzedToken("и", 2, 13, 14, TokenLanguage.Russian),
+            new AnalyzedToken("5", 3, 17, 18, TokenLanguage.None, TokenKind.IdentifierWhole),
+            new AnalyzedToken("word", 4, 20, 24, TokenLanguage.English));
+        TextAnalyzer.Analyze("a℠b℡c㎏d Ⓐ ①", SearchFields.Exact).Select(token => token.Term)
+            .Should().Equal("a", "b", "c", "d", "a", "1");
+    }
+
+    [Theory]
+    [InlineData("ivan.petrov@bank.ru", "ivan|petrov|bank|ru")]
+    [InlineData("First-name_last@sub-domain.test", "first|name|last|sub|domain|test")]
+    [Trait("AC", "AC-16")]
+    public void Analyze_EmailWithTrailingPunctuation_EmitsWholeAndPartsAtOnePosition(string email, string parts)
+    {
+        string text = $"Пишите: {email}.";
+        var tokens = TextAnalyzer.Analyze(text, SearchFields.Lemma).Where(token => token.Position == 1).ToArray();
+        tokens.Select(token => token.Term).Should().Equal([email.ToLowerInvariant(), .. parts.Split('|')]);
+        tokens.Should().OnlyContain(token => token.Position == 1);
+        tokens[0].Should().Be(new AnalyzedToken(email.ToLowerInvariant(), 1, 8, text.Length - 1,
+            TokenLanguage.None, TokenKind.IdentifierWhole));
+        tokens.Skip(1).Should().OnlyContain(token => token.Kind == TokenKind.IdentifierPart);
+    }
+
+    [Theory]
+    [InlineData(SearchFields.Lemma, "бизнес-процессов", "бизнес-процесс", "процесс")]
+    [InlineData(SearchFields.Stem, "бизнес-процессов", "бизнес-процесс", "процесс")]
+    [InlineData(SearchFields.Lemma, "e-mails", "e-mail", "mail")]
+    [InlineData(SearchFields.Stem, "e-mails", "e-mail", "mail")]
+    [Trait("AC", "AC-16")]
+    public void Analyze_HyphenatedWord_AppliesMorphologyToWholeAndParts(
+        string field, string inflected, string whole, string part)
+    {
+        var tokens = TextAnalyzer.Analyze(inflected, field);
+        tokens.Should().Contain(token => token.Term == whole && token.StartOffset == 0 &&
+            token.EndOffset == inflected.Length);
+        tokens.Should().Contain(token => token.Term == part && token.StartOffset > 0 &&
+            token.EndOffset == inflected.Length);
+        tokens.Should().OnlyContain(token => token.Kind == TokenKind.Word && token.Position == 0);
+        TextAnalyzer.Analyze(whole, field).Should().Contain(token => token.Term == whole);
+        TextAnalyzer.Analyze("ERR-1024", field).Should().Equal(TextAnalyzer.Analyze("ERR-1024", SearchFields.Exact));
+    }
+
+    [Fact]
+    [Trait("AC", "AC-16")]
+    public void Analyze_FormatCharactersInsideAndAtEdges_KeepsOnlyInternalCharactersInSpan()
+    {
+        const string text = "\uFEFFword\u00AD пла\u200Bтежа a\u200Cb\u200Dc\u2060d\uFEFFe";
+        var tokens = TextAnalyzer.Analyze(text, SearchFields.Exact);
+        tokens.Select(token => token.Term).Should().Equal("word", "платежа", "abcde");
+        tokens.Select(token => text[token.StartOffset..token.EndOffset])
+            .Should().Equal("word", "пла\u200Bтежа", "a\u200Cb\u200Dc\u2060d\uFEFFe");
+        tokens[0].StartOffset.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(SearchFields.Exact)]
+    [InlineData(SearchFields.Stem)]
+    [InlineData(SearchFields.Lemma)]
+    [Trait("AC", "AC-16")]
+    public void Analyze_CyrillicAccentsAndLatinLookAlikes_NormalizesOnlyOrdinaryCyrillicWords(string field)
+    {
+        const string text = "плaте\u0301жа но\u0300вый";
+        var accented = TextAnalyzer.Analyze(text, field);
+        accented.Select(token => token.Term)
+            .Should().Equal(TextAnalyzer.Analyze("платежа новый", field).Select(token => token.Term));
+        accented[0].EndOffset.Should().Be(8);
+        TextAnalyzer.Analyze("плaтеж-7", field).Should().Contain(token => token.Term == "плaтеж-7");
+        TextAnalyzer.Analyze("cafe\u0301 й е\u0308 и\u0300 е\u0300", SearchFields.Exact).Select(token => token.Term)
+            .Should().Equal("café", "й", "е", "и", "е");
+    }
+
+    [Theory]
+    [InlineData("3,14", "3,14", "3|14")]
+    [InlineData("10:30", "10:30", "10|30")]
+    [InlineData("1 000 000", "1 000 000", "1|000")]
+    [InlineData("123\u00A0456\u202F789", "123 456 789", "123|456|789")]
+    [Trait("AC", "AC-16")]
+    public void Analyze_SeparatedNumber_EmitsWholeWithUniquePartsAtOnePosition(string text, string whole, string parts)
+    {
+        var tokens = TextAnalyzer.Analyze(text, SearchFields.Exact);
+        tokens.Select(token => token.Term).Should().Equal([whole, .. parts.Split('|')]);
+        tokens.Should().OnlyContain(token => token.Position == 0);
+        tokens[0].Kind.Should().Be(TokenKind.IdentifierWhole);
+        tokens[0].EndOffset.Should().Be(text.Length);
+        TextAnalyzer.Analyze("1 00 5: word", SearchFields.Exact).Select(token => token.Term)
+            .Should().Equal("1", "00", "5", "word");
+        TextAnalyzer.Analyze("ERR-1024 567", SearchFields.Exact).Select(token => token.Term)
+            .Should().Equal("err-1024", "err", "1024", "567");
+    }
+
+    [Fact]
+    [Trait("AC", "AC-16")]
+    public void Analyze_RepeatedIdentifierParts_DeduplicatesPartsAndNgramsPerPosition()
+    {
+        TextAnalyzer.Analyze("1.1.1.1", SearchFields.Exact).Select(token => token.Term)
+            .Should().Equal("1.1.1.1", "1");
+        var tokens = TextAnalyzer.Analyze("user_id_user_abcdef_abcdef user_id_user_abcdef_abcdef", SearchFields.Ngram);
+        var groups = tokens.GroupBy(token => token.Position).ToArray();
+        groups.Select(group => group.Key).Should().Equal(0, 1);
+        foreach (var group in groups)
+        {
+            group.Select(token => token.Term).Should().OnlyHaveUniqueItems();
+            group.Should().Contain(token => token.Term == "abc");
+            group.Should().Contain(token => token.Kind == TokenKind.IdentifierWhole);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "AC-16")]
+    public void Analyze_EnglishContractions_EmitBaseAndNotAtTheSamePosition()
+    {
+        const string text = "doesn't can’t won't works";
+        var tokens = TextAnalyzer.Analyze(text, SearchFields.Exact);
+        tokens.Select(token => token.Term).Should().Equal("does", "not", "can", "not", "will", "not", "works");
+        tokens.Select(token => token.Position).Should().Equal(0, 0, 1, 1, 2, 2, 3);
+        tokens.Select(token => text[token.StartOffset..token.EndOffset])
+            .Should().Equal("doesn't", "doesn't", "can’t", "can’t", "won't", "won't", "works");
     }
 
     [Theory]
@@ -208,7 +335,4 @@ public sealed class TextAnalyzerTests
         }
     }
 
-    private static IEnumerable<string> Terms(string text) =>
-        TextAnalyzer.Analyze(text, SearchFields.Lemma).Concat(TextAnalyzer.Analyze(text, SearchFields.Stem))
-            .Select(token => token.Term);
 }

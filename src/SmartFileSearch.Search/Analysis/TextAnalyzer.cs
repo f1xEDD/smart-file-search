@@ -17,6 +17,8 @@ public static class TextAnalyzer
         var term = stream.AddAttribute<ICharTermAttribute>();
         var offset = stream.AddAttribute<IOffsetAttribute>();
         var increment = stream.AddAttribute<IPositionIncrementAttribute>();
+        var keyword = stream.AddAttribute<IKeywordAttribute>();
+        var type = stream.AddAttribute<ITypeAttribute>();
         var tokens = new List<AnalyzedToken>();
         int position = -1;
         stream.Reset();
@@ -25,7 +27,8 @@ public static class TextAnalyzer
             position += increment.PositionIncrement;
             string value = term.ToString();
             tokens.Add(new AnalyzedToken(
-                value, position, offset.StartOffset, offset.EndOffset, TokenText.GetLanguage(value)));
+                value, position, offset.StartOffset, offset.EndOffset, TokenText.GetLanguage(value),
+                SearchTokenizer.GetKind(keyword, type)));
         }
 
         stream.End();

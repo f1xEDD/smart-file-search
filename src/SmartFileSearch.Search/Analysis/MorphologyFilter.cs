@@ -14,10 +14,11 @@ internal sealed class MorphologyFilter : TokenFilter
     private readonly bool _useLemmas;
     private readonly RussianStemmer _russianStem = new();
     private readonly EnglishStemmer _englishStem = new();
+    private readonly char[] _stemBuffer = new char[TokenText.MaxTokenLength];
+    private readonly List<string> _lemmas = new(HunspellLemmatizer.MaxVariants);
     private HunspellLemmatizer? _russianLemma;
     private HunspellLemmatizer? _englishLemma;
     private AttributeSource.State? _lemmaState;
-    private string[] _lemmas = [];
     private int _nextLemma;
 
     public MorphologyFilter(TokenStream input, bool useLemmas) : base(input)
@@ -36,7 +37,7 @@ internal sealed class MorphologyFilter : TokenFilter
 
     public override bool IncrementToken()
     {
-        if (_nextLemma < _lemmas.Length)
+        if (_nextLemma < _lemmas.Count)
         {
             RestoreState(_lemmaState);
             SetTerm(_lemmas[_nextLemma++]);
@@ -50,8 +51,13 @@ internal sealed class MorphologyFilter : TokenFilter
             return false;
         }
 
+        if (_keyword.IsKeyword)
+        {
+            return true;
+        }
+
         TokenLanguage language = TokenText.GetLanguage(_term.Buffer.AsSpan(0, _term.Length));
-        if (_keyword.IsKeyword || language == TokenLanguage.None)
+        if (language == TokenLanguage.None)
         {
             return true;
         }
@@ -62,9 +68,13 @@ internal sealed class MorphologyFilter : TokenFilter
         }
 
         SnowballProgram snowball = language == TokenLanguage.Russian ? _russianStem : _englishStem;
-        snowball.SetCurrent(_term.Buffer, _term.Length);
+        _term.Buffer.AsSpan(0, _term.Length).CopyTo(_stemBuffer);
+        snowball.SetCurrent(_stemBuffer, _term.Length);
         snowball.Stem();
-        _term.CopyBuffer(snowball.CurrentBuffer, 0, snowball.CurrentBufferLength);
+        if (snowball.CurrentBufferLength is > 0 and <= TokenText.MaxTokenLength)
+        {
+            _term.CopyBuffer(snowball.CurrentBuffer, 0, snowball.CurrentBufferLength);
+        }
         return true;
     }
 
@@ -73,32 +83,20 @@ internal sealed class MorphologyFilter : TokenFilter
         HunspellLemmatizer lemmatizer = language == TokenLanguage.Russian
             ? _russianLemma ??= new HunspellLemmatizer(language)
             : _englishLemma ??= new HunspellLemmatizer(language);
-        string? first = lemmatizer.GetLemmas(_term, out _lemmas);
-        if (first is null)
+        lemmatizer.GetLemmas(_term, _lemmas);
+        if (_lemmas.Count == 0)
         {
             return false;
         }
 
-        if (_lemmas.Length > 0)
+        if (_lemmas.Count > 1)
         {
             _lemmaState = CaptureState();
         }
 
-        SetTerm(first);
+        SetTerm(_lemmas[0]);
+        _nextLemma = 1;
         return true;
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _russianLemma?.Dispose();
-            _englishLemma?.Dispose();
-            _russianLemma = null;
-            _englishLemma = null;
-        }
-
-        base.Dispose(disposing);
     }
 
     private void SetTerm(string term) => _term.SetEmpty().Append(term);
@@ -106,7 +104,7 @@ internal sealed class MorphologyFilter : TokenFilter
     private void ClearLemmas()
     {
         _lemmaState = null;
-        _lemmas = [];
+        _lemmas.Clear();
         _nextLemma = 0;
     }
 }

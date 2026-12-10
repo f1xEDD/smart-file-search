@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text;
 
@@ -5,8 +6,79 @@ namespace SmartFileSearch.Search.Analysis;
 
 internal static class TokenText
 {
-    public static string Normalize(string text) =>
-        text.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Replace('ё', 'е');
+    public const int MaxTokenLength = 255;
+    private const string LatinLookAlikes = "aeopcxykmthb";
+    private const string CyrillicLookAlikes = "аеорсхукмтнв";
+    private static readonly SearchValues<char> LookAlikes = SearchValues.Create(LatinLookAlikes);
+
+    public static string Normalize(string text)
+    {
+        if (text.Contains('\u0300') || text.Contains('\u0301'))
+        {
+            text = StripCyrillicStress(text);
+        }
+
+        return text.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Replace('ё', 'е');
+    }
+
+    public static string FoldLookAlikes(string term)
+    {
+        if (!term.AsSpan().ContainsAny(LookAlikes) || !term.AsSpan().ContainsAnyExceptInRange('\0', '\u007F'))
+        {
+            return term;
+        }
+
+        int cyrillicCount = 0;
+        int otherLetters = 0;
+        foreach (Rune rune in term.EnumerateRunes())
+        {
+            if (GetScript(rune) == TokenLanguage.Russian)
+            {
+                cyrillicCount++;
+            }
+            else if (Rune.IsLetter(rune))
+            {
+                otherLetters++;
+            }
+        }
+
+        if (cyrillicCount <= otherLetters)
+        {
+            return term;
+        }
+
+        return string.Create(term.Length, term, static (destination, source) =>
+        {
+            for (int i = 0; i < source.Length; i++)
+            {
+                int index = LatinLookAlikes.IndexOf(source[i]);
+                destination[i] = index < 0 ? source[i] : CyrillicLookAlikes[index];
+            }
+        });
+    }
+
+    private static string StripCyrillicStress(string text)
+    {
+        var script = TokenLanguage.None;
+        Span<char> result = text.Length <= MaxTokenLength ? stackalloc char[text.Length] : new char[text.Length];
+        int length = 0;
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            if ((rune.Value is 0x0300 or 0x0301) && script == TokenLanguage.Russian)
+            {
+                continue;
+            }
+
+            if (!IsMark(Rune.GetUnicodeCategory(rune)))
+            {
+                script = GetScript(rune);
+            }
+
+            length += rune.EncodeToUtf16(result[length..]);
+        }
+
+        return length == text.Length ? text : new string(result[..length]);
+    }
 
     public static bool IsMark(UnicodeCategory category) =>
         category is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or
@@ -35,6 +107,9 @@ internal static class TokenText
     }
 
     public static bool IsHyphen(Rune rune) => rune.Value is '-' or 0x2010 or 0x2011 or 0xFE63 or 0xFF0D;
+
+    public static bool IsIgnored(Rune rune) =>
+        rune.Value is 0x00AD or 0x200B or 0x200C or 0x200D or 0x2060 or 0xFEFF;
 
     private static TokenLanguage GetScript(Rune rune)
     {

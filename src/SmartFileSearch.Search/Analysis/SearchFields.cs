@@ -10,5 +10,5 @@ public static class SearchFields
     public const string HeadingLemma = "heading_lemma";
 
     /// <summary>Bump this version whenever an analysis rule changes.</summary>
-    public const int AnalyzerVersion = 1;
+    public const int AnalyzerVersion = 2;
 }
