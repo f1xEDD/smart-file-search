@@ -6,8 +6,10 @@ using Lucene.Net.Store;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Fragments;
+using SmartFileSearch.Core.Options;
 using SmartFileSearch.Core.Search;
 using Directory = System.IO.Directory;
+using LuceneQuery = Lucene.Net.Search.Query;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("SmartFileSearch.UnitTests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("SmartFileSearch.IntegrationTests")]
@@ -41,12 +43,19 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentOutOfRangeException.ThrowIfNegative(maxCandidates);
-        return Task.Run(() => WithSnapshotAsync(documentId, snapshot =>
-        {
-            Query luceneQuery = CandidateQuery.Build(query, mode);
-            var weights = CandidateQuery.GetIdfWeights(snapshot.Reader, query, cancellationToken);
-            return new IndexCandidates(Find(snapshot, documentId, luceneQuery, maxCandidates, cancellationToken), weights);
-        }, cancellationToken), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return query.Concepts.IsEmpty
+            ? Task.FromResult(new IndexCandidates([], []))
+            : Task.Run(() => WithSnapshotAsync(documentId, snapshot => SelectCandidates(snapshot, documentId, query,
+                mode, maxCandidates, null, cancellationToken), cancellationToken), cancellationToken);
+    }
+
+    internal static IndexCandidates SelectCandidates(IndexSnapshot snapshot, Guid documentId, ParsedQuery query,
+        SearchMode mode, int maxCandidates, SearchOptions? options, CancellationToken cancellationToken)
+    {
+        LuceneQuery luceneQuery = CandidateQuery.Build(query, mode, options, cancellationToken);
+        var weights = CandidateQuery.GetIdfWeights(snapshot.Reader, query, options is null, cancellationToken);
+        return new IndexCandidates(Find(snapshot, documentId, luceneQuery, maxCandidates, cancellationToken), weights);
     }
 
     /// <summary>Opens the current index and reads its provenance without consulting the source file.</summary>
@@ -178,7 +187,7 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
         WithSnapshotAsync(documentId, snapshot => snapshot.Reader.NumDocs, cancellationToken);
 
     internal Task<ImmutableArray<IndexCandidate>> SearchAsync(
-        Guid documentId, Query query, int maxCandidates, CancellationToken cancellationToken)
+        Guid documentId, LuceneQuery query, int maxCandidates, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxCandidates);
         return WithSnapshotAsync(documentId, snapshot => Find(snapshot, documentId, query, maxCandidates, cancellationToken),
@@ -261,7 +270,7 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
         FragmentFields.Decode(documentId, snapshot.Searcher.Doc(luceneId));
 
     private static ImmutableArray<IndexCandidate> Find(
-        IndexSnapshot snapshot, Guid documentId, Query query, int maxCandidates, CancellationToken cancellationToken)
+        IndexSnapshot snapshot, Guid documentId, LuceneQuery query, int maxCandidates, CancellationToken cancellationToken)
     {
         int count = Math.Min(maxCandidates, snapshot.Reader.NumDocs);
         if (count == 0)
