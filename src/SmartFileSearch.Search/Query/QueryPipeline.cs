@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using Lucene.Net.Index;
+using Lucene.Net.Search;
 using SmartFileSearch.Core.Options;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Core.Thesaurus;
@@ -28,10 +30,17 @@ public sealed class QueryPipeline
         _partial = new PartialExpansionStage(_options);
     }
 
-    public Task<QueryCandidateSelection> SelectCandidatesAsync(Guid documentId, SearchQuery query,
+    public async Task<QueryCandidateSelection> SelectCandidatesAsync(Guid documentId, SearchQuery query,
+        ThesaurusSnapshot thesaurus, CancellationToken cancellationToken) =>
+        (await SelectCandidatesWithTimingsAsync(documentId, query, thesaurus, cancellationToken)
+            .ConfigureAwait(false)).Selection;
+
+    internal Task<(QueryCandidateSelection Selection, TimeSpan Parsing, TimeSpan Expansion, TimeSpan CandidateSelection)>
+        SelectCandidatesWithTimingsAsync(Guid documentId, SearchQuery query,
         ThesaurusSnapshot thesaurus, CancellationToken cancellationToken) =>
         Task.Run(async () =>
         {
+            long parsingStart = Stopwatch.GetTimestamp();
             var parsed = _parser.Parse(query, thesaurus, cancellationToken);
             if (query.Mode == SearchMode.Smart && parsed.Notices.Any(notice => notice.Code == QueryNoticeCode.StopWordsOnly))
             {
@@ -50,20 +59,51 @@ public sealed class QueryPipeline
             }
 
             var markers = QueryNegation.GetLemmas(thesaurus, cancellationToken);
+            TimeSpan parsingTime = Stopwatch.GetElapsedTime(parsingStart);
             if (parsed.Concepts.IsEmpty)
             {
-                return new QueryCandidateSelection(parsed, new IndexCandidates([], []), markers);
+                return (new QueryCandidateSelection(parsed, new IndexCandidates([], []), markers),
+                    parsingTime, TimeSpan.Zero, TimeSpan.Zero);
             }
 
             var context = new ExpansionContext(documentId, query.Mode, thesaurus);
+            long snapshotStart = Stopwatch.GetTimestamp();
             return await _index.WithSnapshotAsync(documentId, snapshot =>
             {
+                long expansionStart = Stopwatch.GetTimestamp();
                 ParsedQuery expanded = Expand(context, parsed, snapshot.Reader, cancellationToken);
+                long selectionStart = Stopwatch.GetTimestamp();
                 IndexCandidates candidates = LuceneDocumentIndex.SelectCandidates(snapshot, documentId, expanded,
                     query.Mode, _options.CandidateCount, _options, cancellationToken);
-                return new QueryCandidateSelection(expanded, candidates, markers);
+                var selection = new QueryCandidateSelection(expanded, candidates, markers);
+                double unmatchedWeight = _options.Ranking.UnmatchedConceptWeight;
+                if (unmatchedWeight != 1 && !candidates.Candidates.IsEmpty)
+                {
+                    selection = selection with { CoverageWeightTotal = GetCoverageWeightTotal(snapshot.Searcher, expanded,
+                        query.Mode, candidates.ConceptIdfWeights, unmatchedWeight, cancellationToken) };
+                }
+
+                return (selection, parsingTime,
+                    Stopwatch.GetElapsedTime(expansionStart, selectionStart),
+                    Stopwatch.GetElapsedTime(snapshotStart, expansionStart) + Stopwatch.GetElapsedTime(selectionStart));
             }, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
+
+    private double GetCoverageWeightTotal(IndexSearcher searcher, ParsedQuery query, SearchMode mode,
+        ImmutableArray<double> weights, double unmatchedWeight, CancellationToken cancellationToken)
+    {
+        double total = 0;
+        for (int i = 0; i < query.Concepts.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Inspect the whole index, independent of the top-N limit and of other concepts or exclusions.
+            var conceptQuery = CandidateQuery.Build(new ParsedQuery([query.Concepts[i]], []), mode, _options, cancellationToken);
+            bool present = searcher.Search(conceptQuery, 1).TotalHits > 0;
+            total += weights[i] * (present ? 1 : unmatchedWeight);
+        }
+
+        return total;
+    }
 
     internal ParsedQuery Expand(ExpansionContext context, ParsedQuery parsed, IndexReader? reader,
         CancellationToken cancellationToken)

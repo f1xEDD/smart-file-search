@@ -130,21 +130,34 @@ public sealed class QueryParserTests
     }
 
     [Theory]
-    [InlineData("не выдан")]
-    [InlineData("не был выдан")]
-    [InlineData("не был выдан клиенту")]
+    [InlineData("не выдан", "выдан")]
+    [InlineData("не был выдан", "выдан")]
+    [InlineData("не был выдан клиенту", "выдан клиенту")]
     [Trait("AC", "AC-06")]
-    public void Parse_NegationParticleWithDictionaryTerm_TakesLongestTermAndMarksItNegated(string phrase)
+    public void Parse_NegationParticleWithDictionaryTerm_MarksTheLongestContentTerm(string phrase, string expected)
     {
         var snapshot = Snapshot(
             new("не выдан", ["невыдача"], ThesaurusRelationType.Related, 0.5, ThesaurusDirection.Forward),
             new("не был выдан", ["отсутствие выдачи"], ThesaurusRelationType.Related, 0.5, ThesaurusDirection.Forward),
-            new("не был выдан клиенту", ["ошибка доставки"], ThesaurusRelationType.Related, 0.5, ThesaurusDirection.Forward));
+            new("не был выдан клиенту", ["ошибка доставки"], ThesaurusRelationType.Related, 0.5, ThesaurusDirection.Forward),
+            new("выдан клиенту", ["выдача"], ThesaurusRelationType.Related, 0.5, ThesaurusDirection.Forward));
 
         ParsedQuery result = Parse($"{phrase} товар", snapshot);
 
         result.Concepts.Select(concept => (concept.Original, concept.IsNegated)).Should()
-            .Equal((phrase, true), ("товар", false));
+            .Equal((expected, true), ("товар", false));
+    }
+
+    [Theory]
+    [InlineData("Что будет, если возврат не являлся ответом?", "возврат", "ответом")]
+    [InlineData("What would happen if payment would not be refunded?", "payment", "refunded")]
+    [InlineData("Когда произошёл возврат, почему не случилось зачисление?", "возврат", "зачисление")]
+    public void Parse_InflectedQueryStopWords_SkipsThemBeforeAndAfterNegation(string query, string first, string second)
+    {
+        var result = Parse(query);
+
+        result.Concepts.Select(concept => (concept.Original, concept.IsNegated)).Should()
+            .Equal((first, false), (second, true));
     }
 
     [Theory]

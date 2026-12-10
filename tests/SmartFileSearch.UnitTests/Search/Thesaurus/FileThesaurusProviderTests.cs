@@ -32,7 +32,7 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
         snapshot.Diagnostics.Should().BeEmpty();
         ThesaurusSource demo = snapshot.Sources.Should().ContainSingle().Subject;
         demo.Name.Should().Be("demo-payments");
-        demo.Relations.Should().HaveCount(24);
+        demo.Relations.Should().HaveCount(23);
         demo.NegationMarkers.Single(group => group.Language == "ru").Markers.Should().BeEquivalentTo(
             ["не", "нет", "без", "отсутствие", "отсутствует", "невыдача", "не был",
              "отсутствии", "отсутствия", "невыдачи"]);
@@ -48,7 +48,9 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
         index.Lookup("Платёж").Should().Equal(index.Lookup("платеж"));
         index.Lookup("товар").Should().ContainSingle(match => match.TargetTerm == "продукция");
         index.Lookup("продукция").Should().ContainSingle(match => match.TargetTerm == "товар");
-        index.Lookup("выдан").Select(match => match.TargetTerm).Should().BeEquivalentTo("выдача", "выдать");
+        index.Lookup("выдан").Select(match => match.TargetTerm).Should().BeEquivalentTo("выдача", "выдать", "невыдача");
+        index.Lookup("выдан").Should().ContainSingle(match =>
+            match.TargetTerm == "невыдача" && match.Type == ThesaurusRelationType.Related);
         index.Lookup("выдача").Should().ContainSingle(match => match.TargetTerm == "выдан");
         index.Lookup("пройти").Select(match => match.TargetTerm).Should()
             .Equal("проведение", "провести", "успешный");
@@ -60,9 +62,7 @@ public sealed class FileThesaurusProviderTests(ITestOutputHelper output)
 
         foreach (string phrase in new[] { "не был выдан", "не выдан" })
         {
-            index.Lookup(phrase).Should().OnlyContain(match => match.Type == ThesaurusRelationType.Related)
-                .And.HaveCount(2);
-            index.Lookup(phrase).Select(match => match.TargetTerm).Should().Equal("невыдача", "отсутствие выдачи");
+            index.Lookup(phrase).Should().BeEmpty();
         }
 
         foreach (var (query, target, fragment) in new[]
