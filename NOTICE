@@ -23,3 +23,10 @@ MIT
   System.CommandLine
 
 Avalonia.Fonts.Inter распространяет семейство шрифтов Inter по SIL Open Font License 1.1.
+
+Словари Hunspell из LibreOffice/dictionaries, ревизия 79195b017e6d70151337856c59e7d13d311d6630
+  ru_RU — BSD-style лицензия Alexander I. Lebedev с четырьмя условиями.
+  Полный текст и сведения об изменениях: dictionaries/hunspell/ru_RU/README_ru_RU.txt.
+  en_US — SCOWL (разрешительная лицензия Kevin Atkinson) и Ispell
+  (BSD-style лицензия Geoff Kuenning с удалённым рекламным условием).
+  Полные тексты, включая условия для составных источников: dictionaries/hunspell/en_US/README_en_US.txt.
