@@ -14,8 +14,9 @@
 
 ## Текущее (после перезапуска T3 Code)
 
+
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
-- main = 0888685 (T0–T4 слиты).
+- main = c2890aa (T0–T6 слиты). Shared checkout на feature/t07-query.
 
 ## Задачи
 
@@ -27,9 +28,10 @@
 | T3 | review done (0 BLOCKER/5 MAJOR/7 MINOR) → done, PR #2 merged (67c0394) | main | 199 tests; 1500 pages 14.5 s |
 | T2 | done, PR #3 merged (main 4c8fd3f; 249 tests, AnalyzerVersion 2); backlog: вызвать AnalysisDictionaries.Preload() при старте CLI/Desktop (T9/T16) | feature/t02-text-analysis | 147 tests; spec §5.1 уточнён (ISO 9001) |
 | T4 | done, PR #4 merged (main 0888685; 360 tests). Известное: документ только из заголовков даёт 0 фрагментов | feature/t04-fragmenter (worktree C:/Users/Arthas/.t3/worktrees/scratch/t3-8dd2fda2-048f128ef0fd4546/...) | |
-| T6 | review d0a8ae0: 0 BLOCKER/3 MAJOR/6 MINOR → corrections 1+2 done (291 tests, демо без диагностик) → PR. Handoff T7/T8: маркеры отрицания сравнивать по лемме; кэшировать ThesaurusIndex по снимку | feature/t06-thesaurus | |
-| T5 | implemented c7d13cb (pushed; 379 tests; 1500 pages 20.8 s, peak 277 MiB, index 2.6× text); independent review in progress | feature/t05-index (worktree t3-8dd2fda2...) | |
-| T7–T20 | not started | — | T7 ждёт T5 и T6 |
+| T6 | review d0a8ae0: 0 BLOCKER/3 MAJOR/6 MINOR → done, PR #5 merged (main f6a2fc9; демо без диагностик). Handoff T7/T8: маркеры отрицания сравнивать по лемме; кэшировать ThesaurusIndex по снимку | feature/t06-thesaurus | |
+| T5 | implemented c7d13cb (379 tests; 1500 pages 20.8 s, 277 MiB, index 2.6×); review 0 BLOCKER/2 MAJOR/9 MINOR → rounds 1+2 done (7cf0b7b; 446 tests; schema v2; RU 0.86×, EN 0.61×; 1500 pages 27.8 s) → PR #6: ubuntu CI упал на 2 межпроцессных тестах (дочерний процесс через xUnit-сборку) → done, PR #6 merged (main c2890aa). Round 3 нашёл shared lock Lucene.NET на Unix → исправлено | feature/t05-index (worktree t3-8dd2fda2...) | |
+| T7 | implementation in progress (Codex high; packet docs/handoff/T07-task.md) | feature/t07-query (shared checkout) | |
+| T8–T20 | not started | — | T8 ждёт T7 |
 
 ## Правила, которые нельзя терять
 

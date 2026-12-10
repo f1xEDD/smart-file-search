@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using SmartFileSearch.Core.Thesaurus;
 
 namespace SmartFileSearch.Search.Thesaurus;
@@ -7,10 +8,22 @@ namespace SmartFileSearch.Search.Thesaurus;
 /// <summary>Indexes direct thesaurus relationships for positional lookup.</summary>
 public sealed class ThesaurusIndex
 {
+    private static readonly ConditionalWeakTable<ThesaurusSnapshot, CacheEntry> Cache = new();
     private readonly FrozenDictionary<string, ImmutableArray<Edge>> _edges;
 
     /// <summary>Gets the longest indexed source term in analyzer positions, or zero for an empty index.</summary>
     public int MaxTermTokens { get; }
+
+    internal static ThesaurusIndex ForSnapshot(ThesaurusSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var entry = Cache.GetValue(snapshot, static _ => new CacheEntry());
+        lock (entry.Gate)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return entry.Index ??= new ThesaurusIndex(snapshot, cancellationToken);
+        }
+    }
 
     public ThesaurusIndex(ThesaurusSnapshot snapshot, CancellationToken cancellationToken = default)
     {
@@ -141,4 +154,10 @@ public sealed class ThesaurusIndex
 
     private sealed record Edge(string FromText, NormalizedTerm From, string ToText, NormalizedTerm To,
         ThesaurusRelationType Type, double Weight, ThesaurusSource Source, int Layer);
+
+    private sealed class CacheEntry
+    {
+        internal System.Threading.Lock Gate { get; } = new();
+        internal ThesaurusIndex? Index { get; set; }
+    }
 }
