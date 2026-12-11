@@ -37,7 +37,7 @@
 | T8 | implemented d0261f4 (576 tests; search p95 96 мс); review 0 BLOCKER/3 MAJOR/4 MINOR → round 1 done (p95 158 мс); жёсткий AC-06 (8 отвлекающих) — ранг 9, перефразировка «деньги списали…» — пусто → перенесено в калибровку T9/C1 (round 2 done: Ac06CalibrationTests; 595 tests) → PR #8 merged (main fe21e5e). Для C1: бонус отрицания 0.05 слишком слаб, чтобы отличать «выдан» от «не выдан» | feature/t08-ranking | |
 | T9 | merged (PR #9, main 4564613) | — | |
 | C1 | closed (PR #10, main 4bc7750) 2026-12-11: R@10 .911, MRR .946, nDCG .902, P@5norm .896, no-answer 5/5; классы exact/morph/synonym 1.0, typo .944 (исключение). Итерации: 1 UnmatchedConceptWeight .83; 2 колонтитулы/оглавление/закладки/UTF-8 + Bm25 .20, Unmatched .50; 3 аббревиатуры в обе стороны, тезаурус после опечатки (ADR §24–29) → финализация baseline | feature/c1-calibration | |
-| T10 | in progress (Codex), пакет T10-task.md | feature/t10-extractors | |
+| T10 | ПАУЗА (лимит Codex 81%, сброс 2026-12-12 04:59): реализация + correction 1 в рабочем дереве (не закоммичены, 695 tests); повторное ревью ACCEPT WITH MINOR FIXES → correction 2 (`T10-correction-2.md`) прервана посередине — при возобновлении перезапустить её поверх частичных правок; затем проверка на локальном DOCX, commit/PR/merge | feature/t10-extractors | |
 | T11–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
