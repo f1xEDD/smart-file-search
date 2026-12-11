@@ -41,7 +41,7 @@ internal sealed record EvalOutput(int SchemaVersion, EvaluationReport Report, Ev
         void WriteSummary(string label, MeasurementSummary overall, IEnumerable<KeyValuePair<string, MeasurementSummary>> classes)
         {
             output.AppendLine(label);
-            output.AppendLine("Class                          Rated  Empty     P@5    R@10  MRR@10  nDCG@10  No-answer  P@5 ceiling  Success@5  Grade-0 above");
+            output.AppendLine("Class                          Rated  Empty     P@5  P@5norm    R@10  MRR@10  nDCG@10  No-answer  P@5 ceiling  Success@5  Grade-0 above");
             WriteRow("Overall", overall);
             foreach (var (name, summary) in classes)
             {
@@ -52,11 +52,12 @@ internal sealed record EvalOutput(int SchemaVersion, EvaluationReport Report, Ev
         void WriteRow(string label, MeasurementSummary summary)
         {
             var metrics = summary.Metrics;
+            string normalized = metrics.PrecisionAt5Normalized?.ToString("F3", CultureInfo.InvariantCulture) ?? "—";
             string noAnswer = summary.NoAnswerRate?.ToString("F3", CultureInfo.InvariantCulture) ?? "—";
             string ceiling = summary.PrecisionAt5Ceiling?.ToString("F3", CultureInfo.InvariantCulture) ?? "—";
             string success = summary.SuccessAt5?.ToString("F3", CultureInfo.InvariantCulture) ?? "—";
             output.AppendLine(CultureInfo.InvariantCulture,
-                $"{label,-30} {summary.AnswerableQueries,5}  {summary.NoAnswerQueries,5}  {metrics.PrecisionAt5,6:F3}  {metrics.RecallAt10,6:F3}  {metrics.MrrAt10,6:F3}  {metrics.NdcgAt10,7:F3}  {noAnswer,9}  {ceiling,11}  {success,9}  {summary.DistractorsAboveRelevant,13}");
+                $"{label,-30} {summary.AnswerableQueries,5}  {summary.NoAnswerQueries,5}  {metrics.PrecisionAt5,6:F3}  {normalized,7}  {metrics.RecallAt10,6:F3}  {metrics.MrrAt10,6:F3}  {metrics.NdcgAt10,7:F3}  {noAnswer,9}  {ceiling,11}  {success,9}  {summary.DistractorsAboveRelevant,13}");
         }
     }
 }

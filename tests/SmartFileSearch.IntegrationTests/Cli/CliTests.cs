@@ -158,9 +158,9 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
             """, token);
         await File.WriteAllTextAsync(baseline, """
             {"overall":{"answerableQueries":1,"noAnswerQueries":0,"metrics":
-            {"precisionAt5":0.2,"recallAt10":1,"mrrAt10":1,"ndcgAt10":1}},
+            {"precisionAt5":0.2,"recallAt10":1,"mrrAt10":1,"ndcgAt10":1,"precisionAt5Normalized":1}},
             "classes":{"exact":{"answerableQueries":1,"noAnswerQueries":0,"metrics":
-            {"precisionAt5":0.2,"recallAt10":1,"mrrAt10":1,"ndcgAt10":1}}},
+            {"precisionAt5":0.2,"recallAt10":1,"mrrAt10":1,"ndcgAt10":1,"precisionAt5Normalized":1}}},
             "firstRelevantRanks":{"sample":1}}
             """, token);
 
@@ -172,9 +172,13 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
         var report = root.GetProperty("report");
         Assert.Equal(0.2, report.GetProperty("overall").GetProperty("precisionAt5Ceiling").GetDouble());
+        Assert.Equal(0, report.GetProperty("overall").GetProperty("metrics").GetProperty("precisionAt5Normalized").GetDouble());
         Assert.Equal("guide", Assert.Single(report.GetProperty("documents").EnumerateArray()).GetProperty("id").GetString());
-        Assert.Equal(-1, root.GetProperty("deltas").GetProperty("classes").GetProperty("exact")
-            .GetProperty("metrics").GetProperty("recallAt10").GetDouble());
+        var deltas = root.GetProperty("deltas");
+        Assert.Equal(-1, deltas.GetProperty("overall").GetProperty("metrics").GetProperty("precisionAt5Normalized").GetDouble());
+        var classMetrics = deltas.GetProperty("classes").GetProperty("exact").GetProperty("metrics");
+        Assert.Equal(-1, classMetrics.GetProperty("recallAt10").GetDouble());
+        Assert.Equal(-1, classMetrics.GetProperty("precisionAt5Normalized").GetDouble());
         var worsened = Assert.Single(root.GetProperty("worsenedRanks").EnumerateArray());
         Assert.Equal("sample", worsened.GetProperty("id").GetString());
         Assert.Equal(1, worsened.GetProperty("previousRank").GetInt32());
@@ -183,6 +187,7 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         var text = await cli.RunAsync(["eval", manifest, "--baseline", baseline], token);
         Assert.True(text.ExitCode == 0, text.Error);
         Assert.Contains("Delta", text.Output, StringComparison.Ordinal);
+        Assert.Contains("P@5norm", text.Output, StringComparison.Ordinal);
         Assert.Contains("sample\t1 -> absent in top 20", text.Output, StringComparison.Ordinal);
 
         await File.WriteAllTextAsync(manifest, "invalid JSON", token);

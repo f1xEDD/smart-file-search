@@ -56,7 +56,7 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
         var baseline = await EvaluationFiles.ReadAsync<EvaluationBaseline>(Path.Combine(QualityDirectory, "baseline.json"), token);
         WriteMetrics("overall", report.Overall);
         var overall = report.Overall.Metrics;
-        WriteTarget("overall P@5", overall.PrecisionAt5, 0.50);
+        WriteTarget("overall P@5norm", overall.PrecisionAt5Normalized.GetValueOrDefault(), 0.50);
         WriteTarget("overall R@10", overall.RecallAt10, 0.85);
         WriteTarget("overall MRR@10", overall.MrrAt10, 0.70);
         WriteTarget("overall nDCG@10", overall.NdcgAt10, 0.65);
@@ -291,7 +291,7 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
         string ceiling = summary.PrecisionAt5Ceiling?.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
         string success = summary.SuccessAt5?.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
         output.WriteLine(FormattableString.Invariant(
-            $"{name} ({summary.AnswerableQueries} rated, {summary.NoAnswerQueries} empty): P@5 {m.PrecisionAt5:F3}, R@10 {m.RecallAt10:F3}, MRR@10 {m.MrrAt10:F3}, nDCG@10 {m.NdcgAt10:F3}, no-answer {empty}, P@5 ceiling {ceiling}, Success@5 {success}, grade-0 above {summary.DistractorsAboveRelevant}"));
+            $"{name} ({summary.AnswerableQueries} rated, {summary.NoAnswerQueries} empty): P@5 {m.PrecisionAt5:F3}, P@5norm {m.PrecisionAt5Normalized:F3}, R@10 {m.RecallAt10:F3}, MRR@10 {m.MrrAt10:F3}, nDCG@10 {m.NdcgAt10:F3}, no-answer {empty}, P@5 ceiling {ceiling}, Success@5 {success}, grade-0 above {summary.DistractorsAboveRelevant}"));
     }
 
     private void WriteTarget(string metric, double current, double target) =>
@@ -303,7 +303,12 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
         Assert.Equal(baseline.AnswerableQueries, current.AnswerableQueries);
         Assert.Equal(baseline.NoAnswerQueries, current.NoAnswerQueries);
         var delta = current.Metrics.Subtract(baseline.Metrics);
-        Check("P@5", delta.PrecisionAt5);
+        // Baselines written before P@5norm was introduced have no comparable value.
+        if (baseline.Metrics.PrecisionAt5Normalized.HasValue)
+        {
+            Assert.NotNull(delta.PrecisionAt5Normalized);
+            Check("P@5norm", delta.PrecisionAt5Normalized.Value);
+        }
         Check("R@10", delta.RecallAt10);
         Check("MRR@10", delta.MrrAt10);
         Check("nDCG@10", delta.NdcgAt10);

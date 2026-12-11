@@ -14,7 +14,7 @@
 
 ## Текущее (после перезапуска T3 Code)
 
-- **2026-12-11:** T9 принят → PR → merge → Checkpoint C1 (отчёт пользователю). После C1 — стоп до разрешения на T10.
+- **ПАУЗА (2026-12-11, лимит Codex 78% used, окно обновится 14:19):** C1 калибровка — итерация 1 из 3 принята и закоммичена на `feature/c1-calibration` (UnmatchedConceptWeight 1.0→0.83, P@5norm; R@10 0.856, P@5norm 0.839, no-answer 5/5; классы exact/synonym .917, morph/typo .944 < .95; negation R@10 .444, natural-question .595). Следующий шаг по команде пользователя: итерация 2 (пороги coverage / отрицание / демо-тезаурус) + исправление дефектов из локального прогона (колонтитулы индексируются вопреки spec §5, оглавление в выдаче, корень SectionPath «Список сокращений», кодировка консоли CLI). baseline.json не обновлён до финальной итерации.
 
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
@@ -34,13 +34,14 @@
 | T5 | implemented c7d13cb (379 tests; 1500 pages 20.8 s, 277 MiB, index 2.6×); review 0 BLOCKER/2 MAJOR/9 MINOR → rounds 1+2 done (7cf0b7b; 446 tests; schema v2; RU 0.86×, EN 0.61×; 1500 pages 27.8 s) → PR #6: ubuntu CI упал на 2 межпроцессных тестах (дочерний процесс через xUnit-сборку) → done, PR #6 merged (main c2890aa). Round 3 нашёл shared lock Lucene.NET на Unix → исправлено | feature/t05-index (worktree t3-8dd2fda2...) | |
 | T7 | implemented 2680d67 (496 tests; p95 подготовки 4.2 мс); review 0 BLOCKER/4 MAJOR/7 MINOR/5 SUGG → done, PR #7 merged (main 77b2c2d; 525 tests; 24 опечатки p95 48 мс — следить в T9 bench) | feature/t07-query (shared checkout) | |
 | T8 | implemented d0261f4 (576 tests; search p95 96 мс); review 0 BLOCKER/3 MAJOR/4 MINOR → round 1 done (p95 158 мс); жёсткий AC-06 (8 отвлекающих) — ранг 9, перефразировка «деньги списали…» — пусто → перенесено в калибровку T9/C1 (round 2 done: Ac06CalibrationTests; 595 tests) → PR #8 merged (main fe21e5e). Для C1: бонус отрицания 0.05 слишком слаб, чтобы отличать «выдан» от «не выдан» | feature/t08-ranking | |
-| T9 | accepted (review cycle 2 закрыт correction-2; 619 tests, Win/Linux eval byte-identical, baseline = первый честный замер) → PR | feature/t09-cli-quality | |
-| C1 | ждёт T9: отчёт eval/bench → калибровка ≤ 3 итераций → утверждение пользователем (+ локальный корпус, только PDF) | — | |
+| T9 | merged (PR #9, main 4564613) | — | |
+| C1 | in progress: решения пользователя 2026-12-11 — калибровка ≤ 3 итераций (`C1-calibration.md`, ветка feature/c1-calibration), P@5 → P@5norm ≥ 0.50 (spec §10 обновлена), локальный корпус: C:\Users\Arthas\Desktop\sfs (только DOCX — прогон после T10) | feature/c1-calibration | |
 | T10–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
 
 - **Начиная с T10 каждый этап (задача) запускать только после явного разрешения пользователя на этот этап** (2026-12-11). Разрешение на один этап не распространяется на следующий.
+- **Пауза при 20% остатка лимита Codex** (5h-окно used ≥ 80%; см. `~/.codex/sessions/**/rollout-*.jsonl` → rate_limits.primary) — 2026-12-11.
 
 - Код пишет только Codex (`gpt-6.2-sol`); Claude — спецификации, планы, ревью.
 - Запрещены модели Sonnet и `*astra*`. Не более 3 итераций исправлений на цикл ревью.

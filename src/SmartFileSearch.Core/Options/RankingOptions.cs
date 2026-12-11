@@ -10,7 +10,7 @@ public sealed class RankingOptions
     public double CoverageWeight { get; set; } = 0.35;
 
     /// <summary>Scales the coverage denominator's IDF for a concept absent from the indexed document.</summary>
-    public double UnmatchedConceptWeight { get; set; } = 1.0;
+    public double UnmatchedConceptWeight { get; set; } = 0.83;
 
     /// <summary>Weight of phrase matches.</summary>
     public double PhraseWeight { get; set; } = 0.10;
