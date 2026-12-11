@@ -1,0 +1,1612 @@
+[
+  {
+    "id": "exact-01",
+    "class": "exact",
+    "text": "inspect ceramic spacer hinge",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "inspection-columns",
+        "anchor": "Inspect each ceramic spacer near the hinge.",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "ceramic spacer near the locking hinge",
+        "grade": 2
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "ceramic spacer near the hinge on the sample frame is decorative",
+        "grade": 0
+      }
+    ],
+    "doc": "inspection-columns"
+  },
+  {
+    "id": "exact-02",
+    "class": "exact",
+    "text": "фискальный накопитель",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "фискальный накопитель заполнен",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "фискальные накопители заполнены",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Накопитель журнала событий заполнен",
+        "grade": 0
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "exact-03",
+    "class": "exact",
+    "text": "auxiliary pump",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "auxiliary pump before opening",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "auxiliary pump is isolated at its own breaker",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "isolate the auxiliary pump and discharge the accumulator",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "auxiliary pump may remain running",
+        "grade": 2
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "exact-04",
+    "class": "exact",
+    "text": "dry nitrogen",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "dry nitrogen for the first reference point",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "first reference point uses dry nitrogen",
+        "grade": 3
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "exact-05",
+    "class": "exact",
+    "text": "insulation reading",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "inspection-columns",
+        "anchor": "Record the insulation reading in logbook B.",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "enter the insulation reading in logbook B with the circuit label",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "insulation reading in logbook A belongs to the training fixture",
+        "grade": 3
+      }
+    ],
+    "doc": "inspection-columns"
+  },
+  {
+    "id": "exact-06",
+    "class": "exact",
+    "text": "подземному трубопроводу",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "water-treatment",
+        "anchor": "Возврат конденсата осуществляется по подземному трубопроводу",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "возвратный конденсат отводят по подземному трубопроводу",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "подземный трубопровод отмечен отдельным цветом",
+        "grade": 2
+      }
+    ],
+    "doc": "water-treatment"
+  },
+  {
+    "id": "morph-01",
+    "class": "morph",
+    "text": "пломбирование денежных отсеков",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "пломбирует денежный отсек",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "пломбирует денежные отсеки после проверки купюроприёмников",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "пломбирует пустой сервисный ящик",
+        "grade": 0
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "morph-02",
+    "class": "morph",
+    "text": "Какие реле после отключения перестают передавать управляющие сигналы?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "Отключённое реле не передаёт сигнал",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "Отключённые испытательные реле сохраняют сигнал",
+        "grade": 0
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "morph-03",
+    "class": "morph",
+    "text": "ceramic sleeves fractured",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "ceramic sleeve for hairline fractures",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "Hairline fractures in ceramic sleeves require replacement",
+        "grade": 3
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "morph-04",
+    "class": "morph",
+    "text": "операторы фискальных данных принимают отчёты",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "Оператор фискальных данных принимает отчёт",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "операторы фискальных данных принимают только подписанные отчёты",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Оператор связи доставляет отчёт о доступности",
+        "grade": 0
+      },
+      {
+        "doc": "payments",
+        "anchor": "Шлюз ОФД проверяет подпись отчёта о закрытии смены до приёма пакета",
+        "grade": 2
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "morph-05",
+    "class": "morph",
+    "text": "фильтры и остановки подачи",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "water-treatment",
+        "anchor": "Сбой фильтра вызывает остановку подачи",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "При забитом фильтре останавливают подачу реагента",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "Фильтры сменного блока приводят к остановке подачи",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "Подачу отключают при очистке смесителя",
+        "grade": 0
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "При отсутствии выдачи реагента контроллер переключает насос на резервную линию",
+        "grade": 0
+      }
+    ],
+    "doc": "water-treatment"
+  },
+  {
+    "id": "morph-06",
+    "class": "morph",
+    "text": "fracturing pulleys",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "inspection-columns",
+        "anchor": "fractured pulley with orange chalk",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "pulley fractured through its hub receives an orange chalk mark",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "fractured pulley stays on a tagged hook",
+        "grade": 2
+      }
+    ],
+    "doc": "inspection-columns"
+  },
+  {
+    "id": "typo-01",
+    "class": "typo",
+    "text": "фискалный накопитель",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "фискальный накопитель заполнен",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "фискальные накопители заполнены",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Накопитель журнала событий заполнен",
+        "grade": 0
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "typo-02",
+    "class": "typo",
+    "text": "hydrulic manifold",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "bleed the manifold at 4.5 bar",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "return branch, replace a split pressure hose",
+        "grade": 2
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "work begins on the hydraulic manifold",
+        "grade": 3
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "typo-03",
+    "class": "typo",
+    "text": "inspect cermaic spacer hinge",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "inspection-columns",
+        "anchor": "Inspect each ceramic spacer near the hinge.",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "ceramic spacer near the locking hinge",
+        "grade": 2
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "ceramic spacer near the hinge on the sample frame is decorative",
+        "grade": 0
+      }
+    ],
+    "doc": "inspection-columns"
+  },
+  {
+    "id": "typo-04",
+    "class": "typo",
+    "text": "condensaton sampling chamber",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "condensation inside the sampling chamber",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "Condensation in the sampling chamber triggers alarm SVC-17",
+        "grade": 3
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "typo-05",
+    "class": "typo",
+    "text": "термнал контролера насосом история давления",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "water-treatment",
+        "anchor": "Терминал управления насосом",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "Контроллер резервного насоса выводит на терминал управления",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "Терминал сортировки не управляет насосом",
+        "grade": 0
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "The terminal for pump control keeps a record of pressure",
+        "grade": 3
+      }
+    ],
+    "doc": "water-treatment"
+  },
+  {
+    "id": "typo-06",
+    "class": "typo",
+    "text": "grouding braid",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "inspection-columns",
+        "anchor": "Test continuity of the grounding braid.",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "continuity of the grounding braid at both clamps",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "grounding braid is tested for continuity from the bus bar",
+        "grade": 3
+      }
+    ],
+    "doc": "inspection-columns"
+  },
+  {
+    "id": "synonym-01",
+    "class": "synonym",
+    "text": "ФН заполнен",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "фискальный накопитель заполнен",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "фискальные накопители заполнены",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Накопитель журнала событий заполнен",
+        "grade": 0
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "synonym-02",
+    "class": "synonym",
+    "text": "ОФД отчёт",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "Оператор фискальных данных принимает отчёт",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "операторы фискальных данных принимают только подписанные отчёты",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Оператор связи доставляет отчёт о доступности",
+        "grade": 0
+      },
+      {
+        "doc": "payments",
+        "anchor": "Шлюз ОФД проверяет подпись отчёта о закрытии смены до приёма пакета",
+        "grade": 2
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "synonym-03",
+    "class": "synonym",
+    "text": "refund исходный счёт",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "возврат на исходный банковский счёт",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "возмещение переводят на исходный банковский счёт",
+        "grade": 3
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "synonym-04",
+    "class": "synonym",
+    "text": "ВА не принимает купюры при обслуживании",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "Торговый автомат не принимает купюры",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Режим ВА при поднятой дверце",
+        "grade": 3
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "synonym-05",
+    "class": "synonym",
+    "text": "bank card и датчик выдачи: как проверяют каждый из них?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "Банковская карта проверяется отдельно",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Отдельный датчик выдачи продукции тестируют жетоном",
+        "grade": 3
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "synonym-06",
+    "class": "synonym",
+    "text": "customer квитанция списания",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "Клиент получает квитанцию с временем списания",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Квитанция клиента о списании содержит время авторизации",
+        "grade": 3
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "word-order-01",
+    "class": "word-order",
+    "text": "nitrogen dry calibration probe",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "dry nitrogen for the first reference point",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "first reference point uses dry nitrogen",
+        "grade": 3
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "word-order-02",
+    "class": "word-order",
+    "text": "Does the emergency lighting controller log the supply voltage during calibration?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "does not record mains voltage",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "emergency lighting module omits mains voltage from its calibration record",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "portable station measures mains voltage during calibration",
+        "grade": 0
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "word-order-03",
+    "class": "word-order",
+    "text": "grounding continuity braid test",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "inspection-columns",
+        "anchor": "Test continuity of the grounding braid.",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "continuity of the grounding braid at both clamps",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "grounding braid is tested for continuity from the bus bar",
+        "grade": 3
+      }
+    ],
+    "doc": "inspection-columns"
+  },
+  {
+    "id": "word-order-04",
+    "class": "word-order",
+    "text": "счёт банковский исходный возврат",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "возврат на исходный банковский счёт",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "возмещение переводят на исходный банковский счёт",
+        "grade": 3
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "word-order-05",
+    "class": "word-order",
+    "text": "installed fan rotation prevented isolation relay",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "isolation relay prevents the cooling fan",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "isolation relay open the cooling fan cannot spin",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "spare fan spinning on the test bench is powered independently",
+        "grade": 0
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "natural-question-01",
+    "class": "natural-question",
+    "text": "Что происходит, если оплата прошла, но товар не был выдан?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "dispense-calibration",
+        "anchor": "инициируется возврат денежных средств",
+        "grade": 3
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Товар не был выдан, потому что оплата не прошла",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "оператор проверяет оплату в журнале",
+        "grade": 1
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "платёж возвращают на карту",
+        "grade": 3
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "сверяет банковское подтверждение с журналом выдачи",
+        "grade": 2
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "регистрируется в реестре возвратов",
+        "grade": 2
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата прошла, товар выдан покупателю",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Если оплата прошла, автомат выдаёт товар",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата товара прошла через терминал, товар выдан",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Платёж за продукцию прошёл, продукция выдана",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата не прошла: товар остаётся в автомате",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "При отсутствии выдачи оператор проверяет датчик контейнера",
+        "grade": 1
+      }
+    ],
+    "doc": "dispense-calibration"
+  },
+  {
+    "id": "natural-question-02",
+    "class": "natural-question",
+    "text": "Что будет, если оплата прошла, а товар не выдан?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "dispense-calibration",
+        "anchor": "инициируется возврат денежных средств",
+        "grade": 3
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Товар не был выдан, потому что оплата не прошла",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "оператор проверяет оплату в журнале",
+        "grade": 1
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "платёж возвращают на карту",
+        "grade": 3
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "сверяет банковское подтверждение с журналом выдачи",
+        "grade": 2
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "регистрируется в реестре возвратов",
+        "grade": 2
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата прошла, товар выдан покупателю",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Если оплата прошла, автомат выдаёт товар",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата товара прошла через терминал, товар выдан",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Платёж за продукцию прошёл, продукция выдана",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата не прошла: товар остаётся в автомате",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "При отсутствии выдачи оператор проверяет датчик контейнера",
+        "grade": 1
+      }
+    ],
+    "doc": "dispense-calibration"
+  },
+  {
+    "id": "natural-question-03",
+    "class": "natural-question",
+    "text": "Why does an SVC-17 alarm go off?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "Alarm SVC-17 indicates condensation inside the sampling chamber",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "Condensation in the sampling chamber triggers alarm SVC-17",
+        "grade": 3
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "natural-question-04",
+    "class": "natural-question",
+    "text": "Как активировать maintenance mode на пилотной установке?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "maintenance mode включается ключом оператора",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "оператор поворачивает ключ до отметки проверки",
+        "grade": 3
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "natural-question-05",
+    "class": "natural-question",
+    "text": "What kind of hose damage requires replacement of the pressure line?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "Replace the cracked pressure hose",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "replace a split pressure hose before the manifold",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "damaged hose should be changed whenever a crack exposes its braid",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "cracked pressure hose cover can be reused",
+        "grade": 0
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "cracked pressure hose at the drain down stand is a retained demonstration sample",
+        "grade": 0
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "natural-question-06",
+    "class": "natural-question",
+    "text": "Куда техник кладёт бумажный отчёт при ошибке связи?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "бумажный отчёт в отсек контроллера",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "подписанный бумажный отчёт помещают в отсек запасного контроллера",
+        "grade": 3
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "phrase-01",
+    "class": "phrase",
+    "text": "\"violet beacon requires manual reset\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "coastal-station",
+        "anchor": "violet beacon requires manual reset",
+        "grade": 3
+      }
+    ],
+    "doc": "coastal-station"
+  },
+  {
+    "id": "phrase-02",
+    "class": "phrase",
+    "text": "\"upper rail\" visual inspection",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "inspection-columns",
+        "anchor": "Visual inspection starts at the upper rail",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "second visual inspection starts at the upper rail",
+        "grade": 3
+      },
+      {
+        "doc": "inspection-columns",
+        "anchor": "access lift pauses at the upper rail",
+        "grade": 0
+      }
+    ],
+    "doc": "inspection-columns"
+  },
+  {
+    "id": "phrase-03",
+    "class": "phrase",
+    "text": "\"intake filter\" \"replace every winter\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "spare-parts",
+        "anchor": "FLT-602 | Intake filter | Replace every winter",
+        "grade": 3
+      },
+      {
+        "doc": "spare-parts",
+        "anchor": "FLT-620 | Intake filter | Clean after a sand alarm",
+        "grade": 0
+      },
+      {
+        "doc": "spare-parts",
+        "anchor": "FLT-608 | Intake filter housing | Examine after a frost alert",
+        "grade": 0
+      }
+    ],
+    "doc": "spare-parts"
+  },
+  {
+    "id": "phrase-04",
+    "class": "phrase",
+    "text": "\"сервисном люке\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "при открытом сервисном люке",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "При снятой крышке сервисного отсека",
+        "grade": 0
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "phrase-05",
+    "class": "phrase",
+    "text": "\"holding tray\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "product in the holding tray",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "holding tray retains the product",
+        "grade": 2
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "negation-01",
+    "class": "negation",
+    "text": "Какие данные карточки не остаются в памяти после отказа в транзакции?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "Терминал не сохраняет номер карты после отклонённой транзакции",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "карточный терминал удаляет идентификатор карты из буфера",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Учебный терминал сохраняет номер карты",
+        "grade": 0
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "negation-02",
+    "class": "negation",
+    "text": "Conveyor motion inhibited by an open side guard",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "does not restart while the side panel is open",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "Opening the side panel inhibits any restart of the dock conveyor",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "dock conveyor restarts with the side panel open only in an isolated simulator",
+        "grade": 0
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "negation-03",
+    "class": "negation",
+    "text": "покупки по карте без возврата наличными",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "Возврат наличными не предусмотрен",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "по карточной покупке нельзя выдать компенсацию наличными",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Для наличной покупки возможен возврат наличными",
+        "grade": 0
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "negation-04",
+    "class": "negation",
+    "text": "Что удерживает автомат, когда банк отклоняет списание?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Товар не был выдан, потому что оплата не прошла",
+        "grade": 3
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "товар остаётся в автомате",
+        "grade": 2
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата прошла, товар выдан покупателю",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "банк отклоняет оплату, автомат удерживает товар",
+        "grade": 3
+      }
+    ],
+    "doc": "dispense-calibration"
+  },
+  {
+    "id": "negation-05",
+    "class": "negation",
+    "text": "оплата прошла товар не выдан",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "dispense-calibration",
+        "anchor": "инициируется возврат денежных средств",
+        "grade": 3
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата прошла, товар выдан покупателю",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "платёж возвращают на карту",
+        "grade": 3
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "сверяет банковское подтверждение с журналом выдачи",
+        "grade": 2
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "регистрируется в реестре возвратов",
+        "grade": 2
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Если оплата прошла, автомат выдаёт товар",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата товара прошла через терминал, товар выдан",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Платёж за продукцию прошёл, продукция выдана",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "Оплата не прошла: товар остаётся в автомате",
+        "grade": 0
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "оператор проверяет оплату в журнале",
+        "grade": 1
+      },
+      {
+        "doc": "dispense-calibration",
+        "anchor": "При отсутствии выдачи оператор проверяет датчик контейнера",
+        "grade": 1
+      }
+    ],
+    "doc": "dispense-calibration"
+  },
+  {
+    "id": "negation-06",
+    "class": "negation",
+    "text": "failed dispense product",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "failed dispense leaves the product",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "dispense fails, the holding tray retains the product",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "loading tray holds a spare product before a normal dispense",
+        "grade": 0
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "technical-id-number-01",
+    "class": "technical-id-number",
+    "text": "RFX-204",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "Sensor RFX-204 reports",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "station polls sensor RFX-204 for relative humidity",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "separate RFX-240 sensor reports temperature",
+        "grade": 0
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "technical-id-number-02",
+    "class": "technical-id-number",
+    "text": "SVC-17",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "Alarm SVC-17 indicates",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "Condensation in the sampling chamber triggers alarm SVC-17",
+        "grade": 3
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "technical-id-number-03",
+    "class": "technical-id-number",
+    "text": "MX-730",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "field-notes",
+        "anchor": "прокладки из комплекта MX-730",
+        "grade": 3
+      },
+      {
+        "doc": "field-notes",
+        "anchor": "прокладки набора MX-730",
+        "grade": 3
+      }
+    ],
+    "doc": "field-notes"
+  },
+  {
+    "id": "technical-id-number-04",
+    "class": "technical-id-number",
+    "text": "What assembly is identified by PN-447B?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "spare-parts",
+        "anchor": "PN-447B | Ceramic fuse | Inspect monthly",
+        "grade": 3
+      },
+      {
+        "doc": "spare-parts",
+        "anchor": "PN-447D | Ceramic sleeve | Check before each refit",
+        "grade": 0
+      }
+    ],
+    "doc": "spare-parts"
+  },
+  {
+    "id": "technical-id-number-05",
+    "class": "technical-id-number",
+    "text": "4.5 bar",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "bleed the manifold at 4.5 bar",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "manifold is bled at 4.5 bar",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "test circuit is held at 4.8 bar",
+        "grade": 0
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "technical-id-number-06",
+    "class": "technical-id-number",
+    "text": "Which replacement interval is listed for BRG-901?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "spare-parts",
+        "anchor": "BRG-901 | Guide bearing | Replace after vibration alarm",
+        "grade": 3
+      },
+      {
+        "doc": "spare-parts",
+        "anchor": "BRG-910 | Guide bearing | Replace after annual audit",
+        "grade": 0
+      }
+    ],
+    "doc": "spare-parts"
+  },
+  {
+    "id": "no-answer-01",
+    "class": "no-answer",
+    "text": "генеалогия аммонитов",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [],
+    "doc": "coastal-station"
+  },
+  {
+    "id": "no-answer-02",
+    "class": "no-answer",
+    "text": "quasar redshift astrometry",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [],
+    "doc": "coastal-station"
+  },
+  {
+    "id": "no-answer-03",
+    "class": "no-answer",
+    "text": "QZX-991",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [],
+    "doc": "coastal-station"
+  },
+  {
+    "id": "no-answer-04",
+    "class": "no-answer",
+    "text": "спутниковая калибровка давления",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [],
+    "doc": "coastal-station"
+  },
+  {
+    "id": "no-answer-05",
+    "class": "no-answer",
+    "text": "refund to a cryptocurrency wallet",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [],
+    "doc": "coastal-station"
+  },
+  {
+    "id": "different-meaning-01",
+    "class": "different-meaning",
+    "text": "возврат конденсата",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "water-treatment",
+        "anchor": "Возврат конденсата осуществляется",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "возвратный конденсат отводят по подземному трубопроводу",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "Финансовый возврат за конденсат",
+        "grade": 0
+      }
+    ],
+    "doc": "water-treatment"
+  },
+  {
+    "id": "different-meaning-02",
+    "class": "different-meaning",
+    "text": "pressure hose cracked replacement",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "maintenance",
+        "anchor": "Replace the cracked pressure hose",
+        "grade": 3
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "replace a split pressure hose before the manifold",
+        "grade": 2
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "cracked pressure hose cover can be reused",
+        "grade": 0
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "cracked pressure hose at the drain down stand is a retained demonstration sample",
+        "grade": 0
+      },
+      {
+        "doc": "maintenance",
+        "anchor": "damaged hose should be changed whenever a crack exposes its braid",
+        "grade": 3
+      }
+    ],
+    "doc": "maintenance"
+  },
+  {
+    "id": "different-meaning-03",
+    "class": "different-meaning",
+    "text": "sealed pallets shipping terminal",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "water-treatment",
+        "anchor": "container terminal loads sealed pallets",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "Sealed pallets are loaded at the container terminal",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "pump control terminal displays sealed pallets as a sample label",
+        "grade": 0
+      }
+    ],
+    "doc": "water-treatment"
+  },
+  {
+    "id": "different-meaning-04",
+    "class": "different-meaning",
+    "text": "What does the product density chart say about the density of treated water?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "water-treatment",
+        "anchor": "product density chart describes changes",
+        "grade": 2
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "product density chart shows the expected rise",
+        "grade": 3
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "holder for a product sample must stay upright",
+        "grade": 0
+      }
+    ],
+    "doc": "water-treatment"
+  },
+  {
+    "id": "different-meaning-05",
+    "class": "different-meaning",
+    "text": "сбой терминала приём платежей",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "payments",
+        "anchor": "оператор блокирует приём платежей",
+        "grade": 3
+      },
+      {
+        "doc": "payments",
+        "anchor": "Платежи при сбое терминала переводят на запасной кассовый узел",
+        "grade": 2
+      },
+      {
+        "doc": "payments",
+        "anchor": "Сбой терминала печати отключает печать чеков",
+        "grade": 0
+      }
+    ],
+    "doc": "payments"
+  },
+  {
+    "id": "natural-question-07",
+    "class": "natural-question",
+    "doc": "water-treatment",
+    "text": "What does the chart track after settling?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "water-treatment",
+        "anchor": "product density chart describes changes during water treatment",
+        "grade": 2
+      },
+      {
+        "doc": "water-treatment",
+        "anchor": "product density chart shows the expected rise after settling",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "technical-id-number-07",
+    "class": "technical-id-number",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "doc": "spare-parts",
+    "text": "Which code is used for a pressure barrier changed after a pressure test?",
+    "judgments": [
+      {
+        "doc": "spare-parts",
+        "anchor": "SEAL-38 | Pressure barrier | Replace after pressure test",
+        "grade": 3
+      },
+      {
+        "doc": "spare-parts",
+        "anchor": "SEAL-83 | Pressure barrier | Renew after a leak alert",
+        "grade": 0
+      }
+    ]
+  },
+  {
+    "id": "technical-id-number-08",
+    "class": "technical-id-number",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "doc": "spare-parts",
+    "text": "What is replaced at the first flicker under LMP-08?",
+    "judgments": [
+      {
+        "doc": "spare-parts",
+        "anchor": "LMP-08 | Amber emergency lamp | Replace at first flicker",
+        "grade": 3
+      },
+      {
+        "doc": "spare-parts",
+        "anchor": "LMP-80 | Amber battery lamp | Replace after dimming",
+        "grade": 0
+      }
+    ]
+  }
+]

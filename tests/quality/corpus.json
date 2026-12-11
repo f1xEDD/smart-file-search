@@ -1,0 +1,52 @@
+{
+  "documents": [
+    {
+      "id": "payments",
+      "language": "ru",
+      "layout": "plain",
+      "source": "docs/payments.txt"
+    },
+    {
+      "id": "maintenance",
+      "language": "en",
+      "layout": "plain",
+      "source": "docs/maintenance.txt"
+    },
+    {
+      "id": "field-notes",
+      "language": "ru-en",
+      "layout": "plain",
+      "source": "docs/field-notes.txt"
+    },
+    {
+      "id": "inspection-columns",
+      "language": "en",
+      "layout": "columns",
+      "source": "docs/inspection-columns.txt"
+    },
+    {
+      "id": "spare-parts",
+      "language": "en",
+      "layout": "tables",
+      "source": "docs/spare-parts.txt"
+    },
+    {
+      "id": "water-treatment",
+      "language": "ru-en",
+      "layout": "plain",
+      "source": "docs/water-treatment.txt"
+    },
+    {
+      "id": "dispense-calibration",
+      "language": "ru",
+      "layout": "plain",
+      "source": "docs/dispense-calibration.txt"
+    },
+    {
+      "id": "coastal-station",
+      "language": "en",
+      "layout": "plain",
+      "source": "docs/coastal-station.json"
+    }
+  ]
+}

@@ -11,4 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="../SmartFileSearch.Application/SmartFileSearch.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../tests/fixtures/fonts/DejaVuSans*" Link="fixtures/fonts/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

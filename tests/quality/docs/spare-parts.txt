@@ -1,0 +1,795 @@
+# Service inventory
+Part code|Assembly|Replacement interval
+PN-447B|Ceramic fuse|Inspect monthly
+FLT-602|Intake filter|Replace every winter
+BRG-901|Guide bearing|Replace after vibration alarm
+SEAL-38|Pressure barrier|Replace after pressure test
+LMP-08|Amber emergency lamp|Replace at first flicker
+DK-210|Davit socket notched sole block|Inspect after deck wash
+DK-211|Mast bracket lower rib brace|Refit after deck wash
+DK-212|Grille frame lower rib brace|Measure after deck wash
+DK-213|Deck fairlead overhead shroud stay|Replace after deck wash
+DK-214|Grille frame starboard anchor tab|Clean after deck wash
+DK-215|Hatch lip hinged rear carrier|Check after deck wash
+DK-216|Hatch lip upper slot cover|Renew after deck wash
+DK-217|Handrail elbow overhead shroud stay|Inspect before next lift
+DK-218|Deck fairlead starboard anchor tab|Refit before next lift
+DK-219|Mast bracket left end blank|Measure before next lift
+DK-220|Crane tread hinged rear carrier|Replace before next lift
+DK-221|Step cleat lower rib brace|Clean before next lift
+DK-222|Crane tread notched sole block|Check before next lift
+DK-223|Hatch lip overhead shroud stay|Renew before next lift
+DK-224|Mast bracket hinged rear carrier|Inspect at crane layup
+DK-225|Davit socket overhead shroud stay|Refit at crane layup
+DK-226|Mast bracket pivot stud clip|Measure at crane layup
+DK-227|Deck fairlead clipped side keeper|Replace at crane layup
+DK-228|Davit socket recessed face cap|Clean at crane layup
+DK-229|Crane tread lower rib brace|Check at crane layup
+DK-230|Handrail elbow notched sole block|Renew at crane layup
+DK-231|Grille frame notched sole block|Inspect after a hard landing
+DK-232|Hatch lip clipped side keeper|Refit after a hard landing
+DK-233|Davit socket inner ledge strip|Measure after a hard landing
+DK-234|Crane tread left end blank|Replace after a hard landing
+DK-235|Grille frame recessed face cap|Clean after a hard landing
+DK-236|Grille frame pivot stud clip|Check after a hard landing
+DK-237|Grille frame clipped side keeper|Renew after a hard landing
+DK-238|Deck fairlead upper slot cover|Inspect at spring survey
+DK-239|Deck fairlead notched sole block|Refit at spring survey
+DK-240|Step cleat recessed face cap|Measure at spring survey
+DK-241|Grille frame inner ledge strip|Replace at spring survey
+DK-242|Mast bracket overhead shroud stay|Clean at spring survey
+DK-243|Step cleat inner ledge strip|Check at spring survey
+DK-244|Handrail elbow recessed face cap|Renew at spring survey
+DK-245|Crane tread rim insert set|Inspect after rigging change
+DK-246|Davit socket lower rib brace|Refit after rigging change
+DK-247|Hatch lip recessed face cap|Measure after rigging change
+DK-248|Mast bracket upper slot cover|Replace after rigging change
+DK-249|Deck fairlead rim insert set|Clean after rigging change
+DK-250|Handrail elbow left end blank|Check after rigging change
+DK-251|Handrail elbow clipped side keeper|Renew after rigging change
+DK-252|Deck fairlead pivot stud clip|Inspect when tags are renewed
+DK-253|Grille frame upper slot cover|Refit before the annual survey
+DK-254|Mast bracket rim insert set|Measure at the midyear refit
+DK-255|Mast bracket clipped side keeper|Replace after stock count
+DK-256|Crane tread upper slot cover|Clean when tags are renewed
+DK-257|Hatch lip rim insert set|Check before the annual survey
+DK-258|Hatch lip starboard anchor tab|Renew at the midyear refit
+DK-259|Davit socket clipped side keeper|Inspect after stock count
+DK-260|Grille frame hinged rear carrier|Refit when tags are renewed
+DK-261|Grille frame left end blank|Measure before the annual survey
+DK-262|Step cleat overhead shroud stay|Replace at the midyear refit
+DK-263|Step cleat notched sole block|Clean after stock count
+DK-264|Handrail elbow upper slot cover|Check when tags are renewed
+DK-265|Deck fairlead left end blank|Renew before the annual survey
+DK-266|Handrail elbow lower rib brace|Inspect at the midyear refit
+DK-267|Davit socket rim insert set|Refit after stock count
+DK-268|Crane tread pivot stud clip|Measure when tags are renewed
+DK-269|Deck fairlead hinged rear carrier|Replace before the annual survey
+DK-270|Handrail elbow pivot stud clip|Clean at the midyear refit
+DK-271|Handrail elbow inner ledge strip|Check after stock count
+DK-272|Step cleat rim insert set|Renew when tags are renewed
+DK-273|Crane tread inner ledge strip|Inspect before the annual survey
+DK-274|Hatch lip notched sole block|Refit at the midyear refit
+DK-275|Step cleat pivot stud clip|Measure after stock count
+DK-276|Handrail elbow starboard anchor tab|Replace when tags are renewed
+DK-277|Handrail elbow hinged rear carrier|Clean before the annual survey
+DK-278|Crane tread starboard anchor tab|Check at the midyear refit
+DK-279|Crane tread overhead shroud stay|Renew after stock count
+DK-280|Mast bracket recessed face cap|Inspect when tags are renewed
+DK-281|Step cleat starboard anchor tab|Refit before the annual survey
+DK-282|Mast bracket inner ledge strip|Measure at the midyear refit
+DK-283|Hatch lip inner ledge strip|Replace after stock count
+DK-284|Crane tread clipped side keeper|Clean when tags are renewed
+DK-285|Crane tread recessed face cap|Check before the annual survey
+DK-286|Deck fairlead inner ledge strip|Renew at the midyear refit
+DK-287|Grille frame overhead shroud stay|Inspect after stock count
+DK-288|Step cleat hinged rear carrier|Refit when tags are renewed
+DK-289|Step cleat left end blank|Measure before the annual survey
+DK-290|Hatch lip pivot stud clip|Replace at the midyear refit
+DK-291|Hatch lip left end blank|Clean after stock count
+DK-292|Deck fairlead lower rib brace|Check when tags are renewed
+DK-293|Davit socket pivot stud clip|Renew before the annual survey
+DK-294|Davit socket left end blank|Inspect after deck wash
+DK-295|Davit socket hinged rear carrier|Refit after deck wash
+DK-296|Deck fairlead recessed face cap|Measure after deck wash
+DK-297|Step cleat clipped side keeper|Replace after deck wash
+DK-298|Davit socket upper slot cover|Clean after deck wash
+DK-299|Handrail elbow rim insert set|Check after deck wash
+DK-300|Davit socket starboard anchor tab|Renew after deck wash
+DK-301|Mast bracket notched sole block|Inspect before next lift
+DK-302|Grille frame rim insert set|Refit before next lift
+DK-303|Hatch lip lower rib brace|Measure before next lift
+DK-304|Step cleat upper slot cover|Replace before next lift
+DK-305|Mast bracket starboard anchor tab|Clean before next lift
+# Intake and spare bearing service
+Part code|Assembly|Replacement interval
+FLT-620|Intake filter|Clean after a sand alarm
+BRG-910|Guide bearing|Replace after annual audit
+PN-447D|Ceramic sleeve|Check before each refit
+WT-210|Lint basket offset bridge runner|Refit after backwash
+WT-211|Reed valve short flange seat|Measure after backwash
+WT-212|Flange collar coarse screen retainer|Replace after backwash
+WT-213|Flange collar flat bottom wedge|Clean after backwash
+WT-214|Flange collar offset bridge runner|Check after backwash
+WT-215|Reed valve sealed union plate|Renew after backwash
+WT-216|Flange collar woven cover seal|Inspect after backwash
+WT-217|Duct cuff fine screen guard|Refit at branch overhaul
+WT-218|Nozzle gasket offset bridge runner|Measure at branch overhaul
+WT-219|Flange collar snap-in bore reducer|Replace at branch overhaul
+WT-220|Reed valve remote drain baffle|Clean at branch overhaul
+WT-221|Air trap flat bottom wedge|Check at branch overhaul
+WT-222|Drain stand remote drain baffle|Renew at branch overhaul
+WT-223|Reed valve woven cover seal|Inspect at branch overhaul
+WT-224|Strainer cage dished loop gasket|Refit after a dry run
+WT-225|Flange collar short flange seat|Measure after a dry run
+WT-226|Strainer cage remote drain baffle|Replace after a dry run
+WT-227|Air trap coarse screen retainer|Clean after a dry run
+WT-228|Air trap offset bridge runner|Check after a dry run
+WT-229|Reed valve fine screen guard|Renew after a dry run
+WT-230|Drain stand coarse screen retainer|Inspect after a dry run
+WT-231|Drain stand sealed union plate|Refit with each gasket kit
+WT-232|Nozzle gasket threaded neck adaptor|Measure with each gasket kit
+WT-233|Nozzle gasket rim support ring|Replace with each gasket kit
+WT-234|Strainer cage snap-in bore reducer|Clean with each gasket kit
+WT-235|Reed valve snap-in bore reducer|Check with each gasket kit
+WT-236|Lint basket short flange seat|Renew with each gasket kit
+WT-237|Flange collar rim support ring|Inspect with each gasket kit
+WT-238|Drain stand threaded neck adaptor|Refit after rough handling
+WT-239|Strainer cage flat bottom wedge|Measure after rough handling
+WT-240|Lint basket fine screen guard|Replace after rough handling
+WT-241|Duct cuff short flange seat|Clean after rough handling
+WT-242|Duct cuff coarse screen retainer|Check after rough handling
+WT-243|Nozzle gasket sealed union plate|Renew after rough handling
+WT-244|Strainer cage offset bridge runner|Inspect after rough handling
+WT-245|Air trap fine screen guard|Refit before steam cleaning
+WT-246|Air trap short flange seat|Measure before steam cleaning
+WT-247|Drain stand dished loop gasket|Replace before steam cleaning
+WT-248|Strainer cage short flange seat|Clean before steam cleaning
+WT-249|Lint basket woven cover seal|Check before steam cleaning
+WT-250|Duct cuff threaded neck adaptor|Renew before steam cleaning
+WT-251|Strainer cage sealed union plate|Inspect before steam cleaning
+WT-252|Air trap sealed union plate|Refit before the annual survey
+WT-253|Air trap snap-in bore reducer|Measure at the midyear refit
+WT-254|Air trap rim support ring|Replace after stock count
+WT-255|Reed valve rim support ring|Clean when tags are renewed
+WT-256|Strainer cage fine screen guard|Check before the annual survey
+WT-257|Strainer cage threaded neck adaptor|Renew at the midyear refit
+WT-258|Reed valve threaded neck adaptor|Inspect after stock count
+WT-259|Nozzle gasket snap-in bore reducer|Refit when tags are renewed
+WT-260|Duct cuff woven cover seal|Measure before the annual survey
+WT-261|Nozzle gasket short flange seat|Replace at the midyear refit
+WT-262|Flange collar fine screen guard|Clean after stock count
+WT-263|Lint basket threaded neck adaptor|Check when tags are renewed
+WT-264|Duct cuff dished loop gasket|Renew before the annual survey
+WT-265|Nozzle gasket dished loop gasket|Inspect at the midyear refit
+WT-266|Duct cuff flat bottom wedge|Refit after stock count
+WT-267|Nozzle gasket coarse screen retainer|Measure when tags are renewed
+WT-268|Reed valve dished loop gasket|Replace before the annual survey
+WT-269|Drain stand rim support ring|Clean at the midyear refit
+WT-270|Flange collar dished loop gasket|Check after stock count
+WT-271|Duct cuff offset bridge runner|Renew when tags are renewed
+WT-272|Drain stand fine screen guard|Inspect before the annual survey
+WT-273|Flange collar sealed union plate|Refit at the midyear refit
+WT-274|Drain stand woven cover seal|Measure after stock count
+WT-275|Duct cuff sealed union plate|Replace when tags are renewed
+WT-276|Lint basket remote drain baffle|Clean before the annual survey
+WT-277|Lint basket dished loop gasket|Check at the midyear refit
+WT-278|Drain stand short flange seat|Renew after stock count
+WT-279|Duct cuff snap-in bore reducer|Inspect when tags are renewed
+WT-280|Lint basket sealed union plate|Refit before the annual survey
+WT-281|Reed valve coarse screen retainer|Measure at the midyear refit
+WT-282|Reed valve flat bottom wedge|Replace after stock count
+WT-283|Drain stand offset bridge runner|Clean when tags are renewed
+WT-284|Air trap threaded neck adaptor|Check before the annual survey
+WT-285|Nozzle gasket flat bottom wedge|Renew at the midyear refit
+WT-286|Strainer cage woven cover seal|Inspect after stock count
+WT-287|Air trap woven cover seal|Refit when tags are renewed
+WT-288|Nozzle gasket fine screen guard|Measure before the annual survey
+WT-289|Air trap dished loop gasket|Replace at the midyear refit
+WT-290|Flange collar remote drain baffle|Clean after stock count
+WT-291|Air trap remote drain baffle|Check when tags are renewed
+WT-292|Lint basket rim support ring|Renew before the annual survey
+WT-293|Nozzle gasket woven cover seal|Inspect at the midyear refit
+WT-294|Nozzle gasket remote drain baffle|Refit after backwash
+WT-295|Drain stand snap-in bore reducer|Measure after backwash
+WT-296|Lint basket snap-in bore reducer|Replace after backwash
+WT-297|Duct cuff remote drain baffle|Clean after backwash
+WT-298|Strainer cage coarse screen retainer|Check after backwash
+WT-299|Flange collar threaded neck adaptor|Renew after backwash
+WT-300|Lint basket coarse screen retainer|Inspect after backwash
+WT-301|Drain stand flat bottom wedge|Refit at branch overhaul
+WT-302|Strainer cage rim support ring|Measure at branch overhaul
+WT-303|Reed valve offset bridge runner|Replace at branch overhaul
+WT-304|Lint basket flat bottom wedge|Clean at branch overhaul
+WT-305|Duct cuff rim support ring|Check at branch overhaul
+# Housings seals and rechargeable lighting
+Part code|Assembly|Replacement interval
+FLT-608|Intake filter housing|Examine after a frost alert
+SEAL-83|Pressure barrier|Renew after a leak alert
+LMP-80|Amber battery lamp|Replace after dimming
+EL-210|Bulb clip copper mounting tree|Measure at lamp change
+EL-211|Lens ring white carrier arm|Replace at lamp change
+EL-212|Floodlight bezel round support collar|Clean at lamp change
+EL-213|Relay socket spring wire support|Check at lamp change
+EL-214|Cable gland spring wire support|Renew at lamp change
+EL-215|Bulb clip round support collar|Inspect at lamp change
+EL-216|Relay socket curved socket grip|Refit at lamp change
+EL-217|Cable gland moulded shim frame|Measure after cabinet refit
+EL-218|Wire bushing copper mounting tree|Replace after cabinet refit
+EL-219|Wire bushing braided ear strap|Clean after cabinet refit
+EL-220|Wire bushing white carrier arm|Check after cabinet refit
+EL-221|Wire bushing spring wire support|Renew after cabinet refit
+EL-222|Cable gland glass retainer kit|Inspect after cabinet refit
+EL-223|Switch cap spring wire support|Refit after cabinet refit
+EL-224|Cell cradle copper mounting tree|Measure after charge failure
+EL-225|Cell cradle plated screw cap|Replace after charge failure
+EL-226|Switch cap curved socket grip|Clean after charge failure
+EL-227|Cable gland braided ear strap|Check after charge failure
+EL-228|Cell cradle curved socket grip|Renew after charge failure
+EL-229|Bulb clip braided ear strap|Inspect after charge failure
+EL-230|Floodlight bezel plated screw cap|Refit after charge failure
+EL-231|Cell cradle glass retainer kit|Measure at socket replacement
+EL-232|Relay socket pointed fibre stud|Replace at socket replacement
+EL-233|Cable gland pointed fibre stud|Clean at socket replacement
+EL-234|Bulb clip moulded shim frame|Check at socket replacement
+EL-235|Wire bushing moulded shim frame|Renew at socket replacement
+EL-236|Switch cap braided ear strap|Inspect at socket replacement
+EL-237|Cell cradle flexible strain relief|Refit at socket replacement
+EL-238|Switch cap round support collar|Measure when green pin loosens
+EL-239|Cable gland curved socket grip|Replace when green pin loosens
+EL-240|Lens ring braided ear strap|Clean when green pin loosens
+EL-241|Switch cap white carrier arm|Check when green pin loosens
+EL-242|Lens ring insulated rear clip|Renew when green pin loosens
+EL-243|Cable gland copper mounting tree|Inspect when green pin loosens
+EL-244|Lens ring copper mounting tree|Refit when green pin loosens
+EL-245|Bulb clip insulated rear clip|Measure after circuit isolation
+EL-246|Switch cap flexible strain relief|Replace after circuit isolation
+EL-247|Switch cap glass retainer kit|Clean after circuit isolation
+EL-248|Switch cap copper mounting tree|Check after circuit isolation
+EL-249|Wire bushing round support collar|Renew after circuit isolation
+EL-250|Cable gland white carrier arm|Inspect after circuit isolation
+EL-251|Wire bushing pointed fibre stud|Refit after circuit isolation
+EL-252|Floodlight bezel white carrier arm|Measure at the midyear refit
+EL-253|Cable gland insulated rear clip|Replace after stock count
+EL-254|Cable gland round support collar|Clean when tags are renewed
+EL-255|Floodlight bezel moulded shim frame|Check before the annual survey
+EL-256|Relay socket moulded shim frame|Renew at the midyear refit
+EL-257|Switch cap plated screw cap|Inspect after stock count
+EL-258|Floodlight bezel glass retainer kit|Refit when tags are renewed
+EL-259|Switch cap insulated rear clip|Measure before the annual survey
+EL-260|Floodlight bezel braided ear strap|Replace at the midyear refit
+EL-261|Relay socket insulated rear clip|Clean after stock count
+EL-262|Lens ring spring wire support|Check when tags are renewed
+EL-263|Lens ring glass retainer kit|Renew before the annual survey
+EL-264|Cell cradle spring wire support|Inspect at the midyear refit
+EL-265|Relay socket glass retainer kit|Refit after stock count
+EL-266|Lens ring round support collar|Measure when tags are renewed
+EL-267|Cell cradle insulated rear clip|Replace before the annual survey
+EL-268|Floodlight bezel pointed fibre stud|Clean at the midyear refit
+EL-269|Lens ring moulded shim frame|Check after stock count
+EL-270|Wire bushing curved socket grip|Renew when tags are renewed
+EL-271|Cell cradle braided ear strap|Inspect before the annual survey
+EL-272|Lens ring pointed fibre stud|Refit at the midyear refit
+EL-273|Wire bushing plated screw cap|Measure after stock count
+EL-274|Switch cap pointed fibre stud|Replace when tags are renewed
+EL-275|Cell cradle moulded shim frame|Clean before the annual survey
+EL-276|Cell cradle pointed fibre stud|Check at the midyear refit
+EL-277|Cell cradle round support collar|Renew after stock count
+EL-278|Floodlight bezel copper mounting tree|Inspect when tags are renewed
+EL-279|Cable gland flexible strain relief|Refit before the annual survey
+EL-280|Bulb clip spring wire support|Measure at the midyear refit
+EL-281|Bulb clip glass retainer kit|Replace after stock count
+EL-282|Wire bushing glass retainer kit|Clean when tags are renewed
+EL-283|Cell cradle white carrier arm|Check before the annual survey
+EL-284|Bulb clip curved socket grip|Renew at the midyear refit
+EL-285|Floodlight bezel flexible strain relief|Inspect after stock count
+EL-286|Switch cap moulded shim frame|Refit when tags are renewed
+EL-287|Relay socket white carrier arm|Measure before the annual survey
+EL-288|Floodlight bezel spring wire support|Replace at the midyear refit
+EL-289|Bulb clip white carrier arm|Clean after stock count
+EL-290|Cable gland plated screw cap|Check when tags are renewed
+EL-291|Relay socket braided ear strap|Renew before the annual survey
+EL-292|Relay socket flexible strain relief|Inspect at the midyear refit
+EL-293|Bulb clip flexible strain relief|Refit after stock count
+EL-294|Floodlight bezel curved socket grip|Measure at lamp change
+EL-295|Relay socket plated screw cap|Replace at lamp change
+EL-296|Relay socket copper mounting tree|Clean at lamp change
+EL-297|Lens ring flexible strain relief|Check at lamp change
+EL-298|Wire bushing insulated rear clip|Renew at lamp change
+EL-299|Bulb clip pointed fibre stud|Inspect at lamp change
+EL-300|Bulb clip plated screw cap|Refit at lamp change
+EL-301|Floodlight bezel insulated rear clip|Measure after cabinet refit
+EL-302|Lens ring curved socket grip|Replace after cabinet refit
+EL-303|Lens ring plated screw cap|Clean after cabinet refit
+EL-304|Relay socket round support collar|Check after cabinet refit
+EL-305|Wire bushing flexible strain relief|Renew after cabinet refit
+# Emergency spares
+Part code|Assembly|Replacement interval
+ER-210|Winch key quick release link|Replace at muster drill
+ER-211|Skid shoe bolt keeper insert|Clean at muster drill
+ER-212|Walkway stop hand release guide|Check at muster drill
+ER-213|Door catch standby runner plate|Renew at muster drill
+ER-214|Skid shoe side anchor stud|Inspect at muster drill
+ER-215|Guard pin quick release link|Refit at muster drill
+ER-216|Hatch dog quick release link|Measure at muster drill
+ER-217|Hatch dog hand release guide|Replace after access reroute
+ER-218|Walkway stop side anchor stud|Clean after access reroute
+ER-219|Winch key outer cross strap|Check after access reroute
+ER-220|Hatch dog rear access cover|Renew after access reroute
+ER-221|Hatch dog low reach guard|Inspect after access reroute
+ER-222|Walkway stop low reach guard|Refit after access reroute
+ER-223|Ladder shoe side anchor stud|Measure after access reroute
+ER-224|Ladder shoe quick release link|Replace when spare key binds
+ER-225|Ladder shoe two leg brace|Clean when spare key binds
+ER-226|Guard pin numbered lift hook|Check when spare key binds
+ER-227|Door catch low reach guard|Renew when spare key binds
+ER-228|Vent flap standby runner plate|Inspect when spare key binds
+ER-229|Hatch dog bolt keeper insert|Refit when spare key binds
+ER-230|Vent flap numbered lift hook|Measure when spare key binds
+ER-231|Skid shoe quick release link|Replace after rope inspection
+ER-232|Winch key numbered lift hook|Clean after rope inspection
+ER-233|Guard pin low reach guard|Check after rope inspection
+ER-234|Vent flap low reach guard|Renew after rope inspection
+ER-235|Door catch emergency route stop|Inspect after rope inspection
+ER-236|Door catch bolt keeper insert|Refit after rope inspection
+ER-237|Guard pin side anchor stud|Measure after rope inspection
+ER-238|Winch key bolt keeper insert|Replace before locking the bay
+ER-239|Hatch dog numbered lift hook|Clean before locking the bay
+ER-240|Guard pin standby runner plate|Check before locking the bay
+ER-241|Winch key hinge shoe kit|Renew before locking the bay
+ER-242|Hatch dog two leg brace|Inspect before locking the bay
+ER-243|Ladder shoe rear access cover|Refit before locking the bay
+ER-244|Guard pin two leg brace|Measure before locking the bay
+ER-245|Guard pin outer cross strap|Replace after night watch
+ER-246|Winch key emergency route stop|Clean after night watch
+ER-247|Door catch two leg brace|Check after night watch
+ER-248|Door catch hinge shoe kit|Renew after night watch
+ER-249|Door catch hand release guide|Inspect after night watch
+ER-250|Walkway stop rear access cover|Refit after night watch
+ER-251|Winch key low reach guard|Measure after night watch
+ER-252|Ladder shoe low reach guard|Replace after stock count
+ER-253|Skid shoe hand release guide|Clean when tags are renewed
+ER-254|Ladder shoe bolt keeper insert|Check before the annual survey
+ER-255|Hatch dog emergency route stop|Renew at the midyear refit
+ER-256|Skid shoe rear access cover|Inspect after stock count
+ER-257|Winch key side anchor stud|Refit when tags are renewed
+ER-258|Vent flap emergency route stop|Measure before the annual survey
+ER-259|Skid shoe two leg brace|Replace at the midyear refit
+ER-260|Ladder shoe hinge shoe kit|Clean after stock count
+ER-261|Ladder shoe hand release guide|Check when tags are renewed
+ER-262|Vent flap hand release guide|Renew before the annual survey
+ER-263|Guard pin rear access cover|Inspect at the midyear refit
+ER-264|Guard pin bolt keeper insert|Refit after stock count
+ER-265|Skid shoe low reach guard|Measure when tags are renewed
+ER-266|Door catch rear access cover|Replace before the annual survey
+ER-267|Ladder shoe outer cross strap|Clean at the midyear refit
+ER-268|Door catch side anchor stud|Check after stock count
+ER-269|Door catch outer cross strap|Renew when tags are renewed
+ER-270|Walkway stop numbered lift hook|Inspect before the annual survey
+ER-271|Hatch dog outer cross strap|Refit at the midyear refit
+ER-272|Vent flap hinge shoe kit|Measure after stock count
+ER-273|Ladder shoe numbered lift hook|Replace when tags are renewed
+ER-274|Guard pin hand release guide|Clean before the annual survey
+ER-275|Hatch dog side anchor stud|Check at the midyear refit
+ER-276|Skid shoe standby runner plate|Renew after stock count
+ER-277|Winch key rear access cover|Inspect when tags are renewed
+ER-278|Winch key hand release guide|Refit before the annual survey
+ER-279|Vent flap outer cross strap|Measure at the midyear refit
+ER-280|Hatch dog standby runner plate|Replace after stock count
+ER-281|Walkway stop standby runner plate|Clean when tags are renewed
+ER-282|Walkway stop hinge shoe kit|Check before the annual survey
+ER-283|Ladder shoe emergency route stop|Renew at the midyear refit
+ER-284|Door catch numbered lift hook|Inspect after stock count
+ER-285|Guard pin emergency route stop|Refit when tags are renewed
+ER-286|Walkway stop two leg brace|Measure before the annual survey
+ER-287|Winch key standby runner plate|Replace at the midyear refit
+ER-288|Skid shoe emergency route stop|Clean after stock count
+ER-289|Door catch quick release link|Check when tags are renewed
+ER-290|Vent flap quick release link|Renew before the annual survey
+ER-291|Vent flap bolt keeper insert|Inspect at the midyear refit
+ER-292|Skid shoe hinge shoe kit|Refit after stock count
+ER-293|Skid shoe numbered lift hook|Measure when tags are renewed
+ER-294|Walkway stop emergency route stop|Replace at muster drill
+ER-295|Vent flap side anchor stud|Clean at muster drill
+ER-296|Hatch dog hinge shoe kit|Check at muster drill
+ER-297|Walkway stop outer cross strap|Renew at muster drill
+ER-298|Vent flap two leg brace|Inspect at muster drill
+ER-299|Vent flap rear access cover|Refit at muster drill
+ER-300|Skid shoe outer cross strap|Measure at muster drill
+ER-301|Walkway stop bolt keeper insert|Replace after access reroute
+ER-302|Ladder shoe standby runner plate|Clean after access reroute
+ER-303|Winch key two leg brace|Check after access reroute
+ER-304|Walkway stop quick release link|Renew after access reroute
+ER-305|Guard pin hinge shoe kit|Inspect after access reroute
+# Winter inventory
+Part code|Assembly|Replacement interval
+FR-210|Ramp mat double wall liner|Clean after ice release
+FR-211|Snow grille folded heater tray|Check after ice release
+FR-212|Ramp mat raised drain shoe|Renew after ice release
+FR-213|Boot scraper spring door lip|Inspect after ice release
+FR-214|Heater shield spring door lip|Refit after ice release
+FR-215|Ramp mat cold rated insert|Measure after ice release
+FR-216|Frost shutter tapered top cleat|Replace after ice release
+FR-217|Boot scraper telescoping clip arm|Clean at first warm spell
+FR-218|Frost shutter cold rated insert|Check at first warm spell
+FR-219|Wind screen folded heater tray|Renew at first warm spell
+FR-220|Snow grille dry air baffle|Inspect at first warm spell
+FR-221|Ramp mat tapered top cleat|Refit at first warm spell
+FR-222|Wind screen dry air baffle|Measure at first warm spell
+FR-223|Boot scraper wind side cover|Replace at first warm spell
+FR-224|Wind screen flared base skirt|Clean after salt wash
+FR-225|Ice guard dry air baffle|Check after salt wash
+FR-226|Frost shutter spring door lip|Renew after salt wash
+FR-227|Drift vane dry air baffle|Inspect after salt wash
+FR-228|Drift vane folded heater tray|Refit after salt wash
+FR-229|Wind screen cold rated insert|Measure after salt wash
+FR-230|Snow grille oval edge strip|Replace after salt wash
+FR-231|Boot scraper snow shed cap|Clean when the cover rattles
+FR-232|Heater shield snow shed cap|Check when the cover rattles
+FR-233|Heater shield double wall liner|Renew when the cover rattles
+FR-234|Ice guard raised drain shoe|Inspect when the cover rattles
+FR-235|Drift vane wind side cover|Refit when the cover rattles
+FR-236|Wind screen oval edge strip|Measure when the cover rattles
+FR-237|Ice guard tapered top cleat|Replace when the cover rattles
+FR-238|Heater shield folded heater tray|Clean when the deck thaws
+FR-239|Ice guard telescoping clip arm|Check when the deck thaws
+FR-240|Snow grille snow shed cap|Renew when the deck thaws
+FR-241|Boot scraper flared base skirt|Inspect when the deck thaws
+FR-242|Heater shield wind side cover|Refit when the deck thaws
+FR-243|Ramp mat telescoping clip arm|Measure when the deck thaws
+FR-244|Wind screen wind side cover|Replace when the deck thaws
+FR-245|Ramp mat snow shed cap|Clean before cold soak
+FR-246|Wind screen spring door lip|Check before cold soak
+FR-247|Ramp mat folded heater tray|Renew before cold soak
+FR-248|Drift vane flared base skirt|Inspect before cold soak
+FR-249|Boot scraper cold rated insert|Refit before cold soak
+FR-250|Wind screen raised drain shoe|Measure before cold soak
+FR-251|Ice guard wind side cover|Replace before cold soak
+FR-252|Frost shutter flared base skirt|Clean when tags are renewed
+FR-253|Frost shutter double wall liner|Check before the annual survey
+FR-254|Ramp mat wind side cover|Renew at the midyear refit
+FR-255|Ice guard oval edge strip|Inspect after stock count
+FR-256|Ramp mat dry air baffle|Refit when tags are renewed
+FR-257|Boot scraper tapered top cleat|Measure before the annual survey
+FR-258|Ramp mat spring door lip|Replace at the midyear refit
+FR-259|Wind screen tapered top cleat|Clean after stock count
+FR-260|Drift vane tapered top cleat|Check when tags are renewed
+FR-261|Ramp mat flared base skirt|Renew before the annual survey
+FR-262|Snow grille telescoping clip arm|Inspect at the midyear refit
+FR-263|Heater shield cold rated insert|Refit after stock count
+FR-264|Snow grille wind side cover|Measure when tags are renewed
+FR-265|Heater shield flared base skirt|Replace before the annual survey
+FR-266|Ice guard flared base skirt|Clean at the midyear refit
+FR-267|Drift vane oval edge strip|Check after stock count
+FR-268|Ice guard cold rated insert|Renew when tags are renewed
+FR-269|Boot scraper folded heater tray|Inspect before the annual survey
+FR-270|Frost shutter folded heater tray|Refit at the midyear refit
+FR-271|Ice guard spring door lip|Measure after stock count
+FR-272|Snow grille double wall liner|Replace when tags are renewed
+FR-273|Heater shield telescoping clip arm|Clean before the annual survey
+FR-274|Snow grille cold rated insert|Check at the midyear refit
+FR-275|Snow grille spring door lip|Renew after stock count
+FR-276|Boot scraper double wall liner|Inspect when tags are renewed
+FR-277|Drift vane raised drain shoe|Refit before the annual survey
+FR-278|Drift vane double wall liner|Measure at the midyear refit
+FR-279|Wind screen double wall liner|Replace after stock count
+FR-280|Heater shield oval edge strip|Clean when tags are renewed
+FR-281|Snow grille tapered top cleat|Check before the annual survey
+FR-282|Ice guard snow shed cap|Renew at the midyear refit
+FR-283|Frost shutter raised drain shoe|Inspect after stock count
+FR-284|Drift vane spring door lip|Refit when tags are renewed
+FR-285|Ramp mat oval edge strip|Measure before the annual survey
+FR-286|Frost shutter snow shed cap|Replace at the midyear refit
+FR-287|Heater shield raised drain shoe|Clean after stock count
+FR-288|Heater shield dry air baffle|Check when tags are renewed
+FR-289|Wind screen snow shed cap|Renew before the annual survey
+FR-290|Drift vane telescoping clip arm|Inspect at the midyear refit
+FR-291|Frost shutter telescoping clip arm|Refit after stock count
+FR-292|Snow grille raised drain shoe|Measure when tags are renewed
+FR-293|Drift vane cold rated insert|Replace before the annual survey
+FR-294|Snow grille flared base skirt|Clean after ice release
+FR-295|Wind screen telescoping clip arm|Check after ice release
+FR-296|Frost shutter oval edge strip|Renew after ice release
+FR-297|Ice guard folded heater tray|Inspect after ice release
+FR-298|Frost shutter wind side cover|Refit after ice release
+FR-299|Ice guard double wall liner|Measure after ice release
+FR-300|Boot scraper oval edge strip|Replace after ice release
+FR-301|Heater shield tapered top cleat|Clean at first warm spell
+FR-302|Boot scraper dry air baffle|Check at first warm spell
+FR-303|Boot scraper raised drain shoe|Renew at first warm spell
+FR-304|Drift vane snow shed cap|Inspect at first warm spell
+FR-305|Frost shutter dry air baffle|Refit at first warm spell
+# Warehouse returns
+Part code|Assembly|Replacement interval
+WH-210|Bin foot metal sleeve kit|Check on crate return
+WH-211|Dolly hook wire return cage|Renew on crate return
+WH-212|Pallet shim short return strap|Inspect on crate return
+WH-213|Drum wedge cork pad insert|Refit on crate return
+WH-214|Bin foot inner box handle|Measure on crate return
+WH-215|Bin foot cork pad insert|Replace on crate return
+WH-216|Bin foot edge block stop|Clean on crate return
+WH-217|Shipping frame cork pad insert|Check after torn label
+WH-218|Drum wedge short return strap|Renew after torn label
+WH-219|Bin foot short return strap|Inspect after torn label
+WH-220|Bin foot lid support clip|Refit after torn label
+WH-221|Shipping frame marking card frame|Measure after torn label
+WH-222|Shipping frame flat runner brace|Replace after torn label
+WH-223|Shipping frame inner box handle|Clean after torn label
+WH-224|Strap guide cork pad insert|Check after weighbridge stop
+WH-225|Pallet shim flat runner brace|Renew after weighbridge stop
+WH-226|Bin foot twin pad carrier|Inspect after weighbridge stop
+WH-227|Drum wedge twin pad carrier|Refit after weighbridge stop
+WH-228|Drum wedge metal sleeve kit|Measure after weighbridge stop
+WH-229|Cart saddle metal sleeve kit|Replace after weighbridge stop
+WH-230|Cart saddle wide packing wedge|Clean after weighbridge stop
+WH-231|Dolly hook twin pad carrier|Check at transfer receipt
+WH-232|Pallet shim cork pad insert|Renew at transfer receipt
+WH-233|Drum wedge lid support clip|Inspect at transfer receipt
+WH-234|Crate latch short return strap|Refit at transfer receipt
+WH-235|Pallet shim metal sleeve kit|Measure at transfer receipt
+WH-236|Pallet shim inner box handle|Replace at transfer receipt
+WH-237|Dolly hook short return strap|Clean at transfer receipt
+WH-238|Dolly hook wide packing wedge|Check when docket is closed
+WH-239|Drum wedge inner box handle|Renew when docket is closed
+WH-240|Bin foot wide packing wedge|Inspect when docket is closed
+WH-241|Dolly hook edge block stop|Refit when docket is closed
+WH-242|Cart saddle short return strap|Measure when docket is closed
+WH-243|Pallet shim wide packing wedge|Replace when docket is closed
+WH-244|Bin foot marking card frame|Clean when docket is closed
+WH-245|Shipping frame edge block stop|Check after storage audit
+WH-246|Cart saddle inner box handle|Renew after storage audit
+WH-247|Shipping frame green release bracket|Inspect after storage audit
+WH-248|Crate latch flat runner brace|Refit after storage audit
+WH-249|Drum wedge marking card frame|Measure after storage audit
+WH-250|Dolly hook metal sleeve kit|Replace after storage audit
+WH-251|Bin foot wire return cage|Clean after storage audit
+WH-252|Shipping frame metal sleeve kit|Check before the annual survey
+WH-253|Strap guide inner box handle|Renew at the midyear refit
+WH-254|Drum wedge green release bracket|Inspect after stock count
+WH-255|Strap guide flat runner brace|Refit when tags are renewed
+WH-256|Dolly hook cork pad insert|Measure before the annual survey
+WH-257|Crate latch metal sleeve kit|Replace at the midyear refit
+WH-258|Strap guide edge block stop|Clean after stock count
+WH-259|Strap guide marking card frame|Check when tags are renewed
+WH-260|Cart saddle marking card frame|Renew before the annual survey
+WH-261|Bin foot green release bracket|Inspect at the midyear refit
+WH-262|Crate latch wire return cage|Refit after stock count
+WH-263|Crate latch green release bracket|Measure when tags are renewed
+WH-264|Strap guide metal sleeve kit|Replace before the annual survey
+WH-265|Drum wedge edge block stop|Clean at the midyear refit
+WH-266|Cart saddle twin pad carrier|Check after stock count
+WH-267|Crate latch marking card frame|Renew when tags are renewed
+WH-268|Dolly hook inner box handle|Inspect before the annual survey
+WH-269|Crate latch inner box handle|Refit at the midyear refit
+WH-270|Strap guide wide packing wedge|Measure after stock count
+WH-271|Dolly hook lid support clip|Replace when tags are renewed
+WH-272|Shipping frame wide packing wedge|Clean before the annual survey
+WH-273|Pallet shim wire return cage|Check at the midyear refit
+WH-274|Dolly hook green release bracket|Renew after stock count
+WH-275|Strap guide lid support clip|Inspect when tags are renewed
+WH-276|Drum wedge flat runner brace|Refit before the annual survey
+WH-277|Bin foot flat runner brace|Measure at the midyear refit
+WH-278|Crate latch lid support clip|Replace after stock count
+WH-279|Strap guide twin pad carrier|Clean when tags are renewed
+WH-280|Crate latch twin pad carrier|Check before the annual survey
+WH-281|Drum wedge wire return cage|Renew at the midyear refit
+WH-282|Strap guide wire return cage|Inspect after stock count
+WH-283|Cart saddle edge block stop|Refit when tags are renewed
+WH-284|Cart saddle flat runner brace|Measure before the annual survey
+WH-285|Shipping frame short return strap|Replace at the midyear refit
+WH-286|Dolly hook flat runner brace|Clean after stock count
+WH-287|Shipping frame lid support clip|Check when tags are renewed
+WH-288|Pallet shim edge block stop|Renew before the annual survey
+WH-289|Crate latch wide packing wedge|Inspect at the midyear refit
+WH-290|Pallet shim twin pad carrier|Refit after stock count
+WH-291|Pallet shim marking card frame|Measure when tags are renewed
+WH-292|Pallet shim lid support clip|Replace before the annual survey
+WH-293|Crate latch cork pad insert|Clean at the midyear refit
+WH-294|Dolly hook marking card frame|Check on crate return
+WH-295|Shipping frame twin pad carrier|Renew on crate return
+WH-296|Drum wedge wide packing wedge|Inspect on crate return
+WH-297|Cart saddle wire return cage|Refit on crate return
+WH-298|Strap guide green release bracket|Measure on crate return
+WH-299|Pallet shim green release bracket|Replace on crate return
+WH-300|Cart saddle cork pad insert|Clean on crate return
+WH-301|Shipping frame wire return cage|Check after torn label
+WH-302|Cart saddle lid support clip|Renew after torn label
+WH-303|Crate latch edge block stop|Inspect after torn label
+WH-304|Strap guide short return strap|Refit after torn label
+WH-305|Cart saddle green release bracket|Measure after torn label
+# Bench inventory
+Part code|Assembly|Replacement interval
+BX-210|Anvil foot short travel slide|Renew after jaw refit
+BX-211|Table shoe short travel slide|Inspect after jaw refit
+BX-212|Table shoe taper fitting ring|Refit after jaw refit
+BX-213|Fixture jaw lateral seat cover|Measure after jaw refit
+BX-214|Stem collar rounded rail plug|Replace after jaw refit
+BX-215|Fixture jaw taper fitting ring|Clean after jaw refit
+BX-216|Clamp pad side pin extractor|Check after jaw refit
+BX-217|Tool rest short travel slide|Renew after stroke test
+BX-218|Stem collar depth gauge cradle|Inspect after stroke test
+BX-219|Anvil foot taper fitting ring|Refit after stroke test
+BX-220|Vice slide short travel slide|Measure after stroke test
+BX-221|Fixture jaw matte jaw plate|Replace after stroke test
+BX-222|Anvil foot matte jaw plate|Clean after stroke test
+BX-223|Vice slide taper fitting ring|Check after stroke test
+BX-224|Clamp pad taper fitting ring|Renew at bench overhaul
+BX-225|Fixture jaw short travel slide|Inspect at bench overhaul
+BX-226|Anvil foot rotating pad mount|Refit at bench overhaul
+BX-227|Tool rest matte jaw plate|Measure at bench overhaul
+BX-228|Clamp pad rounded rail plug|Replace at bench overhaul
+BX-229|Tool rest rounded rail plug|Clean at bench overhaul
+BX-230|Gauge stand blunt foot disc|Check at bench overhaul
+BX-231|Fixture jaw rounded rail plug|Renew after dial reset
+BX-232|Stem collar offset tool rest|Inspect after dial reset
+BX-233|Tool rest drop-in stop block|Refit after dial reset
+BX-234|Table shoe depth gauge cradle|Measure after dial reset
+BX-235|Stem collar side pin extractor|Replace after dial reset
+BX-236|Fixture jaw drop-in stop block|Clean after dial reset
+BX-237|Anvil foot side pin extractor|Check after dial reset
+BX-238|Anvil foot drop-in stop block|Renew when travel stops early
+BX-239|Stem collar matte jaw plate|Inspect when travel stops early
+BX-240|Vice slide rounded rail plug|Refit when travel stops early
+BX-241|Gauge stand rotating pad mount|Measure when travel stops early
+BX-242|Gauge stand offset tool rest|Replace when travel stops early
+BX-243|Gauge stand taper fitting ring|Clean when travel stops early
+BX-244|Tool rest depth gauge cradle|Check when travel stops early
+BX-245|Clamp pad lateral seat cover|Renew when the datum shifts
+BX-246|Tool rest taper fitting ring|Inspect when the datum shifts
+BX-247|Gauge stand depth gauge cradle|Refit when the datum shifts
+BX-248|Clamp pad matte jaw plate|Measure when the datum shifts
+BX-249|Gauge stand side pin extractor|Replace when the datum shifts
+BX-250|Vice slide depth gauge cradle|Clean when the datum shifts
+BX-251|Table shoe blunt foot disc|Check when the datum shifts
+BX-252|Gauge stand lateral seat cover|Renew at the midyear refit
+BX-253|Fixture jaw limit stud feeder|Inspect after stock count
+BX-254|Stem collar short travel slide|Refit when tags are renewed
+BX-255|Gauge stand limit stud feeder|Measure before the annual survey
+BX-256|Gauge stand matte jaw plate|Replace at the midyear refit
+BX-257|Tool rest rotating pad mount|Clean after stock count
+BX-258|Fixture jaw blunt foot disc|Check when tags are renewed
+BX-259|Table shoe rotating pad mount|Renew before the annual survey
+BX-260|Tool rest limit stud feeder|Inspect at the midyear refit
+BX-261|Table shoe lateral seat cover|Refit after stock count
+BX-262|Clamp pad rotating pad mount|Measure when tags are renewed
+BX-263|Vice slide side pin extractor|Replace before the annual survey
+BX-264|Gauge stand rounded rail plug|Clean at the midyear refit
+BX-265|Table shoe matte jaw plate|Check after stock count
+BX-266|Table shoe offset tool rest|Renew when tags are renewed
+BX-267|Clamp pad blunt foot disc|Inspect before the annual survey
+BX-268|Stem collar taper fitting ring|Refit at the midyear refit
+BX-269|Stem collar rotating pad mount|Measure after stock count
+BX-270|Clamp pad depth gauge cradle|Replace when tags are renewed
+BX-271|Clamp pad limit stud feeder|Clean before the annual survey
+BX-272|Stem collar limit stud feeder|Check at the midyear refit
+BX-273|Vice slide offset tool rest|Renew after stock count
+BX-274|Table shoe limit stud feeder|Inspect when tags are renewed
+BX-275|Anvil foot blunt foot disc|Refit before the annual survey
+BX-276|Anvil foot lateral seat cover|Measure at the midyear refit
+BX-277|Vice slide blunt foot disc|Replace after stock count
+BX-278|Fixture jaw rotating pad mount|Clean when tags are renewed
+BX-279|Clamp pad drop-in stop block|Check before the annual survey
+BX-280|Vice slide rotating pad mount|Renew at the midyear refit
+BX-281|Tool rest blunt foot disc|Inspect after stock count
+BX-282|Gauge stand drop-in stop block|Refit when tags are renewed
+BX-283|Vice slide limit stud feeder|Measure before the annual survey
+BX-284|Tool rest lateral seat cover|Replace at the midyear refit
+BX-285|Tool rest side pin extractor|Clean after stock count
+BX-286|Fixture jaw depth gauge cradle|Check when tags are renewed
+BX-287|Table shoe drop-in stop block|Renew before the annual survey
+BX-288|Fixture jaw offset tool rest|Inspect at the midyear refit
+BX-289|Tool rest offset tool rest|Refit after stock count
+BX-290|Stem collar drop-in stop block|Measure when tags are renewed
+BX-291|Table shoe side pin extractor|Replace before the annual survey
+BX-292|Anvil foot depth gauge cradle|Clean at the midyear refit
+BX-293|Clamp pad short travel slide|Check after stock count
+BX-294|Gauge stand short travel slide|Renew after jaw refit
+BX-295|Anvil foot offset tool rest|Inspect after jaw refit
+BX-296|Anvil foot limit stud feeder|Refit after jaw refit
+BX-297|Fixture jaw side pin extractor|Measure after jaw refit
+BX-298|Anvil foot rounded rail plug|Replace after jaw refit
+BX-299|Stem collar blunt foot disc|Clean after jaw refit
+BX-300|Vice slide drop-in stop block|Check after jaw refit
+BX-301|Vice slide matte jaw plate|Renew after stroke test
+BX-302|Stem collar lateral seat cover|Inspect after stroke test
+BX-303|Vice slide lateral seat cover|Refit after stroke test
+BX-304|Table shoe rounded rail plug|Measure after stroke test
+BX-305|Clamp pad offset tool rest|Replace after stroke test
+# Shipboard cabinet
+Part code|Assembly|Replacement interval
+SB-210|Rope hawse handed frame catch|Inspect after mooring drill
+SB-211|Rope hawse aft stop arm|Refit after mooring drill
+SB-212|Rope hawse deck level lip|Measure after mooring drill
+SB-213|Tiller shoe narrow shelf key|Replace after mooring drill
+SB-214|Rail swivel deck level lip|Clean after mooring drill
+SB-215|Compass mount aft stop arm|Check after mooring drill
+SB-216|Tiller shoe aft stop arm|Renew after mooring drill
+SB-217|Rudder seal handed frame catch|Inspect at anchor change
+SB-218|Deck scupper slotted lip sleeve|Refit at anchor change
+SB-219|Rail swivel bronze hinge leaf|Measure at anchor change
+SB-220|Locker loop twin rope track|Replace at anchor change
+SB-221|Deck scupper bronze hinge leaf|Clean at anchor change
+SB-222|Rail swivel starboard hook eye|Check at anchor change
+SB-223|Compass mount handed frame catch|Renew at anchor change
+SB-224|Rope hawse wide coaming pad|Inspect after rough passage
+SB-225|Deck scupper narrow shelf key|Refit after rough passage
+SB-226|Locker loop deck level lip|Measure after rough passage
+SB-227|Locker loop wide coaming pad|Replace after rough passage
+SB-228|Rudder seal slotted lip sleeve|Clean after rough passage
+SB-229|Rudder seal starboard hook eye|Check after rough passage
+SB-230|Cleat plate wide coaming pad|Renew after rough passage
+SB-231|Rail swivel heel piece wedge|Inspect before harbour trial
+SB-232|Tiller shoe curved locker stay|Refit before harbour trial
+SB-233|Locker loop aft stop arm|Measure before harbour trial
+SB-234|Deck scupper curved locker stay|Replace before harbour trial
+SB-235|Compass mount slotted lip sleeve|Clean before harbour trial
+SB-236|Rudder seal wide coaming pad|Check before harbour trial
+SB-237|Cleat plate heel piece wedge|Renew before harbour trial
+SB-238|Compass mount wide coaming pad|Inspect when deck is dry
+SB-239|Cleat plate swivel pin cage|Refit when deck is dry
+SB-240|Tiller shoe deck level lip|Measure when deck is dry
+SB-241|Cleat plate curved locker stay|Replace when deck is dry
+SB-242|Rudder seal curved locker stay|Clean when deck is dry
+SB-243|Rope hawse heel piece wedge|Check when deck is dry
+SB-244|Locker loop curved locker stay|Renew when deck is dry
+SB-245|Rope hawse twin rope track|Inspect at dockside survey
+SB-246|Rudder seal heel piece wedge|Refit at dockside survey
+SB-247|Compass mount twin rope track|Measure at dockside survey
+SB-248|Deck scupper wide coaming pad|Replace at dockside survey
+SB-249|Deck scupper aft stop arm|Clean at dockside survey
+SB-250|Deck scupper handed frame catch|Check at dockside survey
+SB-251|Rail swivel curved locker stay|Renew at dockside survey
+SB-252|Cleat plate slotted lip sleeve|Inspect after stock count
+SB-253|Locker loop starboard hook eye|Refit when tags are renewed
+SB-254|Rope hawse swivel pin cage|Measure before the annual survey
+SB-255|Compass mount deck level lip|Replace at the midyear refit
+SB-256|Compass mount curved locker stay|Clean after stock count
+SB-257|Locker loop heel piece wedge|Check when tags are renewed
+SB-258|Rope hawse starboard hook eye|Renew before the annual survey
+SB-259|Tiller shoe slotted lip sleeve|Inspect at the midyear refit
+SB-260|Rail swivel aft stop arm|Refit after stock count
+SB-261|Rudder seal aft stop arm|Measure when tags are renewed
+SB-262|Compass mount heel piece wedge|Replace before the annual survey
+SB-263|Rudder seal deck level lip|Clean at the midyear refit
+SB-264|Tiller shoe twin rope track|Check after stock count
+SB-265|Locker loop bronze hinge leaf|Renew when tags are renewed
+SB-266|Rail swivel swivel pin cage|Inspect before the annual survey
+SB-267|Deck scupper twin rope track|Refit at the midyear refit
+SB-268|Compass mount starboard hook eye|Measure after stock count
+SB-269|Cleat plate narrow shelf key|Replace when tags are renewed
+SB-270|Rail swivel slotted lip sleeve|Clean before the annual survey
+SB-271|Cleat plate starboard hook eye|Check at the midyear refit
+SB-272|Rope hawse bronze hinge leaf|Renew after stock count
+SB-273|Deck scupper heel piece wedge|Inspect when tags are renewed
+SB-274|Locker loop swivel pin cage|Refit before the annual survey
+SB-275|Deck scupper swivel pin cage|Measure at the midyear refit
+SB-276|Rudder seal twin rope track|Replace after stock count
+SB-277|Rail swivel wide coaming pad|Clean when tags are renewed
+SB-278|Deck scupper starboard hook eye|Check before the annual survey
+SB-279|Tiller shoe heel piece wedge|Renew at the midyear refit
+SB-280|Compass mount narrow shelf key|Inspect after stock count
+SB-281|Rope hawse narrow shelf key|Refit when tags are renewed
+SB-282|Rudder seal bronze hinge leaf|Measure before the annual survey
+SB-283|Tiller shoe starboard hook eye|Replace at the midyear refit
+SB-284|Tiller shoe bronze hinge leaf|Clean after stock count
+SB-285|Compass mount bronze hinge leaf|Check when tags are renewed
+SB-286|Rope hawse curved locker stay|Renew before the annual survey
+SB-287|Cleat plate twin rope track|Inspect at the midyear refit
+SB-288|Rudder seal swivel pin cage|Refit after stock count
+SB-289|Tiller shoe wide coaming pad|Measure when tags are renewed
+SB-290|Rail swivel handed frame catch|Replace before the annual survey
+SB-291|Cleat plate handed frame catch|Clean at the midyear refit
+SB-292|Locker loop handed frame catch|Check after stock count
+SB-293|Locker loop slotted lip sleeve|Renew when tags are renewed
+SB-294|Tiller shoe handed frame catch|Inspect after mooring drill
+SB-295|Deck scupper deck level lip|Refit after mooring drill
+SB-296|Cleat plate deck level lip|Measure after mooring drill
+SB-297|Rail swivel narrow shelf key|Replace after mooring drill
+SB-298|Rope hawse slotted lip sleeve|Clean after mooring drill
+SB-299|Cleat plate bronze hinge leaf|Check after mooring drill
+SB-300|Rail swivel twin rope track|Renew after mooring drill
+SB-301|Cleat plate aft stop arm|Inspect at anchor change
+SB-302|Rudder seal narrow shelf key|Refit at anchor change
+SB-303|Tiller shoe swivel pin cage|Measure at anchor change
+SB-304|Locker loop narrow shelf key|Replace at anchor change
+SB-305|Compass mount swivel pin cage|Clean at anchor change

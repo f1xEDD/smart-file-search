@@ -1,4 +1,3 @@
-using System.CommandLine;
+using SmartFileSearch.Cli;
 
-var rootCommand = new RootCommand("Smart File Search");
-return await rootCommand.Parse(args).InvokeAsync();
+return await SfsCli.RunAsync(args, Console.Out, Console.Error, CancellationToken.None);
