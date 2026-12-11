@@ -4,6 +4,7 @@
   "description": "Демо-словарь: платежи и вендинг",
   "relations": [
     { "from": "оплата", "to": ["платёж", "payment"], "type": "synonym" },
+    { "from": "оплата прошла", "to": ["успешная оплата", "платёж проведён", "успешное проведение платежа"], "type": "synonym" },
     { "from": "платёж", "to": ["payment"], "type": "translation" },
     { "from": "товар", "to": ["продукция", "продукт", "goods", "product"], "type": "synonym" },
     { "from": "выдан", "to": ["выдача", "выдать"], "type": "synonym" },

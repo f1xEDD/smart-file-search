@@ -11,11 +11,13 @@ internal sealed class PdfRunningMargins
     public void Add(PdfPageContent page)
     {
         var margins = new List<MarginLine>();
-        double band = Math.Min(60, page.Height * 0.08);
+        // ADR 0001 §25: compare line bounds to the nearest edge across page sizes.
+        double band = Math.Clamp(page.Height * 0.12, 60, 100);
         for (int index = 0; index < page.Lines.Count; index++)
         {
             PdfPageLine line = page.Lines[index];
-            if (line.IsTableRow)
+            // TOC lines still count toward the page and region density checks.
+            if (line.IsTableRow || line.IsTocLine)
             {
                 continue;
             }
@@ -23,7 +25,7 @@ internal sealed class PdfRunningMargins
             double fromTop = page.Height - line.Region.Top;
             if (fromTop <= band || line.Region.Bottom <= band)
             {
-                bool atTop = fromTop <= band;
+                bool atTop = fromTop <= line.Region.Bottom;
                 margins.Add(new MarginLine(index, NormalizeDigits(line.Text), atTop,
                     atTop ? fromTop : line.Region.Bottom));
             }

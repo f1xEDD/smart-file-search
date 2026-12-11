@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using SmartFileSearch.Cli;
 using SmartFileSearch.TestFixtures;
@@ -278,6 +279,28 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         return pdf;
     }
 
+    [Fact]
+    public async Task RunAsync_CyrillicPdfName_RoundTripsThroughRedirectedOutput()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        using var pdf = CreatePdf();
+        string path = Path.Combine(storage.Path, "Гидравлика.pdf");
+        File.Copy(pdf.Path, path);
+
+        var indexed = await cli.RunAsync(["index", path, "--data-dir", storage.Path], token);
+        var listed = await cli.RunAsync(["list", "--data-dir", storage.Path], token);
+        string missingPath = Path.Combine(storage.Path, "Отсутствует.pdf");
+        var missing = await cli.RunAsync(["index", missingPath, "--data-dir", storage.Path], token);
+
+        Assert.True(indexed.ExitCode == 0, indexed.Error);
+        Assert.EndsWith("\t" + path, indexed.Output.TrimEnd(), StringComparison.Ordinal);
+        Assert.True(listed.ExitCode == 0, listed.Error);
+        Assert.EndsWith("\t" + path, listed.Output.TrimEnd(), StringComparison.Ordinal);
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains(missingPath, missing.Error, StringComparison.Ordinal);
+    }
+
     private sealed class TempLibrary : IDisposable
     {
         private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("sfs-cli-test-");
@@ -315,6 +338,8 @@ public sealed class CliBuild
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             WorkingDirectory = _repository
         };

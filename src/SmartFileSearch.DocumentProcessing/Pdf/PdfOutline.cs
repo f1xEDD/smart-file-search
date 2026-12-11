@@ -114,12 +114,29 @@ internal sealed partial class PdfOutline
     [GeneratedRegex(@"^[\s\p{P}]*(?:\p{Nd}+(?:[.\-]\p{Nd}+)*(?:[\s\p{P}]+|$))?")]
     private static partial Regex LeadingSectionNumber();
 
+    [GeneratedRegex(@"^(?:\d+(?:\.\d+)*|\p{L}(?:\.\d+)+)\s")]
+    private static partial Regex NumberedSection();
+
     private void AddBookmarks(IReadOnlyList<BookmarkNode> nodes, ImmutableArray<string> parents, int pageCount)
     {
         foreach (BookmarkNode node in nodes)
         {
             string title = PdfPageLayout.Normalize(node.Title);
-            ImmutableArray<string> path = title.Length == 0 ? parents : parents.Add(title);
+            ImmutableArray<string> path = parents;
+            // ADR 0001 §26: numbered sections bypass unnumbered outline groups.
+            if (NumberedSection().IsMatch(title))
+            {
+                while (path.Length > 0 && !NumberedSection().IsMatch(path[^1]))
+                {
+                    path = path.RemoveAt(path.Length - 1);
+                }
+            }
+
+            if (title.Length > 0)
+            {
+                path = path.Add(title);
+            }
+
             if (title.Length > 0 && node is DocumentBookmarkNode documentNode &&
                 documentNode.PageNumber >= 1 && documentNode.PageNumber <= pageCount)
             {

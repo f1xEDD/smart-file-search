@@ -110,8 +110,11 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
             $"Warm Smart search p50 {result.SearchP50Ms:F2} ms, p95 {result.SearchP95Ms:F2} ms, max {result.SearchMaxMs:F2} ms"));
 
         Assert.True(result.PageCount >= 1500);
-        Assert.Equal(1427, result.MarkerPageStart);
-        Assert.Equal(1427, result.MarkerPageEnd);
+        // The exact phrase can be inside a two-page fragment once running margins are removed.
+        int markerStart = Assert.IsType<int>(result.MarkerPageStart);
+        int markerEnd = Assert.IsType<int>(result.MarkerPageEnd);
+        Assert.InRange(markerStart, 1426, 1427);
+        Assert.InRange(markerEnd, 1427, markerStart + 1);
         Assert.InRange(result.TotalBuildMs, 0, TimeSpan.FromMinutes(3).TotalMilliseconds);
         Assert.InRange(result.PeakWorkingSetBytes, 1, 1L << 30);
         Assert.Equal(50, result.QueryCount);

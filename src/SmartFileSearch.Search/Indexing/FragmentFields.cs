@@ -11,7 +11,8 @@ namespace SmartFileSearch.Search.Indexing;
 
 internal static class FragmentFields
 {
-    internal const int SchemaVersion = 2;
+    // PDF extraction changes the indexed text and section paths.
+    internal const int SchemaVersion = 3;
     internal const string FragmentId = "fragment_id";
     private const string OriginalText = "original_text";
     private const string Location = "location";

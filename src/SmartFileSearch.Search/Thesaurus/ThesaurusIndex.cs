@@ -8,6 +8,7 @@ namespace SmartFileSearch.Search.Thesaurus;
 /// <summary>Indexes direct thesaurus relationships for positional lookup.</summary>
 public sealed class ThesaurusIndex
 {
+    private const double ReverseAbbreviationWeight = 0.8;
     private static readonly ConditionalWeakTable<ThesaurusSnapshot, CacheEntry> Cache = new();
     private readonly FrozenDictionary<string, ImmutableArray<Edge>> _edges;
 
@@ -68,10 +69,13 @@ public sealed class ThesaurusIndex
         {
             cancellationToken.ThrowIfCancellationRequested();
             AddEdge(edge);
-            if (key.Direction == ThesaurusDirection.Both)
+            if (key.Direction == ThesaurusDirection.Both || edge.Type == ThesaurusRelationType.Abbreviation)
             {
-                AddEdge(new Edge(edge.ToText, edge.To, edge.FromText, edge.From, edge.Type, edge.Weight, edge.Source,
-                    edge.Layer));
+                // An implicit reverse lets the full name match shortened text while preserving the declared weight.
+                bool implicitReverse = key.Direction != ThesaurusDirection.Both;
+                double weight = implicitReverse ? ReverseAbbreviationWeight : edge.Weight;
+                AddEdge(new Edge(edge.ToText, edge.To, edge.FromText, edge.From, edge.Type, weight, edge.Source,
+                    edge.Layer, implicitReverse));
             }
         }
 
@@ -142,6 +146,7 @@ public sealed class ThesaurusIndex
 
         // A forward edge can override one direction of a lower layer's bidirectional relation.
         return matches.OrderByDescending(edge => edge.Layer)
+            .ThenBy(edge => edge.IsImplicitReverse)
             .ThenByDescending(edge => edge.Weight)
             .ThenBy(edge => edge.ToText, StringComparer.Ordinal)
             .ThenBy(edge => edge.FromText, StringComparer.Ordinal)
@@ -153,7 +158,7 @@ public sealed class ThesaurusIndex
     }
 
     private sealed record Edge(string FromText, NormalizedTerm From, string ToText, NormalizedTerm To,
-        ThesaurusRelationType Type, double Weight, ThesaurusSource Source, int Layer);
+        ThesaurusRelationType Type, double Weight, ThesaurusSource Source, int Layer, bool IsImplicitReverse = false);
 
     private sealed class CacheEntry
     {

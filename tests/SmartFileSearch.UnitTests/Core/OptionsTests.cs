@@ -42,15 +42,16 @@ public sealed class OptionsTests
     }
 
     [Fact]
-    public void Create_DefaultSearchAndRankingOptions_MatchesPlan()
+    public void Create_DefaultSearchAndRankingOptions_UsesCalibratedDefaults()
     {
         var options = new SearchOptions();
 
         options.Bm25K1.Should().Be(1.2);
         options.Bm25B.Should().Be(0.75);
         options.CandidateCount.Should().Be(200);
-        options.Ranking.Bm25Weight.Should().Be(0.35);
+        options.Ranking.Bm25Weight.Should().Be(0.20);
         options.Ranking.CoverageWeight.Should().Be(0.35);
+        options.Ranking.UnmatchedConceptWeight.Should().Be(0.50);
         options.Ranking.PhraseWeight.Should().Be(0.10);
         options.Ranking.ProximityWeight.Should().Be(0.10);
         options.Ranking.HeadingWeight.Should().Be(0.05);

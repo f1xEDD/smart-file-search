@@ -16,6 +16,56 @@ public sealed class QueryPipelineTests
         "При успешном проведении платежа и отсутствии фактической выдачи продукции инициируется возврат денежных средств";
 
     [Theory]
+    [InlineData("гидравлическая станция", "ГСТ", "ГСТ", 0.8)]
+    [InlineData("гидравлические станции", "ГСТ", "ГСТ", 0.8)]
+    [InlineData("ГСТ", "гидравлическая станция", "гидравлическая станция", 0.9)]
+    [Trait("AC", "AC-24")]
+    public async Task SelectCandidatesAsync_AbbreviationAndFullName_MatchBothDirectionsInSmartOnly(
+        string text, string passage, string target, double weight)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new IndexTestLibrary();
+        Guid id = await PublishAsync(fixture, token, passage);
+        var snapshot = Snapshot(new ThesaurusRelation("ГСТ", ["гидравлическая станция"],
+            ThesaurusRelationType.Abbreviation, 0.9, ThesaurusDirection.Forward));
+        var pipeline = new QueryPipeline(fixture.Index);
+
+        var smart = await pipeline.SelectCandidatesAsync(id, new SearchQuery(text), snapshot, token);
+        var exact = await pipeline.SelectCandidatesAsync(id, new SearchQuery(text, SearchMode.Exact), snapshot, token);
+
+        smart.Candidates.Candidates.Should().ContainSingle().Which.Fragment.Text.Should().Be(passage);
+        smart.Query.Concepts.Should().ContainSingle().Which.Expansions
+            .Should().Contain(new QueryExpansion(target, MatchKind.Abbreviation, weight, "test"));
+        exact.Candidates.Candidates.Should().BeEmpty();
+        exact.Query.Concepts.Select(concept => concept.Original).Should().Equal(text.Split(' '));
+        exact.Query.Concepts.SelectMany(concept => concept.Expansions).Should()
+            .NotContain(form => form.Kind == MatchKind.Abbreviation);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-05")]
+    public async Task SelectCandidatesAsync_TypoCorrection_TranslatesOnlySelectedCorrectionWithoutCorrectingOutputs()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new IndexTestLibrary();
+        Guid id = await PublishAsync(fixture, token, "терминал", "терминал", "термнол", "terminal", "valve", "sensor");
+        var snapshot = Snapshot(
+            new("терминал", ["terminal", "valvve"], ThesaurusRelationType.Translation, 0.75, ThesaurusDirection.Forward),
+            new("термнол", ["sensor"], ThesaurusRelationType.Translation, 0.75, ThesaurusDirection.Forward));
+        var options = new SearchOptions();
+        options.Typo.MaxCandidates = 1;
+
+        var result = await new QueryPipeline(fixture.Index, options).SelectCandidatesAsync(id, new SearchQuery("термнал"),
+            snapshot, token);
+
+        var forms = result.Query.Concepts.Should().ContainSingle().Which.Expansions;
+        forms.Where(form => form.Kind == MatchKind.Typo).Select(form => form.Term).Should().Equal("терминал");
+        forms.Where(form => form.Kind == MatchKind.Translation).Select(form => form.Term).Should().Equal("terminal", "valvve");
+        result.Candidates.Candidates.Select(candidate => candidate.Fragment.Text).Should().Contain("terminal")
+            .And.NotContain("sensor").And.NotContain("valve");
+    }
+
+    [Theory]
     [InlineData("платёж", MatchKind.Morphological)]
     [InlineData("платежами", MatchKind.Morphological)]
     [InlineData("payments", MatchKind.Translation)]
@@ -125,14 +175,14 @@ public sealed class QueryPipelineTests
             new SearchQuery(NaturalQuestion), snapshot, token);
 
         result.Query.Concepts.Select(concept => (concept.Original, concept.IsNegated)).Should()
-            .Equal(("оплата", false), ("прошла", false), ("товар", false), ("выдан", true));
-        result.Query.Concepts[0].Expansions.Should().Contain(form => form.Term == "платёж" && form.Kind == MatchKind.Synonym);
-        result.Query.Concepts[1].Expansions.Should().Contain(form => form.Term == "проведение" && form.Kind == MatchKind.Related);
-        result.Query.Concepts[2].Expansions.Should().Contain(form => form.Term == "продукция" && form.Kind == MatchKind.Synonym);
-        result.Query.Concepts[3].Expansions.Should().Contain(form =>
+            .Equal(("оплата прошла", false), ("товар", false), ("выдан", true));
+        result.Query.Concepts[0].Expansions.Should().Contain(form =>
+            form.Term == "успешное проведение платежа" && form.Kind == MatchKind.Synonym);
+        result.Query.Concepts[1].Expansions.Should().Contain(form => form.Term == "продукция" && form.Kind == MatchKind.Synonym);
+        result.Query.Concepts[2].Expansions.Should().Contain(form =>
             form.Term == "невыдача" && form.Kind == MatchKind.Related);
         result.NegationMarkers.Markers.Should().Contain("отсутствие");
-        result.Candidates.ConceptIdfWeights.Should().HaveCount(4).And.OnlyContain(weight => weight > 0);
+        result.Candidates.ConceptIdfWeights.Should().HaveCount(3).And.OnlyContain(weight => weight > 0);
         result.Candidates.Candidates.Should().Contain(hit => hit.Fragment.Text == NaturalAnswer);
     }
 
@@ -347,6 +397,9 @@ public sealed class QueryPipelineTests
     }
 
     private static ThesaurusSnapshot EmptySnapshot() => new([], [], new NegationMarkers(null, []));
+
+    private static ThesaurusSnapshot Snapshot(params ThesaurusRelation[] relations) =>
+        new([new ThesaurusSource(1, "test", null, null, true, [.. relations], [])], [], new NegationMarkers(null, []));
 
     internal static FileThesaurusProvider DemoProvider() =>
         new(Path.Combine(AppContext.BaseDirectory, "dictionaries", "thesaurus", "demo-payments.json"), []);

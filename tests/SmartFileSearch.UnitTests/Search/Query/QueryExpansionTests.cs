@@ -15,6 +15,89 @@ public sealed class QueryExpansionTests
 {
     [Fact]
     [Trait("AC", "AC-24")]
+    public void Expand_ReverseAbbreviations_RespectsBothBudgetsAndKeepsRequiredForms()
+    {
+        const string fullName = "гидравлическая станция";
+        var options = new SearchOptions { MaxExpansionsPerConcept = 3, MaxExpansionsPerQuery = 4 };
+        var snapshot = QueryParserTests.Snapshot(
+            new("ГС", [fullName], ThesaurusRelationType.Abbreviation, 0.95, ThesaurusDirection.Forward),
+            new("ГСТ", [fullName], ThesaurusRelationType.Abbreviation, 0.9, ThesaurusDirection.Forward));
+        using var index = new LuceneDocumentIndex(Path.GetTempPath());
+        var token = TestContext.Current.CancellationToken;
+        var parser = new QueryParser(options);
+        var pipeline = new QueryPipeline(index, options);
+        var context = new ExpansionContext(Guid.Empty, SearchMode.Smart, snapshot);
+        var parsed = parser.Parse(new SearchQuery("гидравлические станции"), snapshot, token);
+        var longer = parser.Parse(new SearchQuery("гидравлические станции насосы"), snapshot, token);
+
+        var result = pipeline.Expand(context, parsed, null, token);
+        var limited = pipeline.Expand(context, longer, null, token);
+
+        var forms = result.Concepts.Should().ContainSingle().Which.Expansions;
+        forms.Select(form => form.Kind).Should().Equal(MatchKind.Exact, MatchKind.Morphological, MatchKind.Abbreviation);
+        forms[^1].Should().Be(new QueryExpansion("ГС", MatchKind.Abbreviation, 0.8, "test"));
+        limited.Concepts.Should().HaveCount(2);
+        limited.Concepts.SelectMany(concept => concept.Expansions).Select(form => form.Kind)
+            .Should().Equal(MatchKind.Exact, MatchKind.Morphological, MatchKind.Exact, MatchKind.Morphological);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-24")]
+    public void Lookup_OverlappingImplicitReverse_KeepsDeclaredWeightInSameLayer()
+    {
+        const string fullName = "гидравлическая станция";
+        var snapshot = QueryParserTests.Snapshot(
+            new("ГСТ", [fullName], ThesaurusRelationType.Abbreviation, 0.6, ThesaurusDirection.Forward),
+            new(fullName, ["ГСТ"], ThesaurusRelationType.Abbreviation, 0.7, ThesaurusDirection.Forward));
+        var index = ThesaurusIndex.ForSnapshot(snapshot, TestContext.Current.CancellationToken);
+
+        index.Lookup("ГСТ").Should().ContainSingle().Which.Weight.Should().Be(0.6);
+        index.Lookup(fullName).Should().ContainSingle().Which.Weight.Should().Be(0.7);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-24")]
+    public void Expand_TypoThesaurusOutputs_AreWeightedOnceAndRespectBothBudgets()
+    {
+        var snapshot = QueryParserTests.Snapshot(
+            new("foobar", ["primer", "manual", "guide"], ThesaurusRelationType.Translation, 0.75, ThesaurusDirection.Forward),
+            new("manual", ["handbook"], ThesaurusRelationType.Synonym, 0.8, ThesaurusDirection.Forward),
+            new("bazbar", ["reference"], ThesaurusRelationType.Related, 0.5, ThesaurusDirection.Forward));
+        using var index = new LuceneDocumentIndex(Path.GetTempPath());
+        var token = TestContext.Current.CancellationToken;
+        var parsed = new QueryParser().Parse(new SearchQuery("foobr bazbr"), snapshot, token);
+        parsed = parsed with
+        {
+            Concepts =
+            [
+                parsed.Concepts[0] with { Expansions = parsed.Concepts[0].Expansions.Add(new("foobar", MatchKind.Typo, 0.6)) },
+                parsed.Concepts[1] with { Expansions = parsed.Concepts[1].Expansions.Add(new("bazbar", MatchKind.Typo, 0.6)) }
+            ]
+        };
+        var context = new ExpansionContext(Guid.Empty, SearchMode.Smart, snapshot);
+        var unrestricted = new QueryPipeline(index).Expand(context, parsed, null, token);
+        var options = new SearchOptions { MaxExpansionsPerConcept = 4, MaxExpansionsPerQuery = 7 };
+        var pipeline = new QueryPipeline(index, options);
+
+        var single = pipeline.Expand(context, parsed with { Concepts = [parsed.Concepts[0]] }, null, token);
+        var combined = pipeline.Expand(context, parsed, null, token);
+
+        var translations = unrestricted.Concepts[0].Expansions.Where(form => form.Kind == MatchKind.Translation);
+        translations.Select(form => form.Term).Should().Equal("guide", "manual", "primer");
+        foreach (var translation in translations)
+        {
+            translation.Weight.Should().BeApproximately(0.45, 1e-10);
+            translation.Source.Should().Be("test");
+        }
+        unrestricted.Concepts[0].Expansions.Should().NotContain(form => form.Term == "handbook");
+        unrestricted.Concepts[1].Expansions.Should().Contain(form => form.Term == "reference" && form.Kind == MatchKind.Related);
+        single.Concepts.Single().Expansions.Select(form => form.Term).Should().Equal("foobr", "foobr", "foobar", "guide");
+        combined.Concepts.SelectMany(concept => concept.Expansions).Select(form => form.Term).Should()
+            .Equal("foobr", "foobr", "foobar", "guide", "bazbr", "bazbr", "bazbar");
+    }
+
+    [Fact]
+    [Trait("AC", "AC-24")]
     public void Expand_ChainOfDirectEdges_UsesOriginalAndMorphologyWithoutTransitiveNeighbors()
     {
         var snapshot = QueryParserTests.Snapshot(

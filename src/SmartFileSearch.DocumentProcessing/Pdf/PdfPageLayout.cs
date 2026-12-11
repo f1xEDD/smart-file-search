@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.RegularExpressions;
 using SmartFileSearch.Core.Extraction;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.Core;
@@ -10,7 +11,7 @@ using UglyToad.PdfPig.DocumentLayoutAnalysis.WordExtractor;
 
 namespace SmartFileSearch.DocumentProcessing.Pdf;
 
-internal static class PdfPageLayout
+internal static partial class PdfPageLayout
 {
     private const char SoftHyphen = '\u00AD';
     private static readonly UnsupervisedReadingOrderDetector ReadingOrder = new(useRenderingOrder: false);
@@ -45,7 +46,7 @@ internal static class PdfPageLayout
 
                 lines.Add(new PdfPageLine(text, GetRegion(page.Number, line.BoundingBox),
                     MedianSize(line.Words.SelectMany(word => word.Letters)), startsBlock,
-                    cells is not null, line.Text.TrimEnd().EndsWith(SoftHyphen)));
+                    cells is not null, line.Text.TrimEnd().EndsWith(SoftHyphen), TocLeader().IsMatch(line.Text)));
                 startsBlock = false;
             }
         }
@@ -56,6 +57,12 @@ internal static class PdfPageLayout
     public static List<PdfPageBlock> ReadBlocks(int pageNumber, IReadOnlyList<PdfPageLine> lines,
         PdfOutline outline, PdfHeadings headings, CancellationToken cancellationToken)
     {
+        if (IsTocRegion(lines.Count(line => line.IsTocLine), lines.Count))
+        {
+            return [];
+        }
+
+        lines = RemoveTocRegionsAndLines(lines);
         Dictionary<int, PdfOutlineAnchor> anchors = outline.FindAnchors(pageNumber, lines);
         double bodySize = outline.HasBookmarks ? 0 : headings.UpdateBodySize(lines);
 
@@ -143,6 +150,53 @@ internal static class PdfPageLayout
                 previous = null;
             }
         }
+    }
+
+    // ADR 0001 §24: drop TOC lines, and drop an entire page or layout block when TOC density is at least 60%.
+    [GeneratedRegex(@"(?<![.…·])[.…·]{5,}\s*\d+\s*$")]
+    private static partial Regex TocLeader();
+
+    private static bool IsTocRegion(int tocLines, int lineCount) => tocLines > 0 && 5L * tocLines >= 3L * lineCount;
+
+    private static IReadOnlyList<PdfPageLine> RemoveTocRegionsAndLines(IReadOnlyList<PdfPageLine> lines)
+    {
+        if (!lines.Any(line => line.IsTocLine))
+        {
+            return lines;
+        }
+
+        List<PdfPageLine> retained = [];
+        for (int start = 0; start < lines.Count;)
+        {
+            int end = start + 1;
+            int tocLines = lines[start].IsTocLine ? 1 : 0;
+            while (end < lines.Count && !lines[end].StartsBlock)
+            {
+                tocLines += lines[end].IsTocLine ? 1 : 0;
+                end++;
+            }
+
+            if (!IsTocRegion(tocLines, end - start))
+            {
+                bool startsBlock = true;
+                for (int index = start; index < end; index++)
+                {
+                    PdfPageLine line = lines[index];
+                    if (line.IsTocLine)
+                    {
+                        startsBlock = true;
+                        continue;
+                    }
+
+                    retained.Add(line with { StartsBlock = startsBlock });
+                    startsBlock = false;
+                }
+            }
+
+            start = end;
+        }
+
+        return retained;
     }
 
     internal static string Normalize(string text) =>
@@ -249,7 +303,8 @@ internal static class PdfPageLayout
 }
 
 internal sealed record PdfPageLine(
-    string Text, PdfRegion Region, double FontSize, bool StartsBlock, bool IsTableRow, bool EndsWithSoftHyphen);
+    string Text, PdfRegion Region, double FontSize, bool StartsBlock, bool IsTableRow, bool EndsWithSoftHyphen,
+    bool IsTocLine = false);
 
 internal sealed record PdfPageBlock(
     BlockKind Kind, string Text, ImmutableArray<PdfRegion> Regions, SectionPath SectionPath,
