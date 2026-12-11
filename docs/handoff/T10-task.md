@@ -17,6 +17,11 @@ records them in ADR §30–§34.
 - `src/SmartFileSearch.Application/Library/**`: generalize `PdfIndexingService` into a format-dispatching
   indexing service (pick the extractor by the detected format). Keep the public surface minimal; the full
   `IIndexingService` is T11.
+- `src/SmartFileSearch.DocumentProcessing/SmartFileSearch.DocumentProcessing.csproj`: add references to the
+  already pinned `DocumentFormat.OpenXml` and `Markdig` (no new packages).
+- `src/SmartFileSearch.Application/Evaluation/**`: index DOCX/TXT/MD corpus sources natively instead of converting
+  every non-PDF source to PDF. Existing PDF corpus documents (generated from `.txt` sources) must keep the
+  PDF path, so make the target format explicit in `corpus.json` (e.g. a `format` field, default `pdf`).
 - `src/SmartFileSearch.Cli/**`: only what is needed for `sfs index/search` to accept all four formats.
 - Tests: `tests/SmartFileSearch.{UnitTests,IntegrationTests,SearchQualityTests}/**`, `tests/fixtures/**`,
   `tests/quality/**`.
@@ -43,7 +48,8 @@ records them in ADR §30–§34.
   in the index.
 - Blocks: a paragraph is a run of non-blank lines that ends at a blank line. **[D] §31:** a paragraph block also ends
   at a line boundary once it reaches about 4000 characters, so logs and unwrapped files stream. A single line
-  longer than that becomes its own block (the fragmenter splits it). Kind = `Paragraph`, empty `SectionPath`,
+  longer than that is split into several blocks at the last space before the limit (else at a char boundary,
+  never inside a surrogate pair); every part has `LineStart = LineEnd = that source line`. Kind = `Paragraph`, empty `SectionPath`,
   `LineStart`/`LineEnd` 1-based source lines, no page, no paragraph index.
 - Memory must not grow with file size beyond a bounded buffer. Test: a generated ~50 MB TXT indexes with a
   bounded managed-heap delta (same style as the PDF 300-page test).
