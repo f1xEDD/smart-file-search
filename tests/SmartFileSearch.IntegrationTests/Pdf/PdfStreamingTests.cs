@@ -8,6 +8,13 @@ using Xunit;
 
 namespace SmartFileSearch.IntegrationTests.Pdf;
 
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class PdfStreamingMemoryTestsDefinition
+{
+    public const string Name = "PDF streaming memory";
+}
+
+[Collection(PdfStreamingMemoryTestsDefinition.Name)]
 public sealed class PdfStreamingTests(ITestOutputHelper output)
 {
     [Fact]

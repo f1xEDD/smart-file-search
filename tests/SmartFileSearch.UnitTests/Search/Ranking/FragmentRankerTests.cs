@@ -35,10 +35,11 @@ public sealed class FragmentRankerTests
     [Fact]
     public void Rank_Bm25Normalization_UsesAllCandidatesAndHandlesZero()
     {
-        var normalized = Rank([Exact("alpha")], [Candidate(0, "alpha", bm25: 2), Candidate(1, "irrelevant", bm25: 4)]);
+        var normalized = Rank([Exact("alpha")], [Candidate(0, "alpha", bm25: 2), Candidate(1, "irrelevant", bm25: 4)],
+            Bm25Only());
         var zero = Rank([Exact("alpha")], [Candidate(0, "alpha", bm25: 0)]);
 
-        normalized.Should().ContainSingle().Which.Explanation.Bm25Contribution.Should().BeApproximately(0.175, 1e-12);
+        normalized.Should().ContainSingle().Which.Explanation.Bm25Contribution.Should().BeApproximately(0.5, 1e-12);
         zero.Should().ContainSingle().Which.Explanation.Bm25Contribution.Should().Be(0);
     }
 

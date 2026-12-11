@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Extraction;
+using SmartFileSearch.DocumentProcessing.Fragmentation;
 using SmartFileSearch.DocumentProcessing.Pdf;
 using SmartFileSearch.TestFixtures;
 using UglyToad.PdfPig;
@@ -191,9 +192,9 @@ public sealed class PdfDocumentExtractorTests
         fixture.Write(builder =>
         {
             var font = PdfFixture.CyrillicFont(builder);
-            PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "Подтверждение плате-", 750);
-            PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "жа сопровождает прове-", 750);
-            PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "рка условий договора.", 750);
+            PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "Подтверждение плате-", 715);
+            PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "жа сопровождает прове-", 715);
+            PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "рка условий договора.", 715);
         });
         var progress = new RecordingProgress();
         await using var document = await new PdfDocumentExtractor().ExtractAsync(fixture.Path, progress, CancellationToken);
@@ -498,8 +499,8 @@ public sealed class PdfDocumentExtractorTests
             if (pages > 1)
             {
                 var font = PdfFixture.LatinFont(builder);
-                PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "The first page has enough text to yield a block.", 750);
-                PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "The second page also has at least twenty characters.", 750);
+                PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "The first page has enough text to yield a block.", 715);
+                PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, "The second page also has at least twenty characters.", 715);
             }
 
             for (int index = pages > 1 ? 2 : 0; index < pages; index++)
@@ -775,7 +776,7 @@ public sealed class PdfDocumentExtractorTests
             {
                 var page = builder.AddPage(PageSize.A4);
                 PdfFixture.AddLine(page, font, "Confidential account statement", 814 + index);
-                PdfFixture.AddLine(page, font, body[index], 745);
+                PdfFixture.AddLine(page, font, body[index], 715);
                 PdfFixture.AddLine(page, font, $"Page {index + 8}", 24 + index);
             }
         });
@@ -785,6 +786,139 @@ public sealed class PdfDocumentExtractorTests
 
         blocks.Select(block => block.Text).Should().Equal(body);
         blocks.Select(block => block.Location.PageStart).Should().Equal(1, 2, 3, 4, 5);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-01")]
+    public async Task FragmentAsync_MixedOrientationWithThreeLineHeadersAndDeepFooters_KeepsOnlyUniqueBody(
+        bool separateLandscapeMargins)
+    {
+        using var fixture = new PdfFixture();
+        string[] labels = ["Amber", "Bronze", "Copper", "Diamond", "Emerald", "Flint", "Granite", "Jade", "Limestone"];
+        string[] body = [.. labels.Select(label => $"{label} samples remained stable during measurement.")];
+        fixture.Write(builder =>
+        {
+            var font = PdfFixture.CyrillicFont(builder);
+            for (int index = 0; index < body.Length; index++)
+            {
+                bool landscape = separateLandscapeMargins ? index is >= 3 and < 6 : index % 2 == 1;
+                int width = landscape ? 842 : 595;
+                int height = landscape ? 595 : 842;
+                var page = builder.AddPage(width, height);
+                string edition = separateLandscapeMargins && landscape ? "Landscape" : "Standard";
+                PdfFixture.AddLine(page, font, $"{edition} reference manual", height - 44, size: 8);
+                PdfFixture.AddLine(page, font, $"{edition} version 18.0", height - 50, x: width - 110, size: 7);
+                PdfFixture.AddLine(page, font, $"{edition} controlled copy", height - 56, size: 8);
+                PdfFixture.AddLine(page, font, body[index], height - (landscape ? 71 : 88));
+                PdfFixture.AddLine(page, font, $"{edition} Lab, 2026 Страница {index + 8}", 63);
+            }
+        });
+        await using var document = await new PdfDocumentExtractor().ExtractAsync(fixture.Path, null, CancellationToken);
+        var fragments = new HierarchicalFragmenter().FragmentAsync(Guid.NewGuid(), document.ReadBlocksAsync(CancellationToken),
+            new(), CancellationToken);
+
+        List<string> sentences = [];
+        await foreach (var fragment in fragments)
+        {
+            sentences.AddRange(fragment.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        sentences.Should().Equal(body);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-01")]
+    public async Task ReadBlocksAsync_RepeatedContentsPagesAndMixedBody_SkipsContentsAndPreservesOrdinaryDots()
+    {
+        using var fixture = new PdfFixture();
+        fixture.Write(builder =>
+        {
+            var font = PdfFixture.CyrillicFont(builder);
+            string[] titles = ["Main contents", "Workshop contents", "Supplementary contents"];
+            foreach (string title in titles)
+            {
+                var contents = builder.AddPage(PageSize.A4);
+                PdfFixture.AddLine(contents, font, title, 810, size: 18);
+                PdfFixture.AddLine(contents, font, "1.1 Filling the reservoir ....................... 29", 780);
+                PdfFixture.AddLine(contents, font, "1.2 Inspecting the pump …………… 30", 762);
+                PdfFixture.AddLine(contents, font, "1.3 Purging the valve ··········· 31", 744);
+                PdfFixture.AddLine(contents, font, "See the printed manual for more information.", 620);
+            }
+
+            var page = builder.AddPage(PageSize.A4);
+            PdfFixture.AddLine(page, font, "The reading was stable ... until noon.", 700);
+            PdfFixture.AddLine(page, font, "Sensor output was recorded as ....5", 684);
+            PdfFixture.AddLine(page, font, "Old procedure ....................... 42", 668);
+        });
+        await using var document = await new PdfDocumentExtractor().ExtractAsync(fixture.Path, null, CancellationToken);
+
+        List<Block> blocks = await ReadAllAsync(document, CancellationToken);
+
+        blocks.Should().OnlyContain(block => block.Location.PageStart == 4 && block.Kind == BlockKind.Paragraph);
+        string.Join(' ', blocks.Select(block => block.Text)).Should()
+            .Be("The reading was stable ... until noon. Sensor output was recorded as ....5");
+    }
+
+    [Fact]
+    [Trait("AC", "AC-01")]
+    public async Task ReadBlocksAsync_ContentsRegionBelowPageThreshold_SkipsRegionOnly()
+    {
+        using var fixture = new PdfFixture();
+        fixture.Write(builder =>
+        {
+            var font = PdfFixture.LatinFont(builder);
+            var page = builder.AddPage(PageSize.A4);
+            PdfFixture.AddLine(page, font, "Index of legacy procedures", 690);
+            PdfFixture.AddLine(page, font, "Filling the reservoir ............ 29", 676);
+            PdfFixture.AddLine(page, font, "Inspecting the pump ............. 30", 662);
+            PdfFixture.AddLine(page, font, "Purging the valve ............... 31", 648);
+            PdfFixture.AddLine(page, font, "See the previous edition for details.", 634);
+            PdfFixture.AddLine(page, font, "This manual uses a different pump.", 470);
+            PdfFixture.AddLine(page, font, "The inlet is located at the front.", 456);
+            PdfFixture.AddLine(page, font, "Close the inlet before maintenance.", 442);
+        });
+        await using var document = await new PdfDocumentExtractor().ExtractAsync(fixture.Path, null, CancellationToken);
+
+        List<Block> blocks = await ReadAllAsync(document, CancellationToken);
+
+        string.Join(' ', blocks.Select(block => block.Text)).Should()
+            .Be("This manual uses a different pump. The inlet is located at the front. Close the inlet before maintenance.");
+    }
+
+    [Theory]
+    [InlineData("Front matter", "1.1 Pump maintenance", false)]
+    [InlineData("1 Pump systems", "1.1 Pump maintenance", true)]
+    [InlineData("А.1 Pump systems", "B.2 Pump maintenance", true)]
+    [Trait("AC", "AC-01")]
+    public async Task ReadBlocksAsync_NumberedBookmarkUnderUnnumberedGroup_ReattachesToNearestNumberedAncestor(
+        string rootTitle, string childTitle, bool keepRoot)
+    {
+        using var fixture = new PdfFixture();
+        fixture.Write(builder =>
+        {
+            var font = PdfFixture.CyrillicFont(builder);
+            var page = builder.AddPage(PageSize.A4);
+            PdfFixture.AddLine(page, font, rootTitle, 750);
+            PdfFixture.AddLine(page, font, "Reference material", 700);
+            PdfFixture.AddLine(page, font, childTitle, 650);
+            PdfFixture.AddLine(page, font, "Check the rotor before servicing the pump.", 600);
+            builder.Bookmarks = new Bookmarks([Bookmark(rootTitle, 0, 750,
+                Bookmark("Reference material", 1, 700, Bookmark(childTitle, 2, 650)))]);
+        });
+        await using var document = await new PdfDocumentExtractor().ExtractAsync(fixture.Path, null, CancellationToken);
+
+        List<Block> blocks = await ReadAllAsync(document, CancellationToken);
+
+        var heading = blocks.Single(block => block.Text == childTitle);
+        heading.Kind.Should().Be(BlockKind.Heading);
+        heading.HeadingLevel.Should().Be(keepRoot ? 2 : 1);
+        blocks.Single(block => block.Text.StartsWith("Check", StringComparison.Ordinal)).SectionPath.Headings
+            .Should().Equal(keepRoot ? [rootTitle, childTitle] : [childTitle]);
+
+        static DocumentBookmarkNode Bookmark(string title, int level, double top, params BookmarkNode[] children) =>
+            new(title, level, new ExplicitDestination(1, ExplicitDestinationType.FitHorizontally, new(top)), children);
     }
 
     [Fact]
@@ -798,7 +932,7 @@ public sealed class PdfDocumentExtractorTests
             for (int number = 1; number <= 6; number++)
             {
                 var page = builder.AddPage(PageSize.A4);
-                PdfFixture.AddLine(page, font, $"This is the readable body of page {number}.", 745);
+                PdfFixture.AddLine(page, font, $"This is the readable body of page {number}.", 715);
                 if (number is 1 or 4 or 6)
                 {
                     PdfFixture.AddLine(page, font, "Irregular top label", 815);
@@ -828,7 +962,7 @@ public sealed class PdfDocumentExtractorTests
             var font = PdfFixture.LatinFont(builder);
             for (int page = 1; page <= count; page++)
             {
-                PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, $"Synthetic text on physical page {page} with several words.", 750);
+                PdfFixture.AddLine(builder.AddPage(PageSize.A4), font, $"Synthetic text on physical page {page} with several words.", 715);
             }
         });
         return fixture;

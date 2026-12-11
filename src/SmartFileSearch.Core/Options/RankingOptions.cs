@@ -4,13 +4,13 @@ namespace SmartFileSearch.Core.Options;
 public sealed class RankingOptions
 {
     /// <summary>Weight of the normalized BM25 score.</summary>
-    public double Bm25Weight { get; set; } = 0.35;
+    public double Bm25Weight { get; set; } = 0.20;
 
     /// <summary>Weight of concept coverage.</summary>
     public double CoverageWeight { get; set; } = 0.35;
 
     /// <summary>Scales the coverage denominator's IDF for a concept absent from the indexed document.</summary>
-    public double UnmatchedConceptWeight { get; set; } = 1.0;
+    public double UnmatchedConceptWeight { get; set; } = 0.50;
 
     /// <summary>Weight of phrase matches.</summary>
     public double PhraseWeight { get; set; } = 0.10;

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using SmartFileSearch.Cli;
 using SmartFileSearch.TestFixtures;
@@ -158,9 +159,9 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
             """, token);
         await File.WriteAllTextAsync(baseline, """
             {"overall":{"answerableQueries":1,"noAnswerQueries":0,"metrics":
-            {"precisionAt5":0.2,"recallAt10":1,"mrrAt10":1,"ndcgAt10":1}},
+            {"precisionAt5":0.2,"recallAt10":1,"mrrAt10":1,"ndcgAt10":1,"precisionAt5Normalized":1}},
             "classes":{"exact":{"answerableQueries":1,"noAnswerQueries":0,"metrics":
-            {"precisionAt5":0.2,"recallAt10":1,"mrrAt10":1,"ndcgAt10":1}}},
+            {"precisionAt5":0.2,"recallAt10":1,"mrrAt10":1,"ndcgAt10":1,"precisionAt5Normalized":1}}},
             "firstRelevantRanks":{"sample":1}}
             """, token);
 
@@ -172,9 +173,13 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
         var report = root.GetProperty("report");
         Assert.Equal(0.2, report.GetProperty("overall").GetProperty("precisionAt5Ceiling").GetDouble());
+        Assert.Equal(0, report.GetProperty("overall").GetProperty("metrics").GetProperty("precisionAt5Normalized").GetDouble());
         Assert.Equal("guide", Assert.Single(report.GetProperty("documents").EnumerateArray()).GetProperty("id").GetString());
-        Assert.Equal(-1, root.GetProperty("deltas").GetProperty("classes").GetProperty("exact")
-            .GetProperty("metrics").GetProperty("recallAt10").GetDouble());
+        var deltas = root.GetProperty("deltas");
+        Assert.Equal(-1, deltas.GetProperty("overall").GetProperty("metrics").GetProperty("precisionAt5Normalized").GetDouble());
+        var classMetrics = deltas.GetProperty("classes").GetProperty("exact").GetProperty("metrics");
+        Assert.Equal(-1, classMetrics.GetProperty("recallAt10").GetDouble());
+        Assert.Equal(-1, classMetrics.GetProperty("precisionAt5Normalized").GetDouble());
         var worsened = Assert.Single(root.GetProperty("worsenedRanks").EnumerateArray());
         Assert.Equal("sample", worsened.GetProperty("id").GetString());
         Assert.Equal(1, worsened.GetProperty("previousRank").GetInt32());
@@ -183,6 +188,7 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         var text = await cli.RunAsync(["eval", manifest, "--baseline", baseline], token);
         Assert.True(text.ExitCode == 0, text.Error);
         Assert.Contains("Delta", text.Output, StringComparison.Ordinal);
+        Assert.Contains("P@5norm", text.Output, StringComparison.Ordinal);
         Assert.Contains("sample\t1 -> absent in top 20", text.Output, StringComparison.Ordinal);
 
         await File.WriteAllTextAsync(manifest, "invalid JSON", token);
@@ -273,6 +279,28 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         return pdf;
     }
 
+    [Fact]
+    public async Task RunAsync_CyrillicPdfName_RoundTripsThroughRedirectedOutput()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        using var pdf = CreatePdf();
+        string path = Path.Combine(storage.Path, "Гидравлика.pdf");
+        File.Copy(pdf.Path, path);
+
+        var indexed = await cli.RunAsync(["index", path, "--data-dir", storage.Path], token);
+        var listed = await cli.RunAsync(["list", "--data-dir", storage.Path], token);
+        string missingPath = Path.Combine(storage.Path, "Отсутствует.pdf");
+        var missing = await cli.RunAsync(["index", missingPath, "--data-dir", storage.Path], token);
+
+        Assert.True(indexed.ExitCode == 0, indexed.Error);
+        Assert.EndsWith("\t" + path, indexed.Output.TrimEnd(), StringComparison.Ordinal);
+        Assert.True(listed.ExitCode == 0, listed.Error);
+        Assert.EndsWith("\t" + path, listed.Output.TrimEnd(), StringComparison.Ordinal);
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains(missingPath, missing.Error, StringComparison.Ordinal);
+    }
+
     private sealed class TempLibrary : IDisposable
     {
         private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("sfs-cli-test-");
@@ -310,6 +338,8 @@ public sealed class CliBuild
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             WorkingDirectory = _repository
         };

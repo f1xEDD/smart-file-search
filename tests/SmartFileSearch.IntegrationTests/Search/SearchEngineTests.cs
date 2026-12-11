@@ -29,7 +29,8 @@ public sealed class SearchEngineTests
         int rank = Array.FindIndex(response.Results.ToArray(), result => result.Text == Ac06Corpus.Answer) + 1;
         rank.Should().BeInRange(1, 3);
         response.Results[rank - 1].Explanation.ConceptMatches.Should().Contain(
-            match => match.MatchedForm == "платежа" && match.Kind == MatchKind.Synonym);
+            match => match.Original == "оплата прошла" && match.MatchedForm == "успешном проведении платежа" &&
+                match.Kind == MatchKind.Synonym);
     }
 
     [Theory]

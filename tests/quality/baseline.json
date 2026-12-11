@@ -3,14 +3,15 @@
     "answerableQueries": 60,
     "noAnswerQueries": 5,
     "metrics": {
-      "precisionAt5": 0.34333333333333305,
-      "recallAt10": 0.8388888888888889,
-      "mrrAt10": 0.8916666666666667,
-      "ndcgAt10": 0.8409698987089378
+      "precisionAt5": 0.37666666666666626,
+      "recallAt10": 0.9111111111111112,
+      "mrrAt10": 0.9458333333333333,
+      "ndcgAt10": 0.9020970913570603,
+      "precisionAt5Normalized": 0.8961111111111111
     },
     "noAnswerRate": 1,
-    "precisionAt5Ceiling": 0.453333333333333,
-    "successAt5": 0.8833333333333333,
+    "precisionAt5Ceiling": 0.4499999999999996,
+    "successAt5": 0.9833333333333333,
     "distractorsAboveRelevant": 3
   },
   "classes": {
@@ -21,7 +22,8 @@
         "precisionAt5": 0.4,
         "recallAt10": 0.9333333333333332,
         "mrrAt10": 1,
-        "ndcgAt10": 0.8874487255101812
+        "ndcgAt10": 0.8874487255101812,
+        "precisionAt5Normalized": 0.9333333333333332
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.43999999999999995,
@@ -33,12 +35,13 @@
       "noAnswerQueries": 0,
       "metrics": {
         "precisionAt5": 0.5000000000000001,
-        "recallAt10": 0.9166666666666666,
+        "recallAt10": 1,
         "mrrAt10": 1,
-        "ndcgAt10": 0.964525767165162
+        "ndcgAt10": 1,
+        "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.5333333333333333,
+      "precisionAt5Ceiling": 0.5000000000000001,
       "successAt5": 1,
       "distractorsAboveRelevant": 0
     },
@@ -46,10 +49,11 @@
       "answerableQueries": 6,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.43333333333333335,
-        "recallAt10": 0.9444444444444443,
+        "precisionAt5": 0.46666666666666673,
+        "recallAt10": 1,
         "mrrAt10": 1,
-        "ndcgAt10": 0.9548381558766644
+        "ndcgAt10": 0.9741932319295225,
+        "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.46666666666666673,
@@ -60,28 +64,30 @@
       "answerableQueries": 7,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.14285714285714285,
-        "recallAt10": 0.4523809523809524,
-        "mrrAt10": 0.47619047619047616,
-        "ndcgAt10": 0.4210146288289149
+        "precisionAt5": 0.2571428571428571,
+        "recallAt10": 0.6428571428571429,
+        "mrrAt10": 0.6428571428571429,
+        "ndcgAt10": 0.5982280012944472,
+        "precisionAt5Normalized": 0.5571428571428572
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.6,
-      "successAt5": 0.42857142857142855,
+      "successAt5": 0.8571428571428571,
       "distractorsAboveRelevant": 2
     },
     "negation": {
       "answerableQueries": 6,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.16666666666666666,
-        "recallAt10": 0.4444444444444444,
-        "mrrAt10": 0.5277777777777778,
-        "ndcgAt10": 0.4417875380789329
+        "precisionAt5": 0.26666666666666666,
+        "recallAt10": 0.638888888888889,
+        "mrrAt10": 0.875,
+        "ndcgAt10": 0.6625302853844945,
+        "precisionAt5Normalized": 0.5888888888888889
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.5333333333333333,
-      "successAt5": 0.5,
+      "successAt5": 1,
       "distractorsAboveRelevant": 1
     },
     "no-answer": {
@@ -91,7 +97,8 @@
         "precisionAt5": 0,
         "recallAt10": 0,
         "mrrAt10": 0,
-        "ndcgAt10": 0
+        "ndcgAt10": 0,
+        "precisionAt5Normalized": null
       },
       "noAnswerRate": 1,
       "precisionAt5Ceiling": null,
@@ -105,7 +112,8 @@
         "precisionAt5": 0.27999999999999997,
         "recallAt10": 1,
         "mrrAt10": 1,
-        "ndcgAt10": 1
+        "ndcgAt10": 1,
+        "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.27999999999999997,
@@ -116,10 +124,11 @@
       "answerableQueries": 6,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.39999999999999997,
-        "recallAt10": 0.9166666666666666,
+        "precisionAt5": 0.4333333333333333,
+        "recallAt10": 1,
         "mrrAt10": 1,
-        "ndcgAt10": 0.9287667845596896
+        "ndcgAt10": 0.9932422524321133,
+        "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.4333333333333333,
@@ -133,7 +142,8 @@
         "precisionAt5": 0.3000000000000001,
         "recallAt10": 1,
         "mrrAt10": 1,
-        "ndcgAt10": 1
+        "ndcgAt10": 1,
+        "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.3000000000000001,
@@ -147,7 +157,8 @@
         "precisionAt5": 0.4666666666666666,
         "recallAt10": 0.9444444444444445,
         "mrrAt10": 1,
-        "ndcgAt10": 0.9535318710558003
+        "ndcgAt10": 0.9535318710558003,
+        "precisionAt5Normalized": 0.9444444444444445
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.5,
@@ -158,10 +169,11 @@
       "answerableQueries": 5,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.39999999999999997,
-        "recallAt10": 0.9,
+        "precisionAt5": 0.43999999999999995,
+        "recallAt10": 1,
         "mrrAt10": 1,
-        "ndcgAt10": 0.9226294385530917
+        "ndcgAt10": 1,
+        "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
       "precisionAt5Ceiling": 0.43999999999999995,
@@ -187,18 +199,18 @@
     "morph-04": 1,
     "morph-05": 1,
     "morph-06": 1,
-    "natural-question-01": 6,
-    "natural-question-02": 6,
-    "natural-question-03": null,
+    "natural-question-01": 4,
+    "natural-question-02": 4,
+    "natural-question-03": 1,
     "natural-question-04": 1,
     "natural-question-05": null,
     "natural-question-06": 1,
     "natural-question-07": 1,
-    "negation-01": null,
-    "negation-02": null,
+    "negation-01": 1,
+    "negation-02": 1,
     "negation-03": 1,
     "negation-04": 1,
-    "negation-05": 6,
+    "negation-05": 4,
     "negation-06": 1,
     "phrase-01": 1,
     "phrase-02": 1,

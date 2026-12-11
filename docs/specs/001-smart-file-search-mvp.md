@@ -297,9 +297,10 @@ sfs bench <file> [--queries <file>]                    замеры (извле�
 - Классы запросов (каждый ≥ 5): exact, morph, typo, synonym/abbr/translation (по демо-словарю), word-order,
   natural question, phrase, negation, technical id/number, **no-answer**, «похожая терминология — другой смысл».
 - Метрики `sfs eval`: P@5, R@10, MRR@10, nDCG@10 (по всем и по классам), доля корректных `NoRelevantResults` на
-  no-answer запросах.
+  no-answer запросах. Дополнительно `P@5norm` = (число различных релевантных якорей в топ-5) / min(5, |R|), где |R| —
+  число якорей с grade ≥ 1 у запроса; сырой P@5 остаётся в отчёте как информационный (решение C1, 2026-12-11).
 - **Пороги MVP (калибруются после Phase 1, затем фиксируются):** MRR@10 ≥ 0.70; nDCG@10 ≥ 0.65; R@10 ≥ 0.85;
-  P@5 ≥ 0.50; R@10 по классам exact/morph/typo/synonym ≥ 0.95; no-answer → «нет результатов» ≥ 0.80.
+  P@5norm ≥ 0.50; R@10 по классам exact/morph/typo/synonym ≥ 0.95; no-answer → «нет результатов» ≥ 0.80.
 - **Регрессия:** `baseline.json` в репозитории; падение любой метрики > 0.02 → тест красный. Обновление baseline —
   только осознанным коммитом с обоснованием.
 

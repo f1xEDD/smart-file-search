@@ -129,7 +129,7 @@ public static class EvaluationPdf
         {
             cancellationToken.ThrowIfCancellationRequested();
             var page = builder.AddPage(PageSize.A4);
-            // Place the chapter heading below the repeated running-header band.
+            // Use a page-numbered title at a fixed offset to exercise running-margin detection.
             AddText(page, font, FormattableString.Invariant($"Coastal station log {number:D4}"), 38, 755, 15);
             for (int line = 0; line < 33; line++)
             {
