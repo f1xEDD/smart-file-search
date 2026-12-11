@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/SmartFileSearch.Cli/SmartFileSearch.Cli.csproj" />
     <ProjectReference Include="../../src/SmartFileSearch.Application/SmartFileSearch.Application.csproj" />
     <ProjectReference Include="../../src/SmartFileSearch.DocumentProcessing/SmartFileSearch.DocumentProcessing.csproj" />
     <ProjectReference Include="../SmartFileSearch.TestLockHolder/SmartFileSearch.TestLockHolder.csproj" />

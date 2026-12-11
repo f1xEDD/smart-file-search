@@ -1,0 +1,225 @@
+using System.Security.Cryptography;
+using SmartFileSearch.Application.Library;
+using SmartFileSearch.Core.Fragments;
+using SmartFileSearch.Core.Options;
+using SmartFileSearch.Core.Search;
+using SmartFileSearch.Search.Evaluation;
+
+namespace SmartFileSearch.Application.Evaluation;
+
+public static class CorpusEvaluation
+{
+    private const int ReportDepth = 20;
+
+    public static async Task<EvaluationReport> EvaluateAsync(string manifestPath, string fontPath,
+        IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        var files = await EvaluationFiles.LoadAsync(manifestPath, cancellationToken).ConfigureAwait(false);
+        using var workspace = new EvaluationWorkspace();
+        using var library = new LocalSearchLibrary(Path.Combine(workspace.Path, "index"));
+        var documents = new List<DocumentMeasurement>();
+        var indexedIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        foreach (CorpusDocument doc in files.Documents)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report($"Preparing {doc.Id}");
+            string source = Path.GetFullPath(doc.Source, files.Directory);
+            string pdf = source;
+            if (!Path.GetExtension(source).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                pdf = Path.Combine(workspace.Path, $"{documents.Count}.pdf");
+                await EvaluationPdf.GenerateFromSourceAsync(source, doc.Layout, pdf, fontPath, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            var indexed = await library.Indexer.IndexAsync(pdf, false, null, cancellationToken).ConfigureAwait(false);
+            Guid id = indexed.Document.DocumentId;
+            int count = indexed.Document.Stats!.FragmentCount;
+            var validation = await ValidateJudgmentsAsync(library, id, count, files.Queries.Where(query => query.Doc == doc.Id),
+                cancellationToken).ConfigureAwait(false);
+            await using var stream = File.OpenRead(pdf);
+            string hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+            indexedIds.Add(doc.Id, id);
+            documents.Add(new DocumentMeasurement(doc.Id, indexed.Document.Metadata.PageCount, count, hash,
+                validation.SectionsWithMultipleFragments, validation.ContrastQueries));
+        }
+
+        var results = new List<QueryReport>();
+        foreach (EvaluationQuery query in files.Queries)
+        {
+            var request = new SearchQuery(query.Text, query.Mode, query.Sensitivity, ReportDepth);
+            bool expectedNoAnswer = query.Judgments.Length == 0;
+            if (expectedNoAnswer)
+            {
+                var unexpectedDocuments = new List<string>();
+                foreach (var doc in documents)
+                {
+                    var response = await library.Search.SearchAsync(indexedIds[doc.Id], request, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!response.NoRelevantResults)
+                    {
+                        unexpectedDocuments.Add(doc.Id);
+                    }
+                }
+
+                results.Add(new QueryReport(query.Id, query.Class, query.Doc, true, unexpectedDocuments.Count == 0,
+                    AnchorScoring.Score([], query.Judgments), [], [.. unexpectedDocuments]));
+                continue;
+            }
+
+            var target = await library.Search.SearchAsync(indexedIds[query.Doc], request, cancellationToken)
+                .ConfigureAwait(false);
+            RankedExcerpt[] ranked = [.. target.Results.Select(hit => new RankedExcerpt(query.Doc, hit.Text))];
+            results.Add(new QueryReport(query.Id, query.Class, query.Doc, false, target.NoRelevantResults,
+                AnchorScoring.Score(ranked, query.Judgments), [.. target.Results.Select(hit => hit.Score)], []));
+        }
+
+        var classes = new SortedDictionary<string, MeasurementSummary>(StringComparer.Ordinal);
+        foreach (var group in results.GroupBy(item => item.Class, StringComparer.Ordinal))
+        {
+            classes.Add(group.Key, Summarize(group));
+        }
+
+        return new EvaluationReport(Summarize(results), classes, [.. results], [.. documents]);
+    }
+
+    private static async Task<(int SectionsWithMultipleFragments, string[] ContrastQueries)> ValidateJudgmentsAsync(
+        LocalSearchLibrary library, Guid id, int count, IEnumerable<EvaluationQuery> queries, CancellationToken cancellationToken)
+    {
+        var pending = queries.Where(query => query.Judgments.Length > 0)
+            .Select(query => new JudgmentValidation(query)).ToArray();
+        var sections = new Dictionary<string, int>(StringComparer.Ordinal);
+        int maxMergedChars = new ChunkingOptions().MaxChars;
+        double dedupOverlap = new SearchOptions().DedupOverlap;
+        Fragment? previous = null;
+        for (int fragmentId = 0; fragmentId < count; fragmentId++)
+        {
+            var fragment = await library.GetFragmentAsync(id, fragmentId, cancellationToken).ConfigureAwait(false) ??
+                throw new InvalidDataException($"Missing indexed fragment {fragmentId} for document {id}.");
+            string section = string.Join('\n', fragment.SectionPath.Headings);
+            if (section.Length > 0)
+            {
+                sections[section] = sections.GetValueOrDefault(section) + 1;
+            }
+
+            string text = AnchorScoring.NormalizeAnchor(fragment.Text);
+            string? mergedText = previous is null ? null : MergeableText(previous, fragment, maxMergedChars, dedupOverlap);
+            foreach (var query in pending)
+            {
+                query.CheckFragment(text, $"fragment {fragmentId}", section);
+                if (mergedText is not null)
+                {
+                    query.CheckMergedPair(mergedText, $"merged fragments {previous!.FragmentId} and {fragmentId}");
+                }
+            }
+
+            previous = fragment;
+        }
+
+        foreach (var query in pending)
+        {
+            query.CheckAllFound();
+        }
+
+        return (sections.Values.Count(fragments => fragments >= 2),
+            [.. pending.Where(query => query.HasSameSectionContrast).Select(query => query.Id)]);
+    }
+
+    // Check every pair the assembler could join when both fragments survive ranking.
+    private static string? MergeableText(Fragment left, Fragment right, int maxMergedChars, double dedupOverlap)
+    {
+        long overlap = Math.Min(left.Location.CharEnd, right.Location.CharEnd) - right.Location.CharStart;
+        long end = Math.Max(left.Location.CharEnd, right.Location.CharEnd);
+        if (left.NextId != right.FragmentId || right.Location.CharStart < left.Location.CharStart ||
+            overlap < 0 || overlap > Math.Min(left.Text.Length, right.Text.Length) * dedupOverlap ||
+            end - left.Location.CharStart > maxMergedChars)
+        {
+            return null;
+        }
+
+        int suffix = (int)(end - left.Location.CharEnd);
+        return AnchorScoring.NormalizeAnchor(string.Concat(left.Text.AsSpan(), right.Text.AsSpan(right.Text.Length - suffix)));
+    }
+
+    private sealed class JudgmentValidation(EvaluationQuery query)
+    {
+        private readonly (Judgment Judgment, string Normalized)[] _anchors = [.. query.Judgments
+            .Select(judgment => (judgment, AnchorScoring.NormalizeAnchor(judgment.Anchor)))];
+        private readonly HashSet<Judgment> _found = [];
+        private readonly HashSet<string> _answerSections = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _distractorSections = new(StringComparer.Ordinal);
+
+        public string Id => query.Id;
+        public bool HasSameSectionContrast => _answerSections.Overlaps(_distractorSections);
+
+        public void CheckFragment(string text, string unit, string section)
+        {
+            if (FindOnlyJudgment(text, unit) is { } judgment)
+            {
+                _found.Add(judgment);
+                if (section.Length > 0)
+                {
+                    if (judgment.Grade == 0)
+                    {
+                        _distractorSections.Add(section);
+                    }
+                    else if (judgment.Grade == 3)
+                    {
+                        _answerSections.Add(section);
+                    }
+                }
+            }
+        }
+
+        public void CheckMergedPair(string text, string unit) => FindOnlyJudgment(text, unit);
+
+        public void CheckAllFound()
+        {
+            foreach (var (judgment, _) in _anchors.Where(anchor => !_found.Contains(anchor.Judgment)))
+            {
+                throw new EvaluationDataException(
+                    $"Query '{Id}': anchor '{judgment.Anchor}' was not found in any indexed fragment.");
+            }
+        }
+
+        private Judgment? FindOnlyJudgment(string text, string unit)
+        {
+            Judgment? first = null;
+            foreach (var (judgment, normalized) in _anchors)
+            {
+                if (!text.Contains(normalized, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (first is not null)
+                {
+                    string guidance = (first.Grade == 0) != (judgment.Grade == 0)
+                        ? "Move the distractor to a separate, non-mergeable fragment."
+                        : "Merge these judgments at their highest grade.";
+                    throw new EvaluationDataException(
+                        $"Query '{Id}': {unit} contains both '{first.Anchor}' and '{judgment.Anchor}'. {guidance}");
+                }
+
+                first = judgment;
+            }
+
+            return first;
+        }
+    }
+
+    private static MeasurementSummary Summarize(IEnumerable<QueryReport> queries)
+    {
+        var answerable = queries.Where(item => !item.ExpectedNoAnswer).Select(item => item.Measurement).ToArray();
+        var noAnswer = queries.Where(item => item.ExpectedNoAnswer).ToArray();
+        return new MeasurementSummary(answerable.Length, noAnswer.Length,
+            QualityMetrics.Mean(answerable.Select(item => item.Metrics)),
+            noAnswer.Length == 0 ? null : noAnswer.Count(item => item.NoRelevantResults) / (double)noAnswer.Length,
+            answerable.Length == 0 ? null : answerable.Average(item => item.PrecisionAt5Ceiling),
+            answerable.Length == 0 ? null : answerable.Count(item => item.SuccessAt5) / (double)answerable.Length,
+            answerable.Count(item => item.DistractorAboveRelevant));
+    }
+}
+
+
+
