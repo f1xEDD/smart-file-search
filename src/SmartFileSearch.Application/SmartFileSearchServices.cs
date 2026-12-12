@@ -1,0 +1,113 @@
+using Microsoft.Extensions.DependencyInjection;
+using SmartFileSearch.Application.Indexing;
+using SmartFileSearch.Application.Library;
+using SmartFileSearch.Application.Searching;
+using SmartFileSearch.Application.Settings;
+using SmartFileSearch.Core.Documents;
+using SmartFileSearch.Core.Extraction;
+using SmartFileSearch.Core.Fragments;
+using SmartFileSearch.Core.History;
+using SmartFileSearch.Core.Search;
+using SmartFileSearch.Core.Thesaurus;
+using SmartFileSearch.DocumentProcessing.Docx;
+using SmartFileSearch.DocumentProcessing.FormatDetection;
+using SmartFileSearch.DocumentProcessing.Fragmentation;
+using SmartFileSearch.DocumentProcessing.Markdown;
+using SmartFileSearch.DocumentProcessing.Pdf;
+using SmartFileSearch.DocumentProcessing.Text;
+using SmartFileSearch.Infrastructure.Storage;
+using SmartFileSearch.Search.Analysis;
+using SmartFileSearch.Search.Engine;
+using SmartFileSearch.Search.Indexing;
+using SmartFileSearch.Search.Thesaurus;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("sfs")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("SmartFileSearch.IntegrationTests")]
+
+namespace SmartFileSearch.Application;
+
+public sealed record SmartFileSearchOptions
+{
+    public SmartFileSearchOptions(string? dataDirectory = null) =>
+        DataDirectory = new StoragePaths(dataDirectory).DataDirectory;
+
+    public string DataDirectory { get; init; }
+}
+
+public static class SmartFileSearchServices
+{
+    public static IServiceCollection AddSmartFileSearch(this IServiceCollection services, SmartFileSearchOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(options);
+        services.AddSingleton(options);
+        services.AddSingleton(new StoragePaths(options.DataDirectory));
+        services.AddSingleton<SqliteDocumentRegistry>();
+        services.AddSingleton<IQueryHistory, SqliteQueryHistory>();
+        services.AddSingleton<ISettingsStore>(provider => new JsonSettingsStore(provider.GetRequiredService<StoragePaths>()));
+        services.AddSingleton<IIndexVersionProvider, IndexVersionProvider>();
+        services.AddSingleton<IDocumentFormatDetector, DocumentFormatDetector>();
+        services.AddSingleton<IDocumentExtractor, PdfDocumentExtractor>();
+        services.AddSingleton<IDocumentExtractor, DocxDocumentExtractor>();
+        services.AddSingleton<IDocumentExtractor, TxtDocumentExtractor>();
+        services.AddSingleton<IDocumentExtractor, MarkdownDocumentExtractor>();
+        services.AddSingleton<IFragmenter, HierarchicalFragmenter>();
+        services.AddSingleton(provider => new LuceneDocumentIndex(provider.GetRequiredService<StoragePaths>().IndexesDirectory));
+        services.AddSingleton<IDocumentIndexReader>(provider => provider.GetRequiredService<LuceneDocumentIndex>());
+        services.AddSingleton<IDocumentIndexWriter>(provider => provider.GetRequiredService<LuceneDocumentIndex>());
+        services.AddSingleton<IThesaurusProvider>(provider => CreateThesaurus(provider.GetRequiredService<StoragePaths>()));
+        services.AddSingleton<ISearchEngine>(provider => new SearchEngine(provider.GetRequiredService<LuceneDocumentIndex>(),
+            provider.GetRequiredService<IThesaurusProvider>()));
+        services.AddSingleton<DocumentLibrary>();
+        services.AddSingleton<IDocumentLibrary>(provider => provider.GetRequiredService<DocumentLibrary>());
+        services.AddSingleton<DocumentIndexingService>();
+        services.AddSingleton<IIndexingService>(provider => provider.GetRequiredService<DocumentIndexingService>());
+        services.AddSingleton<ISearchService, SearchService>();
+        services.AddSingleton<IDocumentService, DocumentService>();
+        services.AddSingleton<IAppInitializer, AppInitializer>();
+        return services;
+    }
+
+    private static FileThesaurusProvider CreateThesaurus(StoragePaths paths)
+    {
+        var dictionaries = new DirectoryInfo(paths.UserDictionariesDirectory);
+        return new FileThesaurusProvider(
+            Path.Combine(AppContext.BaseDirectory, "dictionaries", "thesaurus", "demo-payments.json"),
+            dictionaries.Exists
+                ? dictionaries.EnumerateFiles("*.json").OrderBy(file => file.Name, StringComparer.Ordinal)
+                    .Select(file => (file.FullName, true))
+                : []);
+    }
+}
+
+public interface IAppInitializer
+{
+    Task InitializeAsync(CancellationToken cancellationToken);
+}
+
+internal sealed class AppInitializer(DocumentLibrary library, ISettingsStore settings) : IAppInitializer
+{
+    private readonly object _gate = new();
+    private Task? _initialization;
+    private static readonly Lazy<Task> DictionaryPreload = new(() => Task.Run(AnalysisDictionaries.Preload));
+
+    public Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (_initialization is null || _initialization.IsCanceled || _initialization.IsFaulted)
+            {
+                _initialization = Task.Run(async () =>
+                {
+                    await library.RecoverInterruptedBuildsAsync(CancellationToken.None).ConfigureAwait(false);
+                    await settings.LoadAsync(CancellationToken.None).ConfigureAwait(false);
+                    _ = PreloadDictionariesAsync();
+                }, CancellationToken.None);
+            }
+
+            return _initialization.WaitAsync(cancellationToken);
+        }
+    }
+
+    internal static Task PreloadDictionariesAsync() => DictionaryPreload.Value;
+}

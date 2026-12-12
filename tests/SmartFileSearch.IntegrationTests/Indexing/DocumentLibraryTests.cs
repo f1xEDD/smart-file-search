@@ -192,7 +192,7 @@ public sealed class DocumentLibraryTests
         await connection.OpenAsync(token);
         await using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA user_version;";
-        (await command.ExecuteScalarAsync(token)).Should().Be(1L);
+        (await command.ExecuteScalarAsync(token)).Should().Be(2L);
         command.CommandText = "PRAGMA journal_mode;";
         (await command.ExecuteScalarAsync(token)).Should().Be("wal");
     }

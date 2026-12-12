@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../SmartFileSearch.DocumentProcessing/SmartFileSearch.DocumentProcessing.csproj" />
     <ProjectReference Include="../SmartFileSearch.Search/SmartFileSearch.Search.csproj" />
     <ProjectReference Include="../SmartFileSearch.Infrastructure/SmartFileSearch.Infrastructure.csproj" />

@@ -7,6 +7,8 @@ using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Search;
 
+using IndexingRequest = SmartFileSearch.Application.Indexing.IndexingRequest;
+
 namespace SmartFileSearch.Cli;
 
 public static class SfsCli
@@ -23,17 +25,20 @@ public static class SfsCli
         root.Options.Add(dataDir);
         var verbose = new Option<bool>("--verbose") { Recursive = true, Description = "Include exception details on errors." };
         root.Options.Add(verbose);
+        string? sourcePath = null;
 
         var indexPath = new Argument<string>("file");
         var force = new Option<bool>("--force") { Description = "Rebuild even if the index is current." };
         var index = new Command("index", "Index a PDF, DOCX, TXT or Markdown document, or reuse its current index.") { indexPath, force };
         Add(index, async (parse, token) =>
         {
-            string path = RequireFile(parse.GetValue(indexPath)!);
-            using var library = OpenLibrary(parse);
-            var indexed = await library.Indexer.IndexAsync(path, parse.GetValue(force), new CliProgress(error), token)
+            string path = sourcePath = RequireFile(parse.GetValue(indexPath)!);
+            using var library = await OpenLibraryAsync(parse, token).ConfigureAwait(false);
+            var indexed = await library.Indexing.IndexAsync(path,
+                new IndexingRequest(parse.GetValue(force)) { RawProgress = new CliProgress(error) }, null, token)
                 .ConfigureAwait(false);
-            await output.WriteLineAsync($"{indexed.Document.DocumentId:D}\t{(indexed.Reused ? "reused" : "indexed")}\t{indexed.Document.FilePath}")
+            var result = indexed.ToResult();
+            await output.WriteLineAsync($"{result.Document.DocumentId:D}\t{(result.Reused ? "reused" : "indexed")}\t{result.Document.FilePath}")
                 .ConfigureAwait(false);
             return 0;
         });
@@ -67,12 +72,18 @@ public static class SfsCli
                 throw new CliUsageException("Enter a query.");
             }
 
-            using var library = OpenLibrary(parse);
-            DocumentRecord document;
-            if (!File.Exists(value) && Guid.TryParse(value, out Guid id))
+            Guid? documentId = !File.Exists(value) && Guid.TryParse(value, out Guid id) ? id : null;
+            if (documentId is null)
             {
-                document = await library.Documents.GetAsync(id, token).ConfigureAwait(false) ??
-                    throw new CliUsageException($"Unknown document ID: {id:D}");
+                sourcePath = RequireFile(value);
+            }
+
+            using var library = await OpenLibraryAsync(parse, token).ConfigureAwait(false);
+            DocumentRecord document;
+            if (documentId is { } indexedId)
+            {
+                document = await library.DocumentService.GetAsync(indexedId, token).ConfigureAwait(false) ??
+                    throw new CliUsageException($"Unknown document ID: {indexedId:D}");
                 if (document.IndexState != IndexState.Ready)
                 {
                     throw new IOException($"The document index is {document.IndexState}. Run sfs index with the source document.");
@@ -80,9 +91,10 @@ public static class SfsCli
             }
             else
             {
-                var indexed = await library.Indexer.IndexAsync(RequireFile(value), false, new CliProgress(error), token)
+                var indexed = await library.Indexing.IndexAsync(value,
+                    new IndexingRequest { RawProgress = new CliProgress(error) }, null, token)
                     .ConfigureAwait(false);
-                document = indexed.Document;
+                document = indexed.ToResult().Document;
             }
 
             var request = new SearchQuery(text, parse.GetValue(exact) ? SearchMode.Exact : SearchMode.Smart,
@@ -98,8 +110,8 @@ public static class SfsCli
 
         Add(new Command("list", "List documents in the local library."), async (parse, token) =>
         {
-            using var library = OpenLibrary(parse);
-            foreach (var document in await library.Documents.ListAsync(token).ConfigureAwait(false))
+            using var library = await OpenLibraryAsync(parse, token).ConfigureAwait(false);
+            foreach (var document in await library.DocumentService.ListAsync(token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
                 await output.WriteLineAsync($"{document.DocumentId:D}\t{document.IndexState}\t{document.FilePath}")
@@ -111,13 +123,52 @@ public static class SfsCli
         var deleteId = new Argument<Guid>("doc-id");
         Add(new Command("delete", "Delete a document index and its library record.") { deleteId }, async (parse, token) =>
         {
-            using var library = OpenLibrary(parse);
+            using var library = await OpenLibraryAsync(parse, token).ConfigureAwait(false);
             Guid id = parse.GetValue(deleteId);
-            if (await library.Documents.GetAsync(id, token).ConfigureAwait(false) is null)
+            if (await library.DocumentService.GetAsync(id, token).ConfigureAwait(false) is null)
             {
                 throw new CliUsageException($"Unknown document ID: {id:D}");
             }
-            await library.Documents.DeleteAsync(id, token).ConfigureAwait(false);
+            await library.DocumentService.DeleteAsync(id, token).ConfigureAwait(false);
+            return 0;
+        }, preload: false);
+
+        var clearHistory = new Option<bool>("--clear") { Description = "Permanently clear query history." };
+        var historyJson = JsonOption();
+        Add(new Command("history", "List or clear local query history.") { clearHistory, historyJson }, async (parse, token) =>
+        {
+            using var library = await OpenLibraryAsync(parse, token).ConfigureAwait(false);
+            bool clear = parse.GetValue(clearHistory);
+            if (clear)
+            {
+                await library.History.ClearAsync(token).ConfigureAwait(false);
+            }
+
+            var entries = clear ? [] : await library.History.ListAsync(token).ConfigureAwait(false);
+            if (parse.GetValue(historyJson))
+            {
+                await output.WriteLineAsync(Serialize(new
+                {
+                    SchemaVersion = 1,
+                    Entries = entries.Select(entry => new
+                    {
+                        entry.Query, Mode = entry.Mode.ToString().ToLowerInvariant(), entry.DocumentId, entry.TimestampUtc
+                    })
+                })).ConfigureAwait(false);
+            }
+            else if (clear)
+            {
+                await output.WriteLineAsync("History cleared.").ConfigureAwait(false);
+            }
+            else
+            {
+                foreach (var entry in entries)
+                {
+                    await output.WriteLineAsync(FormattableString.Invariant(
+                        $"{entry.TimestampUtc:O}\t{entry.Mode}\t{entry.DocumentId:D}\t{entry.Query}")).ConfigureAwait(false);
+                }
+            }
+
             return 0;
         }, preload: false);
 
@@ -206,6 +257,12 @@ public static class SfsCli
             int exitCode = exception is CliUsageException or EvaluationDataException ? 1 : 2;
             string message = exception switch
             {
+                DocumentProcessingException { Code: DocumentErrorCode.SourceUnavailable } =>
+                    DocumentMessage(DocumentErrorCode.SourceUnavailable, $"The source file is missing, locked, or unreadable: '{sourcePath}'.",
+                        $"Исходный файл отсутствует, заблокирован или недоступен для чтения: '{sourcePath}'."),
+                DocumentProcessingException { Code: DocumentErrorCode.IndexStorageFailed } =>
+                    DocumentMessage(DocumentErrorCode.IndexStorageFailed, "Could not write or publish the index in local storage.",
+                        "Не удалось записать или опубликовать индекс в локальном хранилище."),
                 DocumentProcessingException documentError => $"{documentError.Code}: {documentError.Message}",
                 _ when LocalSearchLibrary.IsDatabaseInUse(exception) => $"Storage busy: {exception.Message}",
                 _ => exception.Message
@@ -215,7 +272,20 @@ public static class SfsCli
             return exitCode;
         }
 
-        LocalSearchLibrary OpenLibrary(ParseResult parse) => new(parse.GetValue(dataDir));
+        async Task<LocalSearchLibrary> OpenLibraryAsync(ParseResult parse, CancellationToken token)
+        {
+            var library = new LocalSearchLibrary(parse.GetValue(dataDir));
+            try
+            {
+                await library.Documents.RecoverInterruptedBuildsAsync(token).ConfigureAwait(false);
+                return library;
+            }
+            catch
+            {
+                library.Dispose();
+                throw;
+            }
+        }
 
         void Add(Command command, Func<ParseResult, CancellationToken, Task<int>> action, bool preload = true)
         {
@@ -230,6 +300,13 @@ public static class SfsCli
             });
             root.Subcommands.Add(command);
         }
+
+        string DocumentMessage(DocumentErrorCode code, string english, string russian) =>
+            $"{code}: {(parsed.GetValue(lang) ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) switch
+            {
+                "ru" => russian,
+                _ => english
+            }}";
     }
 
     private static string FixtureFont => Path.Combine(AppContext.BaseDirectory, "fixtures", "fonts", "DejaVuSans.ttf");

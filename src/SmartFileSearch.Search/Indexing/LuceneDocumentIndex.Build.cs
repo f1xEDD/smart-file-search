@@ -15,6 +15,9 @@ namespace SmartFileSearch.Search.Indexing;
 
 public sealed partial class LuceneDocumentIndex
 {
+    internal Action<string, string> MoveDirectory { get; init; } = Directory.Move;
+    internal InfoStream? WriterInfoStream { get; init; }
+
     public Task<IndexStats> BuildAsync(
         DocumentRecord document, IAsyncEnumerable<Fragment> fragments, IProgress<IndexingProgress>? progress,
         CancellationToken cancellationToken)
@@ -43,7 +46,7 @@ public sealed partial class LuceneDocumentIndex
             using (await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false))
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
-                RestorePreviousDirectory(finalPath);
+                await RestorePreviousDirectoryAsync(finalPath, cancellationToken).ConfigureAwait(false);
             }
 
             DeleteDirectory(stagingPath);
@@ -67,7 +70,7 @@ public sealed partial class LuceneDocumentIndex
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            PublishDirectory(stagingPath, finalPath);
+            await PublishDirectoryAsync(stagingPath, finalPath, cancellationToken).ConfigureAwait(false);
 
             return new IndexStats(fragmentCount, textBytes, indexSize, stopwatch.Elapsed, textChars);
         }
@@ -86,18 +89,24 @@ public sealed partial class LuceneDocumentIndex
         }
     }
 
-    private static async Task<(int Count, long TextBytes, long TextChars)> WriteIndexAsync(
+    private async Task<(int Count, long TextBytes, long TextChars)> WriteIndexAsync(
         DocumentRecord document, IAsyncEnumerable<Fragment> fragments, string stagingPath,
         IProgress<IndexingProgress>? progress, Stopwatch stopwatch, Action<long, bool> recordTextBytes,
         CancellationToken cancellationToken)
     {
         using var analyzer = new SearchAnalyzer();
         using var directory = FSDirectory.Open(new DirectoryInfo(stagingPath));
-        var writer = new IndexWriter(directory, new IndexWriterConfig(LuceneVersion.LUCENE_48, analyzer)
+        var config = new IndexWriterConfig(LuceneVersion.LUCENE_48, analyzer)
         {
             OpenMode = OpenMode.CREATE,
             Similarity = new BM25Similarity(1.2f, 0.75f)
-        });
+        };
+        if (WriterInfoStream is not null)
+        {
+            config.SetInfoStream(WriterInfoStream);
+        }
+
+        var writer = new IndexWriter(directory, config);
 
         int count = 0;
         long textBytes = 0;
@@ -139,6 +148,7 @@ public sealed partial class LuceneDocumentIndex
             };
             writer.SetCommitData(new Dictionary<string, string> { [RecordCommitKey] = JsonSerializer.Serialize(published) });
             writer.Commit();
+            cancellationToken.ThrowIfCancellationRequested();
             writer.Dispose();
         }
         catch
@@ -161,22 +171,30 @@ public sealed partial class LuceneDocumentIndex
 
     private static long GetIndexSize(string path) => new DirectoryInfo(path).EnumerateFiles().Sum(file => file.Length);
 
-    private static void PublishDirectory(string stagingPath, string finalPath)
+    private async Task PublishDirectoryAsync(string stagingPath, string finalPath, CancellationToken cancellationToken)
     {
         CloseReader(finalPath);
         string previousPath = finalPath + PreviousSuffix;
         if (Directory.Exists(finalPath))
         {
-            Directory.Move(finalPath, previousPath);
+            await MoveDirectoryAsync(finalPath, previousPath, cancellationToken).ConfigureAwait(false);
         }
 
         try
         {
-            Directory.Move(stagingPath, finalPath);
+            await MoveDirectoryAsync(stagingPath, finalPath, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            TryCleanup(() => RestorePreviousDirectory(finalPath));
+            try
+            {
+                await RestorePreviousDirectoryAsync(finalPath, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                Trace.TraceWarning("Index restoration failed: {0}", exception.Message);
+            }
+
             throw;
         }
 
@@ -184,7 +202,7 @@ public sealed partial class LuceneDocumentIndex
         TryCleanup(() => DeleteDirectory(previousPath));
     }
 
-    private static void RestorePreviousDirectory(string finalPath)
+    private async Task RestorePreviousDirectoryAsync(string finalPath, CancellationToken cancellationToken)
     {
         string previousPath = finalPath + PreviousSuffix;
         if (Directory.Exists(previousPath))
@@ -196,10 +214,43 @@ public sealed partial class LuceneDocumentIndex
             else
             {
                 CloseReader(finalPath);
-                Directory.Move(previousPath, finalPath);
+                await MoveDirectoryAsync(previousPath, finalPath, cancellationToken).ConfigureAwait(false);
             }
         }
     }
+
+    private async Task MoveDirectoryAsync(string source, string destination, CancellationToken cancellationToken)
+    {
+        const int attempts = 10;
+        for (int attempt = 1; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                MoveDirectory(source, destination);
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (exception is IOException io && IsDiskFull(io))
+                {
+                    throw;
+                }
+
+                if (attempt == attempts || !IsRetryableMoveError(exception))
+                {
+                    throw new DocumentProcessingException(DocumentErrorCode.IndexStorageFailed,
+                        $"Could not move the index from '{source}' to '{destination}': {exception.Message}", exception);
+                }
+
+                await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static bool IsRetryableMoveError(Exception exception) =>
+        exception is UnauthorizedAccessException ||
+        (exception.HResult & 0xffff) is 5 or 13 or 32 or 33;
 
     private static void TryCleanup(Action cleanup)
     {

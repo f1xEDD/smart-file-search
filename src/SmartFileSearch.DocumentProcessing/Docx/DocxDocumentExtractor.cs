@@ -28,7 +28,8 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
     public async Task<ExtractedDocument> ExtractAsync(string path, IProgress<IndexingProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous);
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+            4096, FileOptions.Asynchronous);
         WordprocessingDocument? package = null;
         try
         {

@@ -735,10 +735,17 @@ public sealed class PdfDocumentExtractorTests
             document.IsCompleted.Should().BeFalse();
             if (OperatingSystem.IsWindows())
             {
-                Assert.Throws<IOException>(() => File.Delete(fixture.Path));
+                Assert.Throws<IOException>(() =>
+                {
+                    using var exclusive = File.Open(fixture.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                });
             }
         }
 
+        using (var exclusive = File.Open(fixture.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            exclusive.Length.Should().BeGreaterThan(0);
+        }
         File.Delete(fixture.Path);
 
         File.Exists(fixture.Path).Should().BeFalse();
