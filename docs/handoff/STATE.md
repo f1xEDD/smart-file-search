@@ -42,7 +42,7 @@
 | C1 | closed (PR #10, main 4bc7750) 2026-12-11: R@10 .911, MRR .946, nDCG .902, P@5norm .896, no-answer 5/5; классы exact/morph/synonym 1.0, typo .944 (исключение). Итерации: 1 UnmatchedConceptWeight .83; 2 колонтитулы/оглавление/закладки/UTF-8 + Bm25 .20, Unmatched .50; 3 аббревиатуры в обе стороны, тезаурус после опечатки (ADR §24–29) → финализация baseline | feature/c1-calibration | |
 | T10 | implemented + 3 corrections (716 tests; R@10 .928, MRR .956, nDCG .921, P@5norm .916, no-answer 8/8; DOCX/TXT/MD 1.0; index schema 4; ADR §30–38); проверено на реальном DOCX → merged (PR #11, main 7ad573d) | feature/t10-extractors | |
 | T11 | принят ревью (ACCEPT WITH MINOR FIXES) после correction 1–2 (ADR §44–48); 773 tests, Release 0 warnings, eval байт-в-байт с main; PR #12 слит (main 6391fe3). Хвост (follow-up): PDF/DOCX, переписанный во время чтения, отмечается `CorruptedDocument` вместо `FileChangedDuringIndexing` (`DocumentIndexingService.cs:315-327`, проверить `SourceMatches`) | merged | |
-| T12 | в работе (Codex) | feature/t12-edge-cases | |
+| T12 | ревью ACCEPT WITH MINOR FIXES → correction 1 (`T12-correction-1.md`, ADR §51, §53). Для T15: публичный доступ UI к предупреждениям словаря (`GetDictionaryDiagnosticsAsync` сейчас internal) | feature/t12-edge-cases | |
 | T13–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
