@@ -72,34 +72,41 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
             using var pathLock = await IndexPathLocks.EnterAsync(path, cancellationToken).ConfigureAwait(false);
             ObjectDisposedException.ThrowIf(_disposed, this);
             using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false);
-            try
-            {
-                path = GetReadableIndexPath(path);
-                ReadGeneration(path);
-                using var directory = FSDirectory.Open(new DirectoryInfo(path));
-                var segments = new SegmentInfos();
-                segments.Read(directory);
-                return DecodePublishedDocument(documentId, path, segments.UserData);
-            }
+            try { return ReadCommit(documentId, GetReadableIndexPath(path)); }
             catch (Exception exception) when (IsIndexReadFailure(exception))
             {
                 throw CorruptedIndex(documentId, exception);
             }
         }, cancellationToken);
 
+    private static DocumentRecord ReadCommit(Guid documentId, string path)
+    {
+        ReadGeneration(path);
+        using var directory = FSDirectory.Open(new DirectoryInfo(path));
+        var segments = new SegmentInfos();
+        segments.Read(directory);
+        return DecodePublishedDocument(documentId, path, segments.UserData);
+    }
+
     private static DocumentRecord DecodePublishedDocument(Guid documentId, string path, IDictionary<string, string> data)
     {
         try
         {
             if (!data.TryGetValue(RecordCommitKey, out string? json) ||
-                JsonSerializer.Deserialize<DocumentRecord>(json) is not { } record || record.DocumentId != documentId)
+                JsonSerializer.Deserialize<DocumentRecord>(json) is not { } record ||
+                record.DocumentId != documentId || record.IndexState != IndexState.Ready ||
+                record.FilePath is not { Length: > 0 } || record.FilePath.Contains('\0') ||
+                !Path.IsPathFullyQualified(record.FilePath) || Path.GetFileName(record.FilePath) != record.FileName ||
+                record.ContentSha256 is not { Length: 64 } || !record.ContentSha256.All(Uri.IsHexDigit) ||
+                !Enum.IsDefined(record.Format) || record.Metadata is null ||
+                record.SizeBytes < 0 || record.LastWriteUtc == default || record.IndexedAtUtc is null ||
+                record.IndexSchemaVersion <= 0 || record.AnalyzerVersion <= 0 ||
+                record.Stats is not { FragmentCount: > 0, IndexedTextBytes: > 0, ExtractedTextChars: > 0 })
             {
                 throw new InvalidDataException("Missing or invalid document metadata in the index commit.");
             }
 
-            return record.Stats is null
-                ? record
-                : record with { Stats = record.Stats with { IndexSizeBytes = GetIndexSize(path) } };
+            return record with { Stats = record.Stats with { IndexSizeBytes = GetIndexSize(path) } };
         }
         catch (JsonException exception)
         {
@@ -128,6 +135,45 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
     /// <summary>Restores an interrupted replacement or removes its temporary files. Active builds are skipped.</summary>
     public Task<bool> TryRecoverAsync(Guid documentId, Func<CancellationToken, Task<bool>> isOrphan,
         CancellationToken cancellationToken) =>
+        TryRecoverAsync(documentId, isOrphan, null, cancellationToken);
+
+    /// <summary>Recovers a published commit after registry loss and removes unreadable indexes.</summary>
+    public Task<bool> TryRecoverPublishedCommitAsync(Guid documentId,
+        Func<DocumentRecord, CancellationToken, Task> restoreRecord, CancellationToken cancellationToken) =>
+        TryRecoverAsync(documentId, static _ => Task.FromResult(false), async (path, token) =>
+        {
+            string previousPath = path + PreviousSuffix;
+            DocumentRecord? record = TryReadCommit(documentId, path);
+            if (record is null)
+            {
+                record = TryReadCommit(documentId, previousPath);
+                CloseReader(path);
+                DeleteDirectory(path);
+                if (record is not null)
+                {
+                    await MoveDirectoryAsync(previousPath, path, token).ConfigureAwait(false);
+                }
+            }
+
+            DeleteDirectory(previousPath);
+            if (record is not null)
+            {
+                await restoreRecord(record, token).ConfigureAwait(false);
+            }
+        }, cancellationToken);
+
+    private static DocumentRecord? TryReadCommit(Guid documentId, string path)
+    {
+        try { return ReadCommit(documentId, path); }
+        catch (Exception exception) when (IsIndexReadFailure(exception) ||
+            exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    private Task<bool> TryRecoverAsync(Guid documentId, Func<CancellationToken, Task<bool>> isOrphan,
+        Func<string, CancellationToken, Task>? recoverCommit, CancellationToken cancellationToken) =>
         Task.Run(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -147,12 +193,16 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
                 DeleteDirectory(path);
                 DeleteDirectory(path + PreviousSuffix);
             }
-            else
+            else if (recoverCommit is null)
             {
                 await RestorePreviousDirectoryAsync(path, cancellationToken).ConfigureAwait(false);
             }
 
             DeleteDirectory(path + BuildingSuffix);
+            if (recoverCommit is not null)
+            {
+                await recoverCommit(path, cancellationToken).ConfigureAwait(false);
+            }
             return true;
         }, cancellationToken);
 

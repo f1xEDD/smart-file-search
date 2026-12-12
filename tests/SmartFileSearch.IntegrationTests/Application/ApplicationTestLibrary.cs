@@ -11,11 +11,14 @@ internal sealed class ApplicationTestLibrary : IDisposable
 {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("sfs-app-");
 
-    public ApplicationTestLibrary(Action<IServiceCollection>? configure = null)
+    public ApplicationTestLibrary(Action<IServiceCollection>? configure = null) =>
+        Services = CreateRestartedProvider(configure);
+
+    public ServiceProvider CreateRestartedProvider(Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection().AddSmartFileSearch(new SmartFileSearchOptions(_directory.FullName));
         configure?.Invoke(services);
-        Services = services.BuildServiceProvider(validateScopes: true);
+        return services.BuildServiceProvider(validateScopes: true);
     }
 
     public ServiceProvider Services { get; }

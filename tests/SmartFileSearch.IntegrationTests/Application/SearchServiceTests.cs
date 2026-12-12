@@ -34,7 +34,7 @@ public sealed class SearchServiceTests
         await store.SaveAsync(new AppSettings(HistoryEnabled: false), token);
         Assert.Equal(SearchStatus.Succeeded,
             (await fixture.Search.SearchAsync(id, new SearchQuery("station", SearchMode.Smart), token)).Status);
-        Assert.Equal(id, Assert.Single(await fixture.Documents.ListAsync(token)).DocumentId);
+        Assert.Equal(id, Assert.Single(await fixture.Documents.ListAsync(token)).Document.DocumentId);
         await fixture.Documents.DeleteAsync(id, token);
 
         Assert.Null(await fixture.Documents.GetAsync(id, token));

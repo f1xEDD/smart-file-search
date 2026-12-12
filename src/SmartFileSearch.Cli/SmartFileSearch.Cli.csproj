@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
+    <InternalsVisibleTo Include="SmartFileSearch.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>

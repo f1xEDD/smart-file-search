@@ -10,6 +10,7 @@ using SmartFileSearch.Core.Fragments;
 using SmartFileSearch.Core.Options;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Infrastructure.Storage;
+using SmartFileSearch.Search.Indexing;
 
 using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
 using Progress = SmartFileSearch.Application.Indexing.IndexingProgress;
@@ -20,10 +21,12 @@ namespace SmartFileSearch.Application.Library;
 /// <summary>Coordinates streaming builds, cancellation and progress for one local library.</summary>
 public sealed class DocumentIndexingService(
     DocumentLibrary library, SqliteDocumentRegistry registry, IIndexVersionProvider versions,
-    IDocumentIndexWriter index, IEnumerable<IDocumentExtractor> extractors, IFragmenter fragmenter, StoragePaths paths)
+    IDocumentIndexWriter index, IEnumerable<IDocumentExtractor> extractors, IFragmenter fragmenter, StoragePaths paths,
+    IIndexVolumeSpace indexVolumeSpace)
     : IIndexingService
 {
     private const long LargeDocumentBytes = 500L * 1024 * 1024;
+    private const long MinimumIndexSpaceBytes = 32L * 1024 * 1024;
     private static readonly object FlightsGate = new();
     private static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
@@ -31,6 +34,11 @@ public sealed class DocumentIndexingService(
     private static readonly Dictionary<string, Flight> DocumentFlights = new(PathComparer);
     private static readonly Dictionary<string, TaskCompletionSource> Deletions = new(PathComparer);
     private readonly Dictionary<FileFormat, IDocumentExtractor> _extractors = extractors.ToDictionary(item => item.Format);
+    internal Func<string, long?> ReadSourceLength { get; init; } = static path =>
+    {
+        var source = new FileInfo(path);
+        return source.Exists ? source.Length : null;
+    };
 
     public Task<IndexingOutcome> IndexAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
         CancellationToken cancellationToken)
@@ -224,13 +232,13 @@ public sealed class DocumentIndexingService(
         }
     }
 
-    private static string? GetLargeDocumentMessage(string path)
+    private string? GetLargeDocumentMessage(string path)
     {
         try
         {
-            var source = new FileInfo(path);
-            return source.Exists && source.Length > LargeDocumentBytes
-                ? FormattableString.Invariant($"Large document ({source.Length} bytes). Indexing may take longer.")
+            long? size = ReadSourceLength(path);
+            return size > LargeDocumentBytes
+                ? FormattableString.Invariant($"Large document ({size} bytes). Indexing may take longer.")
                 : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -249,6 +257,8 @@ public sealed class DocumentIndexingService(
         var extraction = new Stopwatch();
         long textBytes = 0;
         long blocksRead = 0;
+        long requiredBytes = Math.Max(MinimumIndexSpaceBytes,
+            document.SizeBytes > long.MaxValue / 2 ? long.MaxValue : 2 * document.SizeBytes);
 
         try
         {
@@ -267,6 +277,11 @@ public sealed class DocumentIndexingService(
             if (document.SizeBytes > LargeDocumentBytes)
             {
                 warnings = [new ExtractionWarning(ExtractionWarningCode.LargeDocument, [], document.SizeBytes)];
+            }
+
+            if (indexVolumeSpace.GetAvailableBytes(paths.IndexesDirectory) is long availableBytes && availableBytes < requiredBytes)
+            {
+                throw InsufficientSpace(document, requiredBytes);
             }
 
             flight.Report(new Progress(IndexingStage.Extracting, 0.08));
@@ -314,17 +329,30 @@ public sealed class DocumentIndexingService(
         }
         catch (DocumentProcessingException exception)
         {
-            var record = exception.Code == DocumentErrorCode.IndexLocked || published
+            var failure = exception.Code switch
+            {
+                DocumentErrorCode.CorruptedDocument when !File.Exists(document.FilePath) ||
+                    (exception.InnerException is { } cause && HasSourceIoCause(cause)) =>
+                    DocumentLibrary.SourceUnavailable(document.FilePath, exception),
+                DocumentErrorCode.CorruptedDocument when !LuceneDocumentIndex.SourceMatches(document) =>
+                    new DocumentProcessingException(DocumentErrorCode.FileChangedDuringIndexing,
+                        $"The source file changed during indexing: '{document.FilePath}'.", exception),
+                DocumentErrorCode.InsufficientDiskSpace when exception.RequiredBytes != requiredBytes =>
+                    InsufficientSpace(document, requiredBytes, exception.InnerException ?? exception),
+                _ => exception
+            };
+            var record = failure.Code == DocumentErrorCode.IndexLocked || published
                 ? await registry.GetAsync(document.DocumentId, CancellationToken.None).ConfigureAwait(false)
-                : await RestoreRecordAsync(exception.Code switch
+                : await RestoreRecordAsync(failure.Code switch
                 {
                     DocumentErrorCode.FileChangedDuringIndexing => IndexState.Stale,
                     DocumentErrorCode.SourceUnavailable => document.IndexState,
-                    DocumentErrorCode.IndexStorageFailed when document.IndexState == IndexState.Stale => IndexState.Stale,
+                    DocumentErrorCode.IndexStorageFailed or DocumentErrorCode.InsufficientDiskSpace
+                        when document.IndexState == IndexState.Stale => IndexState.Stale,
                     _ when document.IndexState == IndexState.Ready => IndexState.Ready,
                     _ => IndexState.Failed
                 }).ConfigureAwait(false);
-            return Failed(record, warnings, exception);
+            return Failed(record, warnings, failure);
         }
         catch (Exception exception) when (!published && exception is (IOException or UnauthorizedAccessException))
         {
@@ -394,7 +422,7 @@ public sealed class DocumentIndexingService(
                 extraction.Start();
                 bool hasBlock;
                 try { hasBlock = await reader.MoveNextAsync().ConfigureAwait(false); }
-                catch (Exception exception) when (IsSourceIoFailure(exception))
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     throw DocumentLibrary.SourceUnavailable(document.FilePath, exception);
                 }
@@ -421,16 +449,17 @@ public sealed class DocumentIndexingService(
             return await _extractors[document.Format].ExtractAsync(document.FilePath, progress, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (Exception exception) when (IsSourceIoFailure(exception))
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw DocumentLibrary.SourceUnavailable(document.FilePath, exception);
         }
     }
 
-    private static bool IsSourceIoFailure(Exception exception) =>
-        exception is IOException or UnauthorizedAccessException ||
-        exception is DocumentProcessingException { Code: DocumentErrorCode.CorruptedDocument, InnerException: { } cause } &&
-        HasSourceIoCause(cause);
+    private static DocumentProcessingException InsufficientSpace(DocumentRecord document, long requiredBytes,
+        Exception? cause = null) =>
+        new(DocumentErrorCode.InsufficientDiskSpace,
+            FormattableString.Invariant($"Insufficient disk space to index '{document.FileName}'. Required: {requiredBytes} bytes."),
+            cause, requiredBytes);
 
     private static bool HasSourceIoCause(Exception exception) =>
         exception is IOException and not EndOfStreamException or UnauthorizedAccessException ||

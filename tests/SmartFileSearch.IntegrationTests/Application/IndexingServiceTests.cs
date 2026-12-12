@@ -517,6 +517,11 @@ public sealed class IndexingServiceTests
         Assert.Equal(IndexingStatus.Failed, outcome.Status);
         Assert.Equal(error, outcome.ErrorCode);
         Assert.Equal(registered ? IndexState.Failed : null, outcome.Document?.IndexState);
+        if (outcome.Document is { } record)
+        {
+            Assert.Equal(record, await fixture.Documents.GetAsync(record.DocumentId, token));
+            Assert.False(Directory.Exists(fixture.Paths.GetIndexDirectory(record.DocumentId)));
+        }
         AssertNoStaging(fixture);
     }
 

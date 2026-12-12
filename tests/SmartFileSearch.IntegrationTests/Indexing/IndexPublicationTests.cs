@@ -221,14 +221,13 @@ public sealed class IndexPublicationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task BuildAsync_DiskFullWhileCommitting_ReportsThreeTimesUtf8TextSize()
+    public async Task BuildAsync_DiskFullWhileCommitting_ClassifiesStorageErrorAndPreservesIndex()
     {
         var token = TestContext.Current.CancellationToken;
         using var fixture = new IndexTestLibrary();
         var record = await fixture.OpenTextAsync(new string('x', 2000), token);
         await fixture.PublishAsync(record, IndexTestLibrary.Fragments(record.DocumentId, "old"), token);
         const string text = "оплата заказа";
-        int requiredBytes = 3 * Encoding.UTF8.GetByteCount(text);
         var diskFull = new IOException("Disk full", OperatingSystem.IsWindows() ? 112 : 28);
         var progress = new InlineProgress<IndexingProgress>(update =>
         {
@@ -242,9 +241,8 @@ public sealed class IndexPublicationTests(ITestOutputHelper output)
 
         var failure = (await build.Should().ThrowAsync<DocumentProcessingException>()).Which;
         failure.Code.Should().Be(DocumentErrorCode.InsufficientDiskSpace);
-        failure.RequiredBytes.Should().Be(requiredBytes);
+        failure.RequiredBytes.Should().BeNull();
         failure.InnerException.Should().BeSameAs(diskFull);
-        failure.Message.Should().Contain(FormattableString.Invariant($"{requiredBytes} bytes"));
         Directory.Exists(fixture.StagePath(record.DocumentId)).Should().BeFalse();
         (await fixture.Index.GetFragmentAsync(record.DocumentId, 0, token))!.Text.Should().Be("old");
     }
