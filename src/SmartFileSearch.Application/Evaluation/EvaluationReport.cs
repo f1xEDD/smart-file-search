@@ -8,12 +8,12 @@ public sealed record MeasurementSummary(int AnswerableQueries, int NoAnswerQueri
 public sealed record QueryReport(string Id, string Class, string Doc, bool ExpectedNoAnswer, bool NoRelevantResults,
     QueryMeasurement Measurement, double[] RankedScores, string[] UnexpectedDocuments);
 
-public sealed record DocumentMeasurement(string Id, int? PageCount, int FragmentCount, string PdfSha256,
-    int SectionsWithMultipleFragments, string[] SameSectionContrastQueries);
+public sealed record DocumentMeasurement(string Id, int? PageCount, int FragmentCount, string? PdfSha256,
+    int SectionsWithMultipleFragments, string[] SameSectionContrastQueries, string Format);
 public sealed record RankChange(string Id, int PreviousRank, int? CurrentRank);
 
 public sealed record EvaluationReport(MeasurementSummary Overall, SortedDictionary<string, MeasurementSummary> Classes,
-    QueryReport[] Queries, DocumentMeasurement[] Documents)
+    QueryReport[] Queries, DocumentMeasurement[] Documents, SortedDictionary<string, MeasurementSummary> Formats)
 {
     public EvaluationBaseline ToBaseline() => new(Overall, Classes, new SortedDictionary<string, int?>(
         Queries.Where(query => !query.ExpectedNoAnswer).ToDictionary(query => query.Id,

@@ -1,17 +1,17 @@
 {
   "overall": {
-    "answerableQueries": 60,
-    "noAnswerQueries": 5,
+    "answerableQueries": 74,
+    "noAnswerQueries": 8,
     "metrics": {
-      "precisionAt5": 0.37666666666666626,
-      "recallAt10": 0.9111111111111112,
-      "mrrAt10": 0.9458333333333333,
-      "ndcgAt10": 0.9020970913570603,
-      "precisionAt5Normalized": 0.8961111111111111
+      "precisionAt5": 0.3432432432432428,
+      "recallAt10": 0.927927927927928,
+      "mrrAt10": 0.956081081081081,
+      "ndcgAt10": 0.9206192632624813,
+      "precisionAt5Normalized": 0.9157657657657657
     },
     "noAnswerRate": 1,
-    "precisionAt5Ceiling": 0.4499999999999996,
-    "successAt5": 0.9833333333333333,
+    "precisionAt5Ceiling": 0.40270270270270225,
+    "successAt5": 0.9864864864864865,
     "distractorsAboveRelevant": 3
   },
   "classes": {
@@ -31,68 +31,68 @@
       "distractorsAboveRelevant": 0
     },
     "exact": {
-      "answerableQueries": 6,
+      "answerableQueries": 10,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.5000000000000001,
+        "precisionAt5": 0.3800000000000001,
         "recallAt10": 1,
         "mrrAt10": 1,
         "ndcgAt10": 1,
         "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.5000000000000001,
+      "precisionAt5Ceiling": 0.3800000000000001,
       "successAt5": 1,
       "distractorsAboveRelevant": 0
     },
     "morph": {
-      "answerableQueries": 6,
+      "answerableQueries": 7,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.46666666666666673,
+        "precisionAt5": 0.42857142857142866,
         "recallAt10": 1,
         "mrrAt10": 1,
-        "ndcgAt10": 0.9741932319295225,
+        "ndcgAt10": 0.9778799130824478,
         "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.46666666666666673,
+      "precisionAt5Ceiling": 0.42857142857142866,
       "successAt5": 1,
       "distractorsAboveRelevant": 0
     },
     "natural-question": {
-      "answerableQueries": 7,
+      "answerableQueries": 8,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.2571428571428571,
-        "recallAt10": 0.6428571428571429,
-        "mrrAt10": 0.6428571428571429,
-        "ndcgAt10": 0.5982280012944472,
-        "precisionAt5Normalized": 0.5571428571428572
+        "precisionAt5": 0.24999999999999997,
+        "recallAt10": 0.6875,
+        "mrrAt10": 0.6875,
+        "ndcgAt10": 0.6484495011326413,
+        "precisionAt5Normalized": 0.6125
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.6,
-      "successAt5": 0.8571428571428571,
+      "precisionAt5Ceiling": 0.55,
+      "successAt5": 0.875,
       "distractorsAboveRelevant": 2
     },
     "negation": {
-      "answerableQueries": 6,
+      "answerableQueries": 7,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.26666666666666666,
-        "recallAt10": 0.638888888888889,
-        "mrrAt10": 0.875,
-        "ndcgAt10": 0.6625302853844945,
-        "precisionAt5Normalized": 0.5888888888888889
+        "precisionAt5": 0.2571428571428572,
+        "recallAt10": 0.6904761904761906,
+        "mrrAt10": 0.8928571428571429,
+        "ndcgAt10": 0.7107402446152811,
+        "precisionAt5Normalized": 0.6476190476190476
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.5333333333333333,
+      "precisionAt5Ceiling": 0.48571428571428577,
       "successAt5": 1,
       "distractorsAboveRelevant": 1
     },
     "no-answer": {
       "answerableQueries": 0,
-      "noAnswerQueries": 5,
+      "noAnswerQueries": 8,
       "metrics": {
         "precisionAt5": 0,
         "recallAt10": 0,
@@ -106,17 +106,17 @@
       "distractorsAboveRelevant": 0
     },
     "phrase": {
-      "answerableQueries": 5,
+      "answerableQueries": 7,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.27999999999999997,
+        "precisionAt5": 0.2571428571428571,
         "recallAt10": 1,
         "mrrAt10": 1,
         "ndcgAt10": 1,
         "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.27999999999999997,
+      "precisionAt5Ceiling": 0.2571428571428571,
       "successAt5": 1,
       "distractorsAboveRelevant": 0
     },
@@ -136,47 +136,47 @@
       "distractorsAboveRelevant": 0
     },
     "technical-id-number": {
-      "answerableQueries": 8,
+      "answerableQueries": 11,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.3000000000000001,
+        "precisionAt5": 0.2727272727272729,
         "recallAt10": 1,
         "mrrAt10": 1,
         "ndcgAt10": 1,
         "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.3000000000000001,
+      "precisionAt5Ceiling": 0.2727272727272729,
       "successAt5": 1,
       "distractorsAboveRelevant": 0
     },
     "typo": {
-      "answerableQueries": 6,
+      "answerableQueries": 7,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.4666666666666666,
-        "recallAt10": 0.9444444444444445,
+        "precisionAt5": 0.42857142857142855,
+        "recallAt10": 0.9523809523809524,
         "mrrAt10": 1,
-        "ndcgAt10": 0.9535318710558003,
-        "precisionAt5Normalized": 0.9444444444444445
+        "ndcgAt10": 0.9601701751906859,
+        "precisionAt5Normalized": 0.9523809523809524
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.5,
+      "precisionAt5Ceiling": 0.4571428571428572,
       "successAt5": 1,
       "distractorsAboveRelevant": 0
     },
     "word-order": {
-      "answerableQueries": 5,
+      "answerableQueries": 6,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.43999999999999995,
+        "precisionAt5": 0.39999999999999997,
         "recallAt10": 1,
         "mrrAt10": 1,
         "ndcgAt10": 1,
         "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.43999999999999995,
+      "precisionAt5Ceiling": 0.39999999999999997,
       "successAt5": 1,
       "distractorsAboveRelevant": 0
     }
@@ -223,6 +223,20 @@
     "synonym-04": 1,
     "synonym-05": 1,
     "synonym-06": 1,
+    "t10-docx-exact": 1,
+    "t10-docx-heading": 1,
+    "t10-docx-order": 1,
+    "t10-docx-question": 1,
+    "t10-docx-technical": 1,
+    "t10-md-code": 1,
+    "t10-md-exact": 1,
+    "t10-md-table": 1,
+    "t10-md-typo": 1,
+    "t10-txt-exact": 1,
+    "t10-txt-morph": 1,
+    "t10-txt-negation": 1,
+    "t10-txt-technical": 1,
+    "t10-txt-utf16": 1,
     "technical-id-number-01": 1,
     "technical-id-number-02": 1,
     "technical-id-number-03": 1,

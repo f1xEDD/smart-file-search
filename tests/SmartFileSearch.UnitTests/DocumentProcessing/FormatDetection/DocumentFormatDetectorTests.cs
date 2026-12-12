@@ -6,17 +6,19 @@ using SmartFileSearch.DocumentProcessing.FormatDetection;
 using SmartFileSearch.DocumentProcessing.Pdf;
 using Xunit;
 
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
+
 namespace SmartFileSearch.UnitTests.DocumentProcessing.FormatDetection;
 
 [Trait("AC", "AC-01")]
 public sealed class DocumentFormatDetectorTests
 {
     [Theory]
-    [InlineData(0, DocumentFormat.Pdf)]
-    [InlineData(1019, DocumentFormat.Pdf)]
+    [InlineData(0, FileFormat.Pdf)]
+    [InlineData(1019, FileFormat.Pdf)]
     [InlineData(1020, null)]
     [InlineData(1024, null)]
-    public void Detect_PdfMarkerAndWrongExtension_RecognizesOnlyTheHeaderWindow(int offset, DocumentFormat? expected)
+    public void Detect_PdfMarkerAndWrongExtension_RecognizesOnlyTheHeaderWindow(int offset, FileFormat? expected)
     {
         using var file = new TemporarySource(".txt");
         byte[] data = new byte[1100];
@@ -27,17 +29,17 @@ public sealed class DocumentFormatDetectorTests
         var detected = new DocumentFormatDetector().Detect(file.Path, data.AsSpan(0, 8));
 
         detected.Should().Be(expected);
-        extractor.CanHandle(file.Path, data).Should().Be(expected == DocumentFormat.Pdf);
-        extractor.Format.Should().Be(DocumentFormat.Pdf);
+        extractor.CanHandle(file.Path, data).Should().Be(expected == FileFormat.Pdf);
+        extractor.Format.Should().Be(FileFormat.Pdf);
     }
 
     [Theory]
-    [InlineData(true, true, DocumentFormat.Docx)]
+    [InlineData(true, true, FileFormat.Docx)]
     [InlineData(true, false, null)]
     [InlineData(false, true, null)]
     [InlineData(false, false, null)]
     public void Detect_ZipArchiveWithWrongExtension_RequiresBothWordEntries(bool contentTypes, bool document,
-        DocumentFormat? expected)
+        FileFormat? expected)
     {
         using var file = new TemporarySource(".log");
         using (var archive = ZipFile.Open(file.Path, ZipArchiveMode.Create))
@@ -62,15 +64,15 @@ public sealed class DocumentFormatDetectorTests
     }
 
     [Theory]
-    [InlineData(".txt", DocumentFormat.Txt)]
-    [InlineData(".TEXT", DocumentFormat.Txt)]
-    [InlineData(".log", DocumentFormat.Txt)]
-    [InlineData(".md", DocumentFormat.Markdown)]
-    [InlineData(".Markdown", DocumentFormat.Markdown)]
-    [InlineData(".pdf", DocumentFormat.Pdf)]
-    [InlineData(".docx", DocumentFormat.Docx)]
+    [InlineData(".txt", FileFormat.Txt)]
+    [InlineData(".TEXT", FileFormat.Txt)]
+    [InlineData(".log", FileFormat.Txt)]
+    [InlineData(".md", FileFormat.Markdown)]
+    [InlineData(".Markdown", FileFormat.Markdown)]
+    [InlineData(".pdf", FileFormat.Pdf)]
+    [InlineData(".docx", FileFormat.Docx)]
     [InlineData(".unknown", null)]
-    public void Detect_NonBinaryWithoutSignature_UsesSupportedExtensions(string extension, DocumentFormat? expected)
+    public void Detect_NonBinaryWithoutSignature_UsesSupportedExtensions(string extension, FileFormat? expected)
     {
         using var file = new TemporarySource(extension);
         File.WriteAllText(file.Path, "Local text\nplain or markdown\n");
@@ -83,8 +85,8 @@ public sealed class DocumentFormatDetectorTests
     [Theory]
     [InlineData(0, null)]
     [InlineData(8191, null)]
-    [InlineData(8192, DocumentFormat.Markdown)]
-    public void Detect_MarkdownWithNul_ChecksExactlyFirstEightKiB(int nulOffset, DocumentFormat? expected)
+    [InlineData(8192, FileFormat.Markdown)]
+    public void Detect_MarkdownWithNul_ChecksExactlyFirstEightKiB(int nulOffset, FileFormat? expected)
     {
         using var file = new TemporarySource(".md");
         byte[] data = new byte[8193];
@@ -108,14 +110,14 @@ public sealed class DocumentFormatDetectorTests
 
         var detected = new DocumentFormatDetector().Detect(file.Path, data);
 
-        detected.Should().Be(DocumentFormat.Docx);
+        detected.Should().Be(FileFormat.Docx);
     }
 
     [Theory]
-    [InlineData(".txt", 1200, DocumentFormat.Txt)]
-    [InlineData(".md", 1201, DocumentFormat.Markdown)]
-    [InlineData(".md", 65001, DocumentFormat.Markdown)]
-    public void Detect_BomPrecedesBinaryChecks_RecognizesEncodedText(string extension, int codePage, DocumentFormat expected)
+    [InlineData(".txt", 1200, FileFormat.Txt)]
+    [InlineData(".md", 1201, FileFormat.Markdown)]
+    [InlineData(".md", 65001, FileFormat.Markdown)]
+    public void Detect_BomPrecedesBinaryChecks_RecognizesEncodedText(string extension, int codePage, FileFormat expected)
     {
         using var file = new TemporarySource(extension);
         Encoding encoding = Encoding.GetEncoding(codePage);
@@ -137,20 +139,20 @@ public sealed class DocumentFormatDetectorTests
         byte[] data = Encoding.UTF8.GetBytes(text);
         File.WriteAllBytes(file.Path, data);
 
-        new DocumentFormatDetector().Detect(file.Path, data).Should().Be(DocumentFormat.Txt);
+        new DocumentFormatDetector().Detect(file.Path, data).Should().Be(FileFormat.Txt);
     }
 
     [Theory]
-    [InlineData("PDF version: \"%PDF-1.7\"", DocumentFormat.Markdown)]
-    [InlineData("%PDF-1.7", DocumentFormat.Pdf)]
-    public void Detect_PdfMarkerInNulFreeMarkdown_RecognizesPdfOnlyAtStart(string text, DocumentFormat expected)
+    [InlineData("PDF version: \"%PDF-1.7\"", FileFormat.Markdown)]
+    [InlineData("%PDF-1.7", FileFormat.Pdf)]
+    public void Detect_PdfMarkerInNulFreeMarkdown_RecognizesPdfOnlyAtStart(string text, FileFormat expected)
     {
         using var file = new TemporarySource(".md");
         byte[] data = Encoding.UTF8.GetBytes(text);
         File.WriteAllBytes(file.Path, data);
 
         new DocumentFormatDetector().Detect(file.Path, data).Should().Be(expected);
-        new PdfDocumentExtractor().CanHandle(file.Path, data).Should().Be(expected == DocumentFormat.Pdf);
+        new PdfDocumentExtractor().CanHandle(file.Path, data).Should().Be(expected == FileFormat.Pdf);
     }
 
     [Fact]
@@ -167,8 +169,8 @@ public sealed class DocumentFormatDetectorTests
         byte[] data = File.ReadAllBytes(file.Path);
         var detector = new DocumentFormatDetector();
 
-        detector.Detect(file.Path, data.AsSpan(0, 8)).Should().Be(DocumentFormat.Docx);
-        detector.Detect(file.Path, data).Should().Be(DocumentFormat.Docx);
+        detector.Detect(file.Path, data.AsSpan(0, 8)).Should().Be(FileFormat.Docx);
+        detector.Detect(file.Path, data).Should().Be(FileFormat.Docx);
         new PdfDocumentExtractor().CanHandle(file.Path, data).Should().BeFalse();
     }
 

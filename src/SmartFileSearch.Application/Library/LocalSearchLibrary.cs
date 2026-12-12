@@ -30,12 +30,12 @@ public sealed class LocalSearchLibrary : IDisposable
                     .Select(file => (file.FullName, true))
                 : []);
         Documents = new DocumentLibrary(_registry, new DocumentFormatDetector(), versions, _index);
-        Indexer = new PdfIndexingService(Documents, _registry, versions, _index);
+        Indexer = new DocumentIndexingService(Documents, _registry, versions, _index);
         Search = new SearchEngine(_index, _thesaurus);
     }
 
     public DocumentLibrary Documents { get; }
-    public PdfIndexingService Indexer { get; }
+    public DocumentIndexingService Indexer { get; }
     public ISearchEngine Search { get; }
 
     private static readonly Lazy<Task> DictionaryPreload = new(() => Task.Run(AnalysisDictionaries.Preload));

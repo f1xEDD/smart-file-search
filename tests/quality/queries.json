@@ -1608,5 +1608,242 @@
         "grade": 0
       }
     ]
+  },
+  {
+    "id": "t10-docx-exact",
+    "class": "exact",
+    "doc": "glasshouse",
+    "text": "copper hygrometer stores its zero point",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "glasshouse",
+        "anchor": "copper hygrometer stores its zero point",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-docx-technical",
+    "class": "technical-id-number",
+    "doc": "glasshouse",
+    "text": "GHS-714",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "glasshouse",
+        "anchor": "Silica cartridge | Replace after cycle GHS-714",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-docx-question",
+    "class": "natural-question",
+    "doc": "glasshouse",
+    "text": "What releases the amber latch when the exit shutter is blocked?",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "glasshouse",
+        "anchor": "controller releases the amber latch",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-docx-order",
+    "class": "word-order",
+    "doc": "glasshouse",
+    "text": "housing ballast ultraviolet",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "glasshouse",
+        "anchor": "Disconnect the ultraviolet ballast before opening the housing.",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-docx-heading",
+    "class": "exact",
+    "doc": "glasshouse",
+    "text": "\"Safety interlocks\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "glasshouse",
+        "anchor": "1.1 Safety interlocks",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-docx-toc",
+    "class": "no-answer",
+    "doc": "glasshouse",
+    "text": "\"Chromatic mycelium tribunal\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": []
+  },
+  {
+    "id": "t10-txt-exact",
+    "class": "exact",
+    "doc": "kiln-ledger",
+    "text": "синяя термопара подаёт сигнал",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "kiln-ledger",
+        "anchor": "Синяя термопара подаёт сигнал",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-txt-morph",
+    "class": "morph",
+    "doc": "kiln-ledger",
+    "text": "контрольной заслонки",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "kiln-ledger",
+        "anchor": "Контрольные заслонки открывают",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-txt-negation",
+    "class": "negation",
+    "doc": "kiln-ledger",
+    "text": "кожух без растворителя",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "kiln-ledger",
+        "anchor": "Защитный кожух сушат без растворителя.",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-txt-utf16",
+    "class": "phrase",
+    "doc": "kiln-calibration",
+    "text": "\"кварцевый тигель\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "kiln-calibration",
+        "anchor": "Кварцевый тигель проверяют",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-txt-technical",
+    "class": "technical-id-number",
+    "doc": "kiln-calibration",
+    "text": "KILN-509",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "kiln-calibration",
+        "anchor": "Расхождение показаний регистрируют под кодом KILN-509.",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-txt-no-answer",
+    "class": "no-answer",
+    "doc": "kiln-calibration",
+    "text": "\"Гексагональная свирель меридиана\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": []
+  },
+  {
+    "id": "t10-md-exact",
+    "class": "exact",
+    "doc": "observatory",
+    "text": "graphite collimator",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "observatory",
+        "anchor": "graphite collimator is aligned",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-md-typo",
+    "class": "typo",
+    "doc": "observatory",
+    "text": "ruby photodiodde",
+    "mode": "smart",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "observatory",
+        "anchor": "ruby photodiode returns to standby",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-md-table",
+    "class": "phrase",
+    "doc": "observatory",
+    "text": "\"sapphire polarizer\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "observatory",
+        "anchor": "Sapphire polarizer | Rotate the filter through ninety degrees.",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-md-code",
+    "class": "technical-id-number",
+    "doc": "observatory",
+    "text": "SPECTRA-208",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": [
+      {
+        "doc": "observatory",
+        "anchor": "SPECTRA-208 archive checksum accepted",
+        "grade": 3
+      }
+    ]
+  },
+  {
+    "id": "t10-md-front-matter",
+    "class": "no-answer",
+    "doc": "observatory",
+    "text": "\"Xenolith marzipan covenant\"",
+    "mode": "exact",
+    "sensitivity": "medium",
+    "judgments": []
   }
 ]

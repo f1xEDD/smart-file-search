@@ -114,7 +114,10 @@ internal sealed partial class PdfOutline
     [GeneratedRegex(@"^[\s\p{P}]*(?:\p{Nd}+(?:[.\-]\p{Nd}+)*(?:[\s\p{P}]+|$))?")]
     private static partial Regex LeadingSectionNumber();
 
-    [GeneratedRegex(@"^(?:\d+(?:\.\d+)*|\p{L}(?:\.\d+)+)\s")]
+    // DOCX and Markdown apply the same section-number rule as PDF bookmarks.
+    internal static bool IsNumberedSection(string text) => NumberedSection().IsMatch(text);
+
+    [GeneratedRegex(@"^(?:\d{1,3}(?:\.\d+)*\.?|\p{L}(?:\.\d+)+)\s")]
     private static partial Regex NumberedSection();
 
     private void AddBookmarks(IReadOnlyList<BookmarkNode> nodes, ImmutableArray<string> parents, int pageCount)
@@ -124,9 +127,9 @@ internal sealed partial class PdfOutline
             string title = PdfPageLayout.Normalize(node.Title);
             ImmutableArray<string> path = parents;
             // ADR 0001 §26: numbered sections bypass unnumbered outline groups.
-            if (NumberedSection().IsMatch(title))
+            if (IsNumberedSection(title))
             {
-                while (path.Length > 0 && !NumberedSection().IsMatch(path[^1]))
+                while (path.Length > 0 && !IsNumberedSection(path[^1]))
                 {
                     path = path.RemoveAt(path.Length - 1);
                 }

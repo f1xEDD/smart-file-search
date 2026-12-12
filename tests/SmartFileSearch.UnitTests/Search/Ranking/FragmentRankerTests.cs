@@ -97,6 +97,19 @@ public sealed class FragmentRankerTests
     }
 
     [Fact]
+    [Trait("AC", "AC-10")]
+    public void Rank_MergedDocxParagraphs_ReportsTheFirstParagraphIndex()
+    {
+        var first = Candidate(0, "alpha\n", bm25: 0.8, next: 1, paragraphIndex: 6);
+        var second = Candidate(1, "alpha.", start: first.Fragment.Text.Length, paragraphIndex: 7);
+
+        var result = Rank([Exact("alpha")], [first, second], Bm25Only()).Should().ContainSingle().Which;
+
+        result.FragmentIds.Should().Equal(0, 1);
+        result.Location.ParagraphIndex.Should().Be(6);
+    }
+
+    [Fact]
     public void Rank_NeighborsSeparatedByGap_LeavesBothResults()
     {
         var results = Rank([Exact("alpha")], [Candidate(0, "alpha", next: 1), Candidate(1, "alpha", start: 6)]);
@@ -227,8 +240,10 @@ public sealed class FragmentRankerTests
 
     private static Concept Exact(string word) => new(word, ConceptKind.Term, false, [new QueryExpansion(word, MatchKind.Exact, 1)]);
 
-    private static IndexCandidate Candidate(int id, string text, long start = 0, double bm25 = 1, int? next = null) =>
-        new(new Fragment(id, Guid.Empty, text, new SectionPath([]), "", new SourceLocation(start, start + text.Length),
+    private static IndexCandidate Candidate(int id, string text, long start = 0, double bm25 = 1, int? next = null,
+        int? paragraphIndex = null) =>
+        new(new Fragment(id, Guid.Empty, text, new SectionPath([]), "",
+            new SourceLocation(start, start + text.Length, paragraphIndex: paragraphIndex),
             null, next, 0), bm25);
 
     private static ImmutableArray<SearchResult> Rank(ImmutableArray<Concept> concepts, ImmutableArray<IndexCandidate> candidates,

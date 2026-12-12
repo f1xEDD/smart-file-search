@@ -26,7 +26,7 @@ public static class SfsCli
 
         var indexPath = new Argument<string>("file");
         var force = new Option<bool>("--force") { Description = "Rebuild even if the index is current." };
-        var index = new Command("index", "Index a PDF or reuse its current index.") { indexPath, force };
+        var index = new Command("index", "Index a PDF, DOCX, TXT or Markdown document, or reuse its current index.") { indexPath, force };
         Add(index, async (parse, token) =>
         {
             string path = RequireFile(parse.GetValue(indexPath)!);
@@ -56,7 +56,7 @@ public static class SfsCli
         var explain = new Option<bool>("--explain");
         var failOnEmpty = new Option<bool>("--fail-on-empty");
         var searchJson = JsonOption();
-        var search = new Command("search", "Search a local PDF or indexed document ID.")
+        var search = new Command("search", "Search a local document or indexed document ID.")
             { target, query, exact, top, sensitivity, explain, searchJson, failOnEmpty, lang };
         Add(search, async (parse, token) =>
         {
@@ -75,7 +75,7 @@ public static class SfsCli
                     throw new CliUsageException($"Unknown document ID: {id:D}");
                 if (document.IndexState != IndexState.Ready)
                 {
-                    throw new IOException($"The document index is {document.IndexState}. Run sfs index with the source PDF.");
+                    throw new IOException($"The document index is {document.IndexState}. Run sfs index with the source document.");
                 }
             }
             else
@@ -251,15 +251,25 @@ public static class SfsCli
 
     private sealed class CliProgress(TextWriter writer) : IProgress<IndexingProgress>
     {
-        private readonly Dictionary<IndexingStage, long> _observed = [];
+        private readonly Dictionary<IndexingStage, (long Units, int Updates)> _observed = [];
 
         public void Report(IndexingProgress value)
         {
-            long interval = value.Stage == IndexingStage.Hashing ? 16 * 1024 * 1024 : 100;
-            if (!_observed.TryGetValue(value.Stage, out long previous) ||
-                value.ProcessedUnits - previous >= interval || value.ProcessedUnits == value.TotalUnits)
+            if (value.Message is { } message)
             {
-                _observed[value.Stage] = value.ProcessedUnits;
+                writer.WriteLine(message);
+            }
+
+            var (previous, updates) = _observed.GetValueOrDefault(value.Stage);
+            int budget = value.Stage == IndexingStage.Extracting ? 72 : 8;
+            long minimumInterval = value.Stage == IndexingStage.Hashing ? 16 * 1024 * 1024 : 100;
+            long interval = value.TotalUnits is { } size
+                ? Math.Max(minimumInterval, (size - 1) / budget + 1)
+                : minimumInterval << Math.Max(0, updates - 1);
+            if (updates == 0 || (value.ProcessedUnits > previous &&
+                (value.ProcessedUnits == value.TotalUnits || (updates < budget && value.ProcessedUnits - previous >= interval))))
+            {
+                _observed[value.Stage] = (value.ProcessedUnits, updates + 1);
                 writer.WriteLine(value.TotalUnits is { } total
                     ? $"{value.Stage}: {value.ProcessedUnits}/{total}"
                     : $"{value.Stage}: {value.ProcessedUnits}");

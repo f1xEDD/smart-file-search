@@ -4,49 +4,83 @@
       "id": "payments",
       "language": "ru",
       "layout": "plain",
-      "source": "docs/payments.txt"
+      "source": "docs/payments.txt",
+      "format": "pdf"
     },
     {
       "id": "maintenance",
       "language": "en",
       "layout": "plain",
-      "source": "docs/maintenance.txt"
+      "source": "docs/maintenance.txt",
+      "format": "pdf"
     },
     {
       "id": "field-notes",
       "language": "ru-en",
       "layout": "plain",
-      "source": "docs/field-notes.txt"
+      "source": "docs/field-notes.txt",
+      "format": "pdf"
     },
     {
       "id": "inspection-columns",
       "language": "en",
       "layout": "columns",
-      "source": "docs/inspection-columns.txt"
+      "source": "docs/inspection-columns.txt",
+      "format": "pdf"
     },
     {
       "id": "spare-parts",
       "language": "en",
       "layout": "tables",
-      "source": "docs/spare-parts.txt"
+      "source": "docs/spare-parts.txt",
+      "format": "pdf"
     },
     {
       "id": "water-treatment",
       "language": "ru-en",
       "layout": "plain",
-      "source": "docs/water-treatment.txt"
+      "source": "docs/water-treatment.txt",
+      "format": "pdf"
     },
     {
       "id": "dispense-calibration",
       "language": "ru",
       "layout": "plain",
-      "source": "docs/dispense-calibration.txt"
+      "source": "docs/dispense-calibration.txt",
+      "format": "pdf"
     },
     {
       "id": "coastal-station",
       "language": "en",
       "layout": "plain",
-      "source": "docs/coastal-station.json"
+      "source": "docs/coastal-station.json",
+      "format": "pdf"
+    },
+    {
+      "id": "glasshouse",
+      "source": "docs/glasshouse-work-order.json",
+      "language": "en",
+      "format": "docx"
+    },
+    {
+      "id": "kiln-ledger",
+      "source": "docs/kiln-ledger-1251.txt",
+      "language": "ru",
+      "format": "txt",
+      "encoding": "windows1251"
+    },
+    {
+      "id": "kiln-calibration",
+      "source": "docs/kiln-ledger-utf16.txt",
+      "language": "ru",
+      "format": "txt",
+      "encoding": "utf16Le"
+    },
+    {
+      "id": "observatory",
+      "source": "docs/observatory-runbook.md",
+      "language": "en",
+      "format": "markdown"
     }
   ]
 }

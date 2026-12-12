@@ -7,6 +7,8 @@ using SmartFileSearch.Core.Search;
 using SmartFileSearch.Core.Thesaurus;
 using Xunit;
 
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
+
 namespace SmartFileSearch.UnitTests.Core;
 
 public sealed class ExtractionAndThesaurusContractTests
@@ -136,8 +138,8 @@ public sealed class ExtractionAndThesaurusContractTests
         (typeof(IDocumentLibrary).GetMethod(nameof(IDocumentLibrary.OpenAsync),
             [typeof(string), typeof(IProgress<IndexingProgress>), typeof(CancellationToken)])?.ReturnType).Should().Be<Task<DocumentRecord>>();
         (typeof(IDocumentFormatDetector).GetMethod(nameof(IDocumentFormatDetector.Detect),
-            [typeof(string), typeof(ReadOnlySpan<byte>)])?.ReturnType).Should().Be<DocumentFormat?>();
-        (typeof(IDocumentExtractor).GetProperty(nameof(IDocumentExtractor.Format))?.PropertyType).Should().Be<DocumentFormat>();
+            [typeof(string), typeof(ReadOnlySpan<byte>)])?.ReturnType).Should().Be<FileFormat?>();
+        (typeof(IDocumentExtractor).GetProperty(nameof(IDocumentExtractor.Format))?.PropertyType).Should().Be<FileFormat>();
         (typeof(IIndexVersionProvider).GetProperty(nameof(IIndexVersionProvider.IndexSchemaVersion))?.PropertyType).Should().Be<int>();
         (typeof(IIndexVersionProvider).GetProperty(nameof(IIndexVersionProvider.AnalyzerVersion))?.PropertyType).Should().Be<int>();
         typeof(DocumentMetadata).GetProperty("CustomProperties").Should().BeNull();

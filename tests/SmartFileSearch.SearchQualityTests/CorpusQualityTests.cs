@@ -3,6 +3,7 @@ using SmartFileSearch.Application.Evaluation;
 using SmartFileSearch.Search.Evaluation;
 using UglyToad.PdfPig;
 using Xunit;
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
 
 namespace SmartFileSearch.SearchQualityTests;
 
@@ -18,6 +19,7 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
 
     [Fact]
     [Trait("AC", "AC-17")]
+    [Trait("AC", "AC-01")]
     public async Task EvaluateAsync_QualityCorpus_ReportsSpecTargetsAndStaysWithinBaseline()
     {
         var token = TestContext.Current.CancellationToken;
@@ -33,18 +35,32 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
         await VerifyTextAnchorsAsync(corpus, token);
 
         var report = await CorpusEvaluation.EvaluateAsync(manifest, FontPath, null, token);
-        var textDocuments = corpus.Documents.Where(doc => Path.GetExtension(doc.Source) == ".txt")
+        var textDocuments = corpus.Documents.Where(doc => doc.Format == FileFormat.Pdf && Path.GetExtension(doc.Source) == ".txt")
             .Select(doc => doc.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var doc in report.Documents)
         {
             output.WriteLine($"{doc.Id}: {doc.PageCount} pages, {doc.FragmentCount} fragments, {doc.SectionsWithMultipleFragments} sections with ≥ 2 fragments, SHA-256 {doc.PdfSha256}");
-            Assert.True(doc.PageCount >= 3, doc.Id);
+            if (doc.Format == "pdf") Assert.True(doc.PageCount >= 3, doc.Id);
+            else Assert.Null(doc.PageCount);
             if (textDocuments.Contains(doc.Id))
             {
                 Assert.True(doc.FragmentCount >= 20, doc.Id);
                 Assert.True(doc.SectionsWithMultipleFragments >= 3, doc.Id);
             }
         }
+
+        foreach (string format in new[] { "docx", "txt", "md" })
+        {
+            var summary = report.Formats[format];
+            Assert.True(summary.AnswerableQueries >= 3, format);
+            Assert.True(summary.NoAnswerQueries >= 1, format);
+            Assert.Equal(1, summary.NoAnswerRate);
+            Assert.Equal(1, summary.Metrics.MrrAt10);
+        }
+        Assert.True(Assert.Single(report.Queries, query => query.Id == "t10-docx-toc").NoRelevantResults);
+        var heading = Assert.Single(report.Queries, query => query.Id == "t10-docx-heading");
+        Assert.Equal(1, heading.Measurement.DirectAnswerRank);
+        Assert.Single(heading.RankedScores);
 
         var contrasts = report.Documents.SelectMany(doc => doc.SameSectionContrastQueries)
             .ToHashSet(StringComparer.Ordinal);
@@ -221,7 +237,7 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
 
     private async Task VerifyTextAnchorsAsync(EvaluationFiles corpus, CancellationToken cancellationToken)
     {
-        foreach (var document in corpus.Documents.Where(doc => Path.GetExtension(doc.Source) == ".txt"))
+        foreach (var document in corpus.Documents.Where(doc => doc.Format == FileFormat.Pdf && Path.GetExtension(doc.Source) == ".txt"))
         {
             string source = await File.ReadAllTextAsync(Path.Combine(corpus.Directory, document.Source), cancellationToken);
             if (document.Layout == CorpusLayout.Tables)
@@ -297,9 +313,13 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
             $"{name} ({summary.AnswerableQueries} rated, {summary.NoAnswerQueries} empty): P@5 {m.PrecisionAt5:F3}, P@5norm {m.PrecisionAt5Normalized:F3}, R@10 {m.RecallAt10:F3}, MRR@10 {m.MrrAt10:F3}, nDCG@10 {m.NdcgAt10:F3}, no-answer {empty}, P@5 ceiling {ceiling}, Success@5 {success}, grade-0 above {summary.DistractorsAboveRelevant}"));
     }
 
-    private void WriteTarget(string metric, double current, double target) =>
+    private void WriteTarget(string metric, double current, double target)
+    {
         output.WriteLine(FormattableString.Invariant(
             $"{metric}: {current:F3}, target ≥ {target:F2} ({(current >= target ? "met" : "below target")})"));
+
+        Assert.True(current >= target, FormattableString.Invariant($"{metric}: {current:F4} < {target:F4}"));
+    }
 
     private static void CheckRegression(string category, MeasurementSummary current, MeasurementSummary baseline)
     {

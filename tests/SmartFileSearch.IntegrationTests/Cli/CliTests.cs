@@ -1,10 +1,13 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
 using SmartFileSearch.Cli;
 using SmartFileSearch.TestFixtures;
-using UglyToad.PdfPig.Content;
 using Xunit;
+using PageSize = UglyToad.PdfPig.Content.PageSize;
 
 namespace SmartFileSearch.IntegrationTests.Cli;
 
@@ -28,9 +31,13 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
     {
         var token = TestContext.Current.CancellationToken;
         using var storage = new TempLibrary();
-        string text = Path.Combine(storage.Path, "source.txt");
+        string text = Path.Combine(storage.Path, "legacy.doc");
+        string brokenDocx = Path.Combine(storage.Path, "broken.docx");
+        string encryptedDocx = Path.Combine(storage.Path, "encrypted.docx");
         string corrupt = Path.Combine(storage.Path, "corrupt.pdf");
-        await File.WriteAllTextAsync(text, "This file uses an extractor planned for Phase 2.", token);
+        await File.WriteAllBytesAsync(text, [0xD0, 0xCF, 0x11, 0xE0], token);
+        await File.WriteAllBytesAsync(encryptedDocx, [0xD0, 0xCF, 0x11, 0xE0], token);
+        await File.WriteAllBytesAsync(brokenDocx, "PK\x03\x04 truncated"u8.ToArray(), token);
         await File.WriteAllTextAsync(corrupt, "%PDF-1.7\nThis file has a broken PDF structure.", token);
         using var scanned = new PdfFixture();
         scanned.Write(builder => PdfFixture.AddScanPage(builder));
@@ -38,6 +45,7 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         foreach (var (path, errorCode) in new[]
                  {
                      (text, "UnsupportedFormat"), (corrupt, "CorruptedDocument"), (scanned.Path, "NoTextLayer"),
+                     (brokenDocx, "CorruptedDocument"), (encryptedDocx, "PasswordProtected"),
                      (cli.FixturePath("password-protected.pdf"), "PasswordProtected")
                  })
         {
@@ -46,6 +54,103 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
             Assert.Empty(result.Output);
             Assert.Contains(errorCode, result.Error, StringComparison.Ordinal);
         }
+    }
+
+    [Theory]
+    [Trait("AC", "AC-01")]
+    [Trait("AC", "AC-09")]
+    [Trait("AC", "AC-10")]
+    [InlineData("docx", ".docx")]
+    [InlineData("docx", ".txt")]
+    [InlineData("txt", ".txt")]
+    [InlineData("md", ".md")]
+    public async Task RunAsync_NativeDocument_IndexAndSearchReturnRankOneWithFormatLocation(string format, string extension)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        string source = Path.Combine(storage.Path, $"document{extension}");
+        const string phrase = "cerulean prism calibration";
+        string canonical;
+        if (format == "docx")
+        {
+            using var package = WordprocessingDocument.Create(source, WordprocessingDocumentType.Document);
+            package.AddMainDocumentPart().Document = new Document(new Body(
+                new Paragraph(new ParagraphProperties(new OutlineLevel { Val = 0 }), new Run(new Text("Optics"))),
+                new Paragraph(new Run(new Text(phrase)))));
+            canonical = $"Optics\n{phrase}";
+        }
+        else if (format == "txt")
+        {
+            await File.WriteAllTextAsync(source, $"\r\n{phrase}\r\nSecond line.", new UTF32Encoding(true, true), token);
+            canonical = $"{phrase}\nSecond line.";
+        }
+        else
+        {
+            await File.WriteAllTextAsync(source, $"---\nlabel: metadata\n---\n\n**{phrase}**\nSecond line.", token);
+            canonical = $"{phrase}\nSecond line.";
+        }
+
+        var indexed = await cli.RunAsync(["index", source, "--data-dir", storage.Path], token);
+        Assert.True(indexed.ExitCode == 0, indexed.Error);
+        Assert.Contains("\tindexed\t", indexed.Output, StringComparison.Ordinal);
+        if (format == "txt") Assert.Contains("Encoding: utf-32BE", indexed.Error, StringComparison.OrdinalIgnoreCase);
+
+        string[] args = ["search", source, $"\"{phrase}\"", "--exact", "--top", "1", "--data-dir", storage.Path];
+        var result = await cli.RunAsync([.. args, "--json"], token);
+        Assert.True(result.ExitCode == 0, result.Error);
+        using var json = JsonDocument.Parse(result.Output);
+        var root = json.RootElement;
+        Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
+        var hit = Assert.Single(root.GetProperty("results").EnumerateArray());
+        string text = hit.GetProperty("text").GetString()!;
+        Assert.Contains(phrase, text, StringComparison.Ordinal);
+        Assert.Equal(text, canonical[hit.GetProperty("charStart").GetInt32()..hit.GetProperty("charEnd").GetInt32()]);
+        Assert.False(hit.TryGetProperty("pageStart", out _));
+        Assert.False(hit.TryGetProperty("pageEnd", out _));
+
+        int firstLine = format == "txt" ? 2 : 5;
+        if (format == "docx")
+        {
+            Assert.Equal(0, hit.GetProperty("paragraphIndex").GetInt32());
+            Assert.Equal("Optics", Assert.Single(hit.GetProperty("sectionPath").EnumerateArray()).GetString());
+            Assert.False(hit.TryGetProperty("lineStart", out _));
+        }
+        else
+        {
+            Assert.Equal(firstLine, hit.GetProperty("lineStart").GetInt32());
+            Assert.Equal(firstLine + 1, hit.GetProperty("lineEnd").GetInt32());
+            Assert.False(hit.TryGetProperty("paragraphIndex", out _));
+        }
+
+        foreach (string lang in new[] { "ru", "en" })
+        {
+            var human = await cli.RunAsync([.. args, "--lang", lang], token);
+            Assert.True(human.ExitCode == 0, human.Error);
+            string location = format == "docx"
+                ? lang == "ru" ? "абзац 1" : "paragraph 1"
+                : $"{(lang == "ru" ? "строки" : "lines")} {firstLine}–{firstLine + 1}";
+            Assert.Contains(location, human.Output, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task RunAsync_MultiMegabyteTxt_PrintsBoundedProgressAndCompletesExtraction()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        string path = Path.Combine(storage.Path, "synthetic.log.txt");
+        string chunk = string.Concat(Enumerable.Repeat("copper spectrometer measurement recorded ", 1500));
+        await using (var writer = new StreamWriter(path))
+        {
+            for (int i = 0; i < 96; i++) await writer.WriteAsync(chunk.AsMemory(), token);
+        }
+
+        var result = await cli.RunAsync(["index", path, "--data-dir", storage.Path], token);
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        Assert.InRange(result.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length, 2, 104);
+        long bytes = new FileInfo(path).Length;
+        Assert.Contains($"Extracting: {bytes}/{bytes}", result.Error, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -87,7 +87,7 @@ public static class PdfBenchmark
          from code in Enumerable.Range(4100, 10)
          select FormattableString.Invariant($"{phrase} SON-{code}")).ToArray();
 
-    private static async Task<(PdfIndexingResult Build, long PeakWorkingSet)> MeasureBuildAsync(
+    private static async Task<(DocumentIndexingResult Build, long PeakWorkingSet)> MeasureBuildAsync(
         LocalSearchLibrary library, string path, IProgress<IndexingProgress>? progress, CancellationToken cancellationToken)
     {
         using var process = Process.GetCurrentProcess();
@@ -98,7 +98,7 @@ public static class PdfBenchmark
         process.Refresh();
         long peak = process.WorkingSet64;
         var sampling = SampleWorkingSetAsync();
-        PdfIndexingResult build;
+        DocumentIndexingResult build;
         try
         {
             build = await library.Indexer.IndexAsync(path, false, progress, cancellationToken).ConfigureAwait(false);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using SmartFileSearch.Core.Search;
 
 namespace SmartFileSearch.Cli;
@@ -25,7 +26,12 @@ internal sealed record NoticeOutput(string Code, string[] Arguments);
 /// Offsets are zero-based UTF-16 with an exclusive end. Pages are one-based and inclusive.
 /// Explanation is null unless requested. Enum-valued fields use stable string names.</summary>
 internal sealed record HitOutput(int[] FragmentIds, string Text, string Snippet, RangeOutput SnippetRange,
-    RangeOutput[] Highlights, long CharStart, long CharEnd, int? PageStart, int? PageEnd, string[] SectionPath,
+    RangeOutput[] Highlights, long CharStart, long CharEnd,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PageStart,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PageEnd, string[] SectionPath,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? LineStart,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? LineEnd,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ParagraphIndex,
     double Score, string RelevanceTier, string? Explanation)
 {
     public static HitOutput Create(SearchResult hit, bool explain, bool russian) => new(
@@ -33,14 +39,21 @@ internal sealed record HitOutput(int[] FragmentIds, string Text, string Snippet,
         new RangeOutput(hit.SnippetRange.Start, hit.SnippetRange.End),
         [.. hit.Highlights.Select(range => new RangeOutput(range.Start, range.End))],
         hit.Location.CharStart, hit.Location.CharEnd, hit.Location.PageStart, hit.Location.PageEnd,
-        [.. hit.SectionPath.Headings], hit.Score, hit.RelevanceTier.ToString(),
+        [.. hit.SectionPath.Headings], hit.Location.LineStart, hit.Location.LineEnd, hit.Location.ParagraphIndex,
+        hit.Score, hit.RelevanceTier.ToString(),
         explain ? Explain(hit.Explanation, russian) : null);
 
     public string Format(int rank, bool russian)
     {
-        string page = PageStart is null ? "" : russian ? $" (стр. {PageStart}–{PageEnd})" : $" (pp. {PageStart}–{PageEnd})";
+        string location = (PageStart, ParagraphIndex, LineStart) switch
+        {
+            (int page, _, _) => russian ? $" (стр. {page}–{PageEnd})" : $" (pp. {page}–{PageEnd})",
+            (_, int paragraph, _) => russian ? $" (абзац {paragraph + 1})" : $" (paragraph {paragraph + 1})",
+            (_, _, int line) => russian ? $" (строки {line}–{LineEnd})" : $" (lines {line}–{LineEnd})",
+            _ => ""
+        };
         string heading = SectionPath.Length == 0 ? "" : $" {string.Join(" / ", SectionPath)}";
-        string summary = FormattableString.Invariant($"{rank}. [{RelevanceTier} {Score:F3}]{page}{heading}");
+        string summary = FormattableString.Invariant($"{rank}. [{RelevanceTier} {Score:F3}]{location}{heading}");
         return $"{summary}{Environment.NewLine}{Snippet}" +
             (Explanation is null ? "" : $"{Environment.NewLine}{Explanation}");
     }

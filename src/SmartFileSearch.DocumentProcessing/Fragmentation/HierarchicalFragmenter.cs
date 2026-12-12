@@ -43,7 +43,7 @@ public sealed class HierarchicalFragmenter : IFragmenter
             expectedStart = block.Location.CharEnd + 1;
             var previousSection = sections.Current;
             var section = sections.Read(block);
-            if (!ReferenceEquals(section, previousSection) && buffer.StartSection(section) is { } prior)
+            if (!ReferenceEquals(section, previousSection) && buffer.StartSection(section, block) is { } prior)
             {
                 yield return prior;
             }
@@ -386,7 +386,7 @@ public sealed class HierarchicalFragmenter : IFragmenter
         internal int MaxWords => maxWords;
         internal int MaxChars => maxChars;
 
-        internal Fragment? StartSection(Section section)
+        internal Fragment? StartSection(Section section, Block block)
         {
             if (_active.Parts.Count == 0 || AbsorbShortTail())
             {
@@ -394,8 +394,10 @@ public sealed class HierarchicalFragmenter : IFragmenter
             }
 
             var previous = _active.Last.Section;
-            var leadingHeadings = !_active.HasBody && previous.Path.Headings.Length < section.Path.Headings.Length &&
-                CommonPrefixLength(previous.Path.Headings, section.Path.Headings) == previous.Path.Headings.Length;
+            var leadingHeadings = !_active.HasBody &&
+                (block.HeadingLevel > _active.Last.Block.HeadingLevel ||
+                 (previous.Path.Headings.Length < section.Path.Headings.Length &&
+                  CommonPrefixLength(previous.Path.Headings, section.Path.Headings) == previous.Path.Headings.Length));
             return leadingHeadings || (_active.Words < minWords && previous.ChapterId == section.ChapterId)
                 ? null
                 : CloseWindow();
@@ -634,6 +636,7 @@ public sealed class HierarchicalFragmenter : IFragmenter
         var section = first.Section;
         var path = section.Path;
         var prefixLength = path.Headings.Length;
+        var leadingHeadings = true;
         var headingTexts = new List<string>();
         var seenHeadings = new HashSet<string>(StringComparer.Ordinal);
 
@@ -651,7 +654,6 @@ public sealed class HierarchicalFragmenter : IFragmenter
                 pageStart = MinPresent(pageStart, source.PageStart);
                 pageEnd = MaxPresent(pageEnd, source.PageEnd);
                 regions.AddRange(source.Regions);
-                previousBlock = block;
             }
 
             lineStart = MinPresent(lineStart, part.SourceLineStart ?? source.LineStart);
@@ -664,15 +666,18 @@ public sealed class HierarchicalFragmenter : IFragmenter
             if (!ReferenceEquals(section, part.Section))
             {
                 // A leading title belongs to the first chapter it introduces.
-                if (section.ChapterId != part.Section.ChapterId &&
-                    CommonPrefixLength(path.Headings, part.Section.Path.Headings) == path.Headings.Length)
+                var commonLength = CommonPrefixLength(path.Headings, part.Section.Path.Headings);
+                var detachedLeadingHeading = leadingHeadings && block.HeadingLevel > previousBlock?.HeadingLevel &&
+                    commonLength < path.Headings.Length;
+                if (detachedLeadingHeading ||
+                    (section.ChapterId != part.Section.ChapterId && commonLength == path.Headings.Length))
                 {
                     path = part.Section.Path;
                     prefixLength = path.Headings.Length;
                 }
                 else
                 {
-                    prefixLength = Math.Min(prefixLength, CommonPrefixLength(path.Headings, part.Section.Path.Headings));
+                    prefixLength = Math.Min(prefixLength, commonLength);
                 }
 
                 section = part.Section;
@@ -682,6 +687,9 @@ public sealed class HierarchicalFragmenter : IFragmenter
             {
                 headingTexts.Add(section.Heading);
             }
+
+            leadingHeadings &= block.Kind == BlockKind.Heading;
+            previousBlock = block;
         }
 
         var location = new SourceLocation(first.StartOffset, last.EndOffset, pageStart, pageEnd, lineStart, lineEnd,

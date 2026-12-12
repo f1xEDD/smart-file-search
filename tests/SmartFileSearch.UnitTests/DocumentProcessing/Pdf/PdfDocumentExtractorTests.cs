@@ -888,12 +888,15 @@ public sealed class PdfDocumentExtractorTests
     }
 
     [Theory]
-    [InlineData("Front matter", "1.1 Pump maintenance", false)]
-    [InlineData("1 Pump systems", "1.1 Pump maintenance", true)]
-    [InlineData("А.1 Pump systems", "B.2 Pump maintenance", true)]
+    [InlineData("Front matter", "1.1 Pump maintenance", 1)]
+    [InlineData("1 Pump systems", "1.1 Pump maintenance", 2)]
+    [InlineData("А.1 Pump systems", "B.2 Pump maintenance", 2)]
+    [InlineData("2024 highlights", "1.1. Pump maintenance", 1)]
+    [InlineData("1. Pump systems", "2. Pump maintenance", 2)]
+    [InlineData("1. Pump systems", "2024 highlights", 3)]
     [Trait("AC", "AC-01")]
     public async Task ReadBlocksAsync_NumberedBookmarkUnderUnnumberedGroup_ReattachesToNearestNumberedAncestor(
-        string rootTitle, string childTitle, bool keepRoot)
+        string rootTitle, string childTitle, int level)
     {
         using var fixture = new PdfFixture();
         fixture.Write(builder =>
@@ -913,9 +916,15 @@ public sealed class PdfDocumentExtractorTests
 
         var heading = blocks.Single(block => block.Text == childTitle);
         heading.Kind.Should().Be(BlockKind.Heading);
-        heading.HeadingLevel.Should().Be(keepRoot ? 2 : 1);
+        heading.HeadingLevel.Should().Be(level);
+        string[] expectedPath = level switch
+        {
+            1 => [childTitle],
+            2 => [rootTitle, childTitle],
+            _ => [rootTitle, "Reference material", childTitle]
+        };
         blocks.Single(block => block.Text.StartsWith("Check", StringComparison.Ordinal)).SectionPath.Headings
-            .Should().Equal(keepRoot ? [rootTitle, childTitle] : [childTitle]);
+            .Should().Equal(expectedPath);
 
         static DocumentBookmarkNode Bookmark(string title, int level, double top, params BookmarkNode[] children) =>
             new(title, level, new ExplicitDestination(1, ExplicitDestinationType.FitHorizontally, new(top)), children);

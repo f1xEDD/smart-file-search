@@ -9,6 +9,8 @@ using SmartFileSearch.Infrastructure.Storage;
 using SmartFileSearch.Search.Indexing;
 using Xunit;
 
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
+
 namespace SmartFileSearch.IntegrationTests.Indexing;
 
 public sealed class DocumentLibraryTests
@@ -65,6 +67,31 @@ public sealed class DocumentLibraryTests
         moved.Should().Be(touched with { FilePath = movedPath, FileName = "renamed.txt" });
         (await library.ListAsync(token)).Should().ContainSingle().Which.Should().Be(moved);
         formatDetector.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-01")]
+    public async Task IndexAsync_TxtRenamedToMarkdown_RebuildsWithNativeStructure()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new IndexTestLibrary();
+        const string source = "# Lens calibration\n\nCerulean prism";
+        await fixture.OpenTextAsync(source, token);
+        using var library = new LocalSearchLibrary(fixture.Paths.DataDirectory);
+        var text = await library.Indexer.IndexAsync(fixture.SourcePath, false, null, token);
+        text.Document.Format.Should().Be(FileFormat.Txt);
+
+        string markdownPath = Path.ChangeExtension(fixture.SourcePath, ".md");
+        File.Move(fixture.SourcePath, markdownPath);
+        var markdown = await library.Indexer.IndexAsync(markdownPath, false, null, token);
+        markdown.Reused.Should().BeFalse();
+        markdown.Document.DocumentId.Should().Be(text.Document.DocumentId);
+        markdown.Document.Format.Should().Be(FileFormat.Markdown);
+        var hits = await library.Search.SearchAsync(markdown.Document.DocumentId,
+            new SearchQuery("cerulean prism", SearchMode.Exact), token);
+        var hit = hits.Results.Should().ContainSingle().Which;
+        hit.SectionPath.Headings.Should().Equal("Lens calibration");
+        hit.Text.Should().Be("Lens calibration\nCerulean prism");
     }
 
     [Theory]
@@ -201,7 +228,7 @@ public sealed class DocumentLibraryTests
 
         opened[0].Should().Be(opened[1]);
         opened[0].IndexState.Should().Be(IndexState.None);
-        opened[0].Format.Should().Be(DocumentFormat.Txt);
+        opened[0].Format.Should().Be(FileFormat.Txt);
         opened[0].FilePath.Should().Be(path);
         (await fixture.Library.ListAsync(token)).Should().ContainSingle();
     }
@@ -212,7 +239,7 @@ public sealed class DocumentLibraryTests
     {
         public int Calls { get; private set; }
 
-        public DocumentFormat? Detect(string path, ReadOnlySpan<byte> header)
+        public FileFormat? Detect(string path, ReadOnlySpan<byte> header)
         {
             Calls++;
             return new DocumentFormatDetector().Detect(path, header);

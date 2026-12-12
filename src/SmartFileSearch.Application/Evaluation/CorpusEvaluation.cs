@@ -1,9 +1,13 @@
 using System.Security.Cryptography;
+using System.Text;
 using SmartFileSearch.Application.Library;
+using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Fragments;
 using SmartFileSearch.Core.Options;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Search.Evaluation;
+
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
 
 namespace SmartFileSearch.Application.Evaluation;
 
@@ -23,25 +27,28 @@ public static class CorpusEvaluation
         {
             cancellationToken.ThrowIfCancellationRequested();
             progress?.Report($"Preparing {doc.Id}");
-            string source = Path.GetFullPath(doc.Source, files.Directory);
-            string pdf = source;
-            if (!Path.GetExtension(source).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+            string path = await PrepareSourceAsync(doc, files.Directory, workspace.Path, documents.Count, fontPath,
+                cancellationToken).ConfigureAwait(false);
+            var indexed = await library.Indexer.IndexAsync(path, false, null, cancellationToken).ConfigureAwait(false);
+            if (indexed.Document.Format != doc.Format)
             {
-                pdf = Path.Combine(workspace.Path, $"{documents.Count}.pdf");
-                await EvaluationPdf.GenerateFromSourceAsync(source, doc.Layout, pdf, fontPath, cancellationToken)
-                    .ConfigureAwait(false);
+                throw new EvaluationDataException($"Corpus document '{doc.Id}' is {indexed.Document.Format}, expected {doc.Format}.");
             }
 
-            var indexed = await library.Indexer.IndexAsync(pdf, false, null, cancellationToken).ConfigureAwait(false);
             Guid id = indexed.Document.DocumentId;
             int count = indexed.Document.Stats!.FragmentCount;
             var validation = await ValidateJudgmentsAsync(library, id, count, files.Queries.Where(query => query.Doc == doc.Id),
                 cancellationToken).ConfigureAwait(false);
-            await using var stream = File.OpenRead(pdf);
-            string hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+            string? hash = null;
+            if (doc.Format == FileFormat.Pdf)
+            {
+                await using var stream = File.OpenRead(path);
+                hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+            }
+
             indexedIds.Add(doc.Id, id);
             documents.Add(new DocumentMeasurement(doc.Id, indexed.Document.Metadata.PageCount, count, hash,
-                validation.SectionsWithMultipleFragments, validation.ContrastQueries));
+                validation.SectionsWithMultipleFragments, validation.ContrastQueries, FormatName(doc.Format)));
         }
 
         var results = new List<QueryReport>();
@@ -80,8 +87,56 @@ public static class CorpusEvaluation
             classes.Add(group.Key, Summarize(group));
         }
 
-        return new EvaluationReport(Summarize(results), classes, [.. results], [.. documents]);
+        var formatsById = documents.ToDictionary(doc => doc.Id, doc => doc.Format, StringComparer.Ordinal);
+        var formats = new SortedDictionary<string, MeasurementSummary>(StringComparer.Ordinal);
+        foreach (var group in results.GroupBy(item => formatsById[item.Doc], StringComparer.Ordinal))
+        {
+            formats.Add(group.Key, Summarize(group));
+        }
+
+        return new EvaluationReport(Summarize(results), classes, [.. results], [.. documents], formats);
     }
+
+    private static async Task<string> PrepareSourceAsync(CorpusDocument doc, string directory, string workspace,
+        int ordinal, string fontPath, CancellationToken cancellationToken)
+    {
+        string source = Path.GetFullPath(doc.Source, directory);
+        string extension = Path.GetExtension(source);
+        string destination = Path.Combine(workspace, FormattableString.Invariant($"{ordinal}.{FormatName(doc.Format)}"));
+        if (doc.Format == FileFormat.Pdf && !extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            await EvaluationPdf.GenerateFromSourceAsync(source, doc.Layout, destination, fontPath, cancellationToken)
+                .ConfigureAwait(false);
+            return destination;
+        }
+
+        if (doc.Format == FileFormat.Docx && extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            await EvaluationDocx.GenerateAsync(source, destination, cancellationToken).ConfigureAwait(false);
+            return destination;
+        }
+
+        if (doc.Encoding is { } encoding)
+        {
+            Encoding target = encoding == CorpusTextEncoding.Windows1251
+                ? CodePagesEncodingProvider.Instance.GetEncoding(1251, EncoderFallback.ExceptionFallback,
+                    DecoderFallback.ExceptionFallback)!
+                : Encoding.Unicode;
+            using var input = new StreamReader(source);
+            await using var output = new StreamWriter(destination, false, target) { NewLine = "\n" };
+            while (await input.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+            {
+                await output.WriteLineAsync(line.AsMemory(), cancellationToken).ConfigureAwait(false);
+            }
+
+            return destination;
+        }
+
+        return source;
+    }
+
+    private static string FormatName(FileFormat format) => format == FileFormat.Markdown
+        ? "md" : format.ToString().ToLowerInvariant();
 
     private static async Task<(int SectionsWithMultipleFragments, string[] ContrastQueries)> ValidateJudgmentsAsync(
         LocalSearchLibrary library, Guid id, int count, IEnumerable<EvaluationQuery> queries, CancellationToken cancellationToken)
