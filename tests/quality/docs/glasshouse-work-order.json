@@ -1,0 +1,14 @@
+[
+  { "kind": "toc", "text": "Chromatic mycelium tribunal" },
+  { "kind": "heading", "text": "Glasshouse commissioning", "level": 1 },
+  { "kind": "paragraph", "text": "The copper hygrometer stores its zero point after the chamber reaches equilibrium." },
+  { "kind": "heading", "text": "Safety interlocks", "level": 2 },
+  { "kind": "paragraph", "text": "When the exit shutter is blocked, the controller releases the amber latch without energizing the fan." },
+  { "kind": "row", "cells": [ "Component", "Service interval" ] },
+  { "kind": "row", "cells": [ "Silica cartridge", "Replace after cycle GHS-714" ] },
+  { "kind": "listItem", "text": "Disconnect the ultraviolet ballast before opening the housing." },
+  { "kind": "listItem", "text": "Verify that the shutter drops without motor power." },
+  { "kind": "heading", "text": "Maintenance annex", "level": 1 },
+  { "kind": "heading", "text": "Exclusions", "level": 2 },
+  { "kind": "paragraph", "text": "The spare mercury capsule is kept in a sealed drawer." }
+]

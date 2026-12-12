@@ -11,8 +11,8 @@ namespace SmartFileSearch.Search.Indexing;
 
 internal static class FragmentFields
 {
-    // PDF extraction changes the indexed text and section paths.
-    internal const int SchemaVersion = 3;
+    // ADR §26 changes section paths stored for PDF bookmarks.
+    internal const int SchemaVersion = 4;
     internal const string FragmentId = "fragment_id";
     private const string OriginalText = "original_text";
     private const string Location = "location";

@@ -6,38 +6,40 @@ using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Extraction;
 using SmartFileSearch.Core.Fragments;
 using SmartFileSearch.Core.Options;
+using SmartFileSearch.DocumentProcessing.Docx;
 using SmartFileSearch.DocumentProcessing.Fragmentation;
+using SmartFileSearch.DocumentProcessing.Markdown;
 using SmartFileSearch.DocumentProcessing.Pdf;
+using SmartFileSearch.DocumentProcessing.Text;
 using SmartFileSearch.Infrastructure.Storage;
 using SmartFileSearch.Search.Indexing;
 
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
+
 namespace SmartFileSearch.Application.Library;
 
-/// <summary>Streams PDF extraction and fragmentation into the atomic index writer.</summary>
-public sealed class PdfIndexingService(
+/// <summary>Dispatches by detected format and streams extraction into the atomic index writer.</summary>
+public sealed class DocumentIndexingService(
     DocumentLibrary library, SqliteDocumentRegistry registry, IndexVersionProvider versions,
     LuceneDocumentIndex index)
 {
-    private readonly PdfDocumentExtractor _extractor = new();
+    private static readonly Dictionary<FileFormat, IDocumentExtractor> Extractors =
+        new IDocumentExtractor[] { new PdfDocumentExtractor(), new DocxDocumentExtractor(),
+            new TxtDocumentExtractor(), new MarkdownDocumentExtractor() }.ToDictionary(extractor => extractor.Format);
     private readonly HierarchicalFragmenter _fragmenter = new();
 
-    public async Task<PdfIndexingResult> IndexAsync(string path, bool force, IProgress<IndexingProgress>? progress,
+    public async Task<DocumentIndexingResult> IndexAsync(string path, bool force, IProgress<IndexingProgress>? progress,
         CancellationToken cancellationToken)
     {
         var elapsed = Stopwatch.StartNew();
         var document = await library.OpenAsync(path, progress, cancellationToken).ConfigureAwait(false);
-        if (document.Format != DocumentFormat.Pdf)
-        {
-            throw new DocumentProcessingException(DocumentErrorCode.UnsupportedFormat, "Phase 1 supports PDF files only.");
-        }
-
         if (document.IndexState == IndexState.Ready && !force)
         {
-            return new PdfIndexingResult(document, true, elapsed.Elapsed, TimeSpan.Zero, 0, []);
+            return new DocumentIndexingResult(document, true, elapsed.Elapsed, TimeSpan.Zero, 0, []);
         }
 
         var extraction = Stopwatch.StartNew();
-        await using var extracted = await _extractor.ExtractAsync(document.FilePath, progress, cancellationToken)
+        await using var extracted = await Extractors[document.Format].ExtractAsync(document.FilePath, progress, cancellationToken)
             .ConfigureAwait(false);
         extraction.Stop();
         var building = document with { IndexState = IndexState.Building };
@@ -85,7 +87,7 @@ public sealed class PdfIndexingService(
                 $"The source changed during indexing: '{path}'.");
         }
 
-        return new PdfIndexingResult(ready, false, elapsed.Elapsed, extraction.Elapsed, textBytes, extracted.Warnings);
+        return new DocumentIndexingResult(ready, false, elapsed.Elapsed, extraction.Elapsed, textBytes, extracted.Warnings);
 
         async IAsyncEnumerable<Fragment> ReadFragmentsAsync([EnumeratorCancellation] CancellationToken token)
         {

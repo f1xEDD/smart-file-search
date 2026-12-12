@@ -1,6 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../SmartFileSearch.Core/SmartFileSearch.Core.csproj" />
+    <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="Markdig" />
     <PackageReference Include="PdfPig" />
   </ItemGroup>
+  <!-- Open XML's root namespace collides with the Core DocumentFormat enum. -->
+  <Target Name="AliasOpenXmlReferences" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferencePath Condition="'%(ReferencePath.Filename)' == 'DocumentFormat.OpenXml' Or '%(ReferencePath.Filename)' == 'DocumentFormat.OpenXml.Framework'">
+        <Aliases>OpenXml</Aliases>
+      </ReferencePath>
+    </ItemGroup>
+  </Target>
 </Project>

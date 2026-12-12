@@ -203,11 +203,10 @@ internal static class ResultAssembler
                 }
 
                 var locations = _fragments.Select(fragment => fragment.Fragment.Location).ToArray();
-                int? paragraph = location.ParagraphIndex;
                 location = new SourceLocation(start, locations.Max(item => item.CharEnd),
                     locations.Min(item => item.PageStart), locations.Max(item => item.PageEnd),
                     locations.Min(item => item.LineStart), locations.Max(item => item.LineEnd),
-                    locations.All(item => item.ParagraphIndex == paragraph) ? paragraph : null,
+                    locations.Min(item => item.ParagraphIndex),
                     [.. locations.SelectMany(item => item.Regions).Distinct()]);
             }
 

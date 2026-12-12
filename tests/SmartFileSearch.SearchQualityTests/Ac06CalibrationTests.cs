@@ -11,6 +11,8 @@ using SmartFileSearch.Search.Indexing;
 using SmartFileSearch.Search.Thesaurus;
 using Xunit;
 
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
+
 namespace SmartFileSearch.SearchQualityTests;
 
 public sealed class Ac06CalibrationTests(ITestOutputHelper output)
@@ -97,7 +99,7 @@ public sealed class Ac06CalibrationTests(ITestOutputHelper output)
         await File.WriteAllBytesAsync(path, source, cancellationToken);
         var versions = new IndexVersionProvider();
         var document = new DocumentRecord(Guid.NewGuid(), path, Path.GetFileName(path), source.Length,
-            File.GetLastWriteTimeUtc(path), Convert.ToHexString(SHA256.HashData(source)), DocumentFormat.Txt,
+            File.GetLastWriteTimeUtc(path), Convert.ToHexString(SHA256.HashData(source)), FileFormat.Txt,
             new DocumentMetadata(), IndexState.Building, versions.IndexSchemaVersion, versions.AnalyzerVersion, null, null);
         await index.BuildAsync(document, CreateFragments(document.DocumentId, corpus), null, cancellationToken);
         return document.DocumentId;

@@ -15,7 +15,7 @@
 ## Текущее (после перезапуска T3 Code)
 
 - **2026-12-11: C1 ЗАКРЫТ** (PR #10 слит, main 4bc7750). СТОП: T10 и далее — только по явному разрешению пользователя на каждый этап.
-- **2026-12-12: T10 запущен по разрешению пользователя** (ветка feature/t10-extractors, пакет `T10-task.md`, ADR §30–34). T11+ — только по отдельному разрешению.
+- **2026-12-12: T10 реализован, PR открыт; T11+ — только по отдельному разрешению.** T10 запущен по разрешению пользователя (ветка feature/t10-extractors, пакет `T10-task.md`, ADR §30–34). T11+ — только по отдельному разрешению.
 
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
@@ -37,7 +37,7 @@
 | T8 | implemented d0261f4 (576 tests; search p95 96 мс); review 0 BLOCKER/3 MAJOR/4 MINOR → round 1 done (p95 158 мс); жёсткий AC-06 (8 отвлекающих) — ранг 9, перефразировка «деньги списали…» — пусто → перенесено в калибровку T9/C1 (round 2 done: Ac06CalibrationTests; 595 tests) → PR #8 merged (main fe21e5e). Для C1: бонус отрицания 0.05 слишком слаб, чтобы отличать «выдан» от «не выдан» | feature/t08-ranking | |
 | T9 | merged (PR #9, main 4564613) | — | |
 | C1 | closed (PR #10, main 4bc7750) 2026-12-11: R@10 .911, MRR .946, nDCG .902, P@5norm .896, no-answer 5/5; классы exact/morph/synonym 1.0, typo .944 (исключение). Итерации: 1 UnmatchedConceptWeight .83; 2 колонтитулы/оглавление/закладки/UTF-8 + Bm25 .20, Unmatched .50; 3 аббревиатуры в обе стороны, тезаурус после опечатки (ADR §24–29) → финализация baseline | feature/c1-calibration | |
-| T10 | ПАУЗА (лимит Codex 81%, сброс 2026-12-12 04:59): реализация + correction 1 в рабочем дереве (не закоммичены, 695 tests); повторное ревью ACCEPT WITH MINOR FIXES → correction 2 (`T10-correction-2.md`) прервана посередине — при возобновлении перезапустить её поверх частичных правок; затем проверка на локальном DOCX, commit/PR/merge | feature/t10-extractors | |
+| T10 | implemented + 3 corrections (716 tests; R@10 .928, MRR .956, nDCG .921, P@5norm .916, no-answer 8/8; DOCX/TXT/MD 1.0; index schema 4; ADR §30–38); проверено на реальном DOCX (номера разделов совпадают с PDF) → PR | feature/t10-extractors | |
 | T11–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять

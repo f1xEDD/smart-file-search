@@ -177,7 +177,8 @@ public sealed class DocumentLibrary(
             {
                 var (hash, header) = await ReadFingerprintAsync(path, stamp, progress, cancellationToken).ConfigureAwait(false);
                 previous ??= await FindMovedDocumentAsync(hash, cancellationToken).ConfigureAwait(false);
-                if (previous is not null && previous.ContentSha256 == hash)
+                if (previous is not null && previous.ContentSha256 == hash &&
+                    Path.GetExtension(previous.FilePath).Equals(Path.GetExtension(path), StringComparison.OrdinalIgnoreCase))
                 {
                     candidate = previous with
                     {
@@ -197,7 +198,10 @@ public sealed class DocumentLibrary(
                         {
                             SizeBytes = stamp.Size, LastWriteUtc = stamp.LastWriteUtc, ContentSha256 = hash,
                             FilePath = path, FileName = Path.GetFileName(path), Format = format,
-                            IndexState = previous.IndexState == IndexState.Ready ? IndexState.Stale : previous.IndexState
+                            Metadata = format == previous.Format ? previous.Metadata : new DocumentMetadata(),
+                            IndexState = previous.IndexState == IndexState.Ready &&
+                                (previous.ContentSha256 != hash || previous.Format != format)
+                                ? IndexState.Stale : previous.IndexState
                         };
                 }
             }
@@ -280,7 +284,7 @@ public sealed class DocumentLibrary(
     }
 
     private static DocumentRecord VerifyIndexMetadata(DocumentRecord record, DocumentRecord published) =>
-        published.ContentSha256 == record.ContentSha256 &&
+        published.ContentSha256 == record.ContentSha256 && published.Format == record.Format &&
         published.IndexSchemaVersion == record.IndexSchemaVersion && published.AnalyzerVersion == record.AnalyzerVersion
             ? record
             : record with { IndexState = IndexState.Stale };

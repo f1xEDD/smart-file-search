@@ -1,7 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Search.Evaluation;
+
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
 
 namespace SmartFileSearch.Application.Evaluation;
 
@@ -9,8 +12,10 @@ public sealed class EvaluationDataException(string message, Exception? innerExce
     : Exception(message, innerException);
 
 public enum CorpusLayout { Plain, Columns, Tables }
+public enum CorpusTextEncoding { Windows1251, Utf16Le }
 
-public sealed record CorpusDocument(string Id, string Source, string Language, CorpusLayout Layout);
+public sealed record CorpusDocument(string Id, string Source, string Language, CorpusLayout Layout,
+    FileFormat Format = FileFormat.Pdf, CorpusTextEncoding? Encoding = null);
 public sealed record CorpusManifest(CorpusDocument[] Documents);
 public sealed record EvaluationQuery(string Id, string Class, string Text, string Doc, SearchMode Mode,
     SearchSensitivity Sensitivity, Judgment[] Judgments);
@@ -34,7 +39,8 @@ public sealed record EvaluationFiles(string Directory, CorpusDocument[] Document
         var ids = new HashSet<string>(StringComparer.Ordinal);
         if (manifest.Documents is not { Length: > 0 } || manifest.Documents.Any(doc => doc is null ||
                 string.IsNullOrWhiteSpace(doc.Id) || string.IsNullOrWhiteSpace(doc.Source) ||
-                string.IsNullOrWhiteSpace(doc.Language) || !ids.Add(doc.Id)))
+                string.IsNullOrWhiteSpace(doc.Language) || !ids.Add(doc.Id) ||
+                (doc.Encoding.HasValue && doc.Format is not (FileFormat.Txt or FileFormat.Markdown))))
         {
             throw new EvaluationDataException("Corpus documents must have unique IDs, a source and a language.");
         }

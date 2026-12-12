@@ -25,8 +25,13 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
             return DocumentFormat.Pdf;
         }
 
+        if (HasCompoundFileSignature(header))
+        {
+            return extension == ".docx" ? DocumentFormat.Docx : null;
+        }
+
         int sampleLength = textFormat.HasValue ? TextSampleLength : PdfHeaderLength;
-        if (HasZipSignature(header) || HasUtf16Bom(header) || header.Length >= sampleLength)
+        if (HasZipSignature(header) || HasWideTextBom(header) || header.Length >= sampleLength)
         {
             return DetectSample(header[..Math.Min(header.Length, sampleLength)], null);
         }
@@ -40,10 +45,15 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
         DocumentFormat? DetectSample(ReadOnlySpan<byte> actual, Stream? stream)
         {
             bool hasNul = actual.Contains((byte)0);
-            bool hasUtf16Bom = HasUtf16Bom(actual);
-            if (hasUtf16Bom || HasUtf8Bom(actual))
+            bool hasWideTextBom = HasWideTextBom(actual);
+            if (hasWideTextBom || HasUtf8Bom(actual))
             {
-                return (hasUtf16Bom || !hasNul ? textFormat : null) ?? damagedFormat;
+                return (hasWideTextBom || !hasNul ? textFormat : null) ?? damagedFormat;
+            }
+
+            if (HasCompoundFileSignature(actual))
+            {
+                return extension == ".docx" ? DocumentFormat.Docx : null;
             }
 
             if (HasZipSignature(actual))
@@ -54,7 +64,7 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
                 return IsWordArchive(archive) switch
                 {
                     true => DocumentFormat.Docx,
-                    false => null,
+                    false => extension == ".docx" ? DocumentFormat.Docx : null,
                     null => damagedFormat
                 };
             }
@@ -71,7 +81,8 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
     internal static bool HasPdfSignature(string path, ReadOnlySpan<byte> header)
     {
         ReadOnlySpan<byte> sample = header[..Math.Min(header.Length, TextSampleLength)];
-        return !HasUtf8Bom(sample) && !HasUtf16Bom(sample) && !HasZipSignature(sample) &&
+        return !HasUtf8Bom(sample) && !HasWideTextBom(sample) && !HasZipSignature(sample) &&
+            !HasCompoundFileSignature(sample) &&
             ContainsPdfMarker(sample, atStartOnly: GetTextFormat(Path.GetExtension(path).ToLowerInvariant()).HasValue &&
                 !sample.Contains((byte)0));
     }
@@ -83,16 +94,25 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
         _ => null
     };
 
+    internal static bool IsTextCandidate(string path, ReadOnlySpan<byte> header, DocumentFormat format) =>
+        GetTextFormat(Path.GetExtension(path).ToLowerInvariant()) == format &&
+        !HasZipSignature(header) && !HasCompoundFileSignature(header) && !HasPdfSignature(path, header) &&
+        (HasWideTextBom(header) || !header[..Math.Min(header.Length, TextSampleLength)].Contains((byte)0));
+
     private static bool HasUtf8Bom(ReadOnlySpan<byte> header) => header.StartsWith<byte>([0xEF, 0xBB, 0xBF]);
 
-    private static bool HasUtf16Bom(ReadOnlySpan<byte> header) =>
-        header.StartsWith<byte>([0xFF, 0xFE]) || header.StartsWith<byte>([0xFE, 0xFF]);
+    private static bool HasWideTextBom(ReadOnlySpan<byte> header) =>
+        header.StartsWith<byte>([0xFF, 0xFE]) || header.StartsWith<byte>([0xFE, 0xFF]) ||
+        header.StartsWith<byte>([0x00, 0x00, 0xFE, 0xFF]);
+
+    internal static bool HasCompoundFileSignature(ReadOnlySpan<byte> header) =>
+        header.StartsWith<byte>([0xD0, 0xCF, 0x11, 0xE0]);
 
     private static bool ContainsPdfMarker(ReadOnlySpan<byte> header, bool atStartOnly) =>
         atStartOnly ? header.StartsWith("%PDF-"u8) :
             header[..Math.Min(header.Length, PdfHeaderLength)].IndexOf("%PDF-"u8) >= 0;
 
-    private static bool HasZipSignature(ReadOnlySpan<byte> header) =>
+    internal static bool HasZipSignature(ReadOnlySpan<byte> header) =>
         header.StartsWith("PK\x03\x04"u8) || header.StartsWith("PK\x05\x06"u8) ||
         header.StartsWith("PK\x07\x08"u8);
 
