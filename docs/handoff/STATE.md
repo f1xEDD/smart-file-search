@@ -39,7 +39,7 @@
 | T9 | merged (PR #9, main 4564613) | — | |
 | C1 | closed (PR #10, main 4bc7750) 2026-12-11: R@10 .911, MRR .946, nDCG .902, P@5norm .896, no-answer 5/5; классы exact/morph/synonym 1.0, typo .944 (исключение). Итерации: 1 UnmatchedConceptWeight .83; 2 колонтитулы/оглавление/закладки/UTF-8 + Bm25 .20, Unmatched .50; 3 аббревиатуры в обе стороны, тезаурус после опечатки (ADR §24–29) → финализация baseline | feature/c1-calibration | |
 | T10 | implemented + 3 corrections (716 tests; R@10 .928, MRR .956, nDCG .921, P@5norm .916, no-answer 8/8; DOCX/TXT/MD 1.0; index schema 4; ADR §30–38); проверено на реальном DOCX → merged (PR #11, main 7ad573d) | feature/t10-extractors | |
-| T11 | in progress (Codex), пакет T11-task.md | feature/t11-application | |
+| T11 | ПАУЗА (лимит Codex 80%, сброс 2026-12-12 17:34): реализация в рабочем дереве (не закоммичена, 743 tests); ревью CHANGES REQUIRED (2 MAJOR) → correction 1 (`T11-correction-1.md`, ADR §44–45) прервана посередине — при возобновлении перезапустить поверх частичных правок; затем повторное ревью, commit/PR/merge | feature/t11-application | |
 | T12–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
