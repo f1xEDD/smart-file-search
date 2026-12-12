@@ -4,7 +4,11 @@ using System.Text.Json;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using Microsoft.Extensions.DependencyInjection;
+using SmartFileSearch.Application;
 using SmartFileSearch.Cli;
+using SmartFileSearch.Core.History;
+using SmartFileSearch.Core.Search;
 using SmartFileSearch.TestFixtures;
 using Xunit;
 using PageSize = UglyToad.PdfPig.Content.PageSize;
@@ -53,6 +57,84 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
             Assert.Equal(2, result.ExitCode);
             Assert.Empty(result.Output);
             Assert.Contains(errorCode, result.Error, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("index")]
+    [InlineData("search", "calibration")]
+    public async Task RunAsync_MissingSource_ReturnsOneWithPath(string command, string? query = null)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        string missing = Path.Combine(storage.Path, "missing.pdf");
+        string[] args = query is null ? [command, missing] : [command, missing, query];
+
+        var result = await cli.RunAsync([.. args, "--data-dir", storage.Path], token);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(result.Output);
+        Assert.Contains(missing, result.Error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "The source file is missing, locked, or unreadable")]
+    [InlineData("ru", "Исходный файл отсутствует, заблокирован или недоступен для чтения")]
+    public async Task RunAsync_ExclusiveSourceLock_ReturnsTwoWithLocalizedMessage(string language, string message)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        string source = Path.Combine(storage.Path, "calibration.txt");
+        await File.WriteAllTextAsync(source, "Synthetic calibration guide.", token);
+        using var locked = File.Open(source, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        try
+        {
+            using var probe = File.OpenRead(source);
+            Assert.Skip("The filesystem allows reading through FileShare.None.");
+        }
+        catch (IOException)
+        {
+            // The actively held file triggers the real source-open failure.
+        }
+
+        string expected = $"{message}: '{source}'.";
+        await VerifyLocalizedErrorAsync(["index", source], storage, language, "SourceUnavailable", expected);
+        await VerifyLocalizedErrorAsync(["search", source, "calibration"], storage, language, "SourceUnavailable", expected);
+    }
+
+    [Theory]
+    [InlineData("en", "Could not write or publish the index in local storage.")]
+    [InlineData("ru", "Не удалось записать или опубликовать индекс в локальном хранилище.")]
+    public async Task RunAsync_BlockedIndexStorage_ReturnsTwoWithLocalizedMessage(string language, string message)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        string source = Path.Combine(storage.Path, "calibration.txt");
+        await File.WriteAllTextAsync(source, "Synthetic calibration guide.", token);
+        string indexes = Path.Combine(storage.Path, "indexes");
+        await File.WriteAllTextAsync(indexes, "Synthetic file blocks creation of the index directory.", token);
+
+        await VerifyLocalizedErrorAsync(["index", source], storage, language, "IndexStorageFailed", message);
+    }
+
+    private static async Task VerifyLocalizedErrorAsync(string[] args, TempLibrary storage,
+        string language, string code, string message)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            int exitCode = await SfsCli.RunAsync([.. args, "--data-dir", storage.Path], output, error,
+                TestContext.Current.CancellationToken);
+            Assert.Equal(2, exitCode);
+            Assert.Empty(output.ToString());
+            Assert.EndsWith($"{code}: {message}", error.ToString().TrimEnd(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = culture;
         }
     }
 
@@ -240,10 +322,51 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         Assert.True(cancelled.IsCancellationRequested);
         Assert.Empty(output.ToString());
         Assert.Contains("Cancelled.", error.ToString(), StringComparison.Ordinal);
+        string indexes = Path.Combine(storage.Path, "indexes");
+        Assert.True(!Directory.Exists(indexes) || !Directory.EnumerateDirectories(indexes, "*.building").Any());
+        var listed = await cli.RunAsync(["list", "--data-dir", storage.Path], token);
+        Assert.Equal(0, listed.ExitCode);
+        Assert.Contains("\tCancelled\t", listed.Output, StringComparison.Ordinal);
 
         var retry = await cli.RunAsync(arguments, token);
         Assert.True(retry.ExitCode == 0, retry.Error);
         Assert.Contains("\tindexed\t", retry.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_HistoryListsAndClearsInJsonAndCliSearchDoesNotWrite()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        string source = Path.Combine(storage.Path, "sample.txt");
+        await File.WriteAllTextAsync(source, "Synthetic harbor tide station.", token);
+        using var services = new ServiceCollection().AddSmartFileSearch(new SmartFileSearchOptions(storage.Path))
+            .BuildServiceProvider();
+        var history = services.GetRequiredService<IQueryHistory>();
+        var seed = new QueryHistoryItem("previous synthetic query", SearchMode.Exact, null, DateTimeOffset.UnixEpoch);
+        await history.AddAsync(seed, token);
+
+        var search = await cli.RunAsync(["search", source, "harbor tide", "--data-dir", storage.Path], token);
+        Assert.True(search.ExitCode == 0, search.Error);
+        Assert.Equal(seed, Assert.Single(await history.ListAsync(token)));
+
+        var text = await cli.RunAsync(["history", "--data-dir", storage.Path], token);
+        Assert.True(text.ExitCode == 0, text.Error);
+        Assert.Contains(seed.Query, text.Output, StringComparison.Ordinal);
+        var json = await cli.RunAsync(["history", "--json", "--data-dir", storage.Path], token);
+        Assert.True(json.ExitCode == 0, json.Error);
+        using var listed = JsonDocument.Parse(json.Output);
+        Assert.Equal(1, listed.RootElement.GetProperty("schemaVersion").GetInt32());
+        var entry = Assert.Single(listed.RootElement.GetProperty("entries").EnumerateArray());
+        Assert.Equal(seed.Query, entry.GetProperty("query").GetString());
+        Assert.Equal("exact", entry.GetProperty("mode").GetString());
+        Assert.Equal(seed.TimestampUtc, entry.GetProperty("timestampUtc").GetDateTimeOffset());
+
+        var clear = await cli.RunAsync(["history", "--clear", "--json", "--data-dir", storage.Path], token);
+        Assert.True(clear.ExitCode == 0, clear.Error);
+        using var cleared = JsonDocument.Parse(clear.Output);
+        Assert.Empty(cleared.RootElement.GetProperty("entries").EnumerateArray());
+        Assert.Empty(await history.ListAsync(token));
     }
 
     [Fact]

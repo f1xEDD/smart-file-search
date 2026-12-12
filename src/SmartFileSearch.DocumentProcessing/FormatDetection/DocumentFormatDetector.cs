@@ -38,7 +38,7 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
 
         // The caller may have read only the minimum header. Extend the sample without reading the whole file.
         Span<byte> sample = stackalloc byte[sampleLength];
-        using var source = File.OpenRead(path);
+        using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         int bytesRead = source.ReadAtLeast(sample, sampleLength, throwOnEndOfStream: false);
         return DetectSample(sample[..bytesRead], source);
 
@@ -58,7 +58,9 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
 
             if (HasZipSignature(actual))
             {
-                using FileStream? opened = stream is null ? File.OpenRead(path) : null;
+                using FileStream? opened = stream is null
+                    ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)
+                    : null;
                 Stream archive = stream ?? opened!;
                 archive.Position = 0;
                 return IsWordArchive(archive) switch

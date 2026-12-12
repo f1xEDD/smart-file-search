@@ -29,4 +29,10 @@ public enum DocumentErrorCode
 
     /// <summary>There is insufficient storage for index construction.</summary>
     InsufficientDiskSpace,
+
+    /// <summary>The source file is missing, locked, or unreadable.</summary>
+    SourceUnavailable,
+
+    /// <summary>The index could not be written or published in local storage.</summary>
+    IndexStorageFailed,
 }

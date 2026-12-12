@@ -12,7 +12,7 @@ internal static class TextSource
     public static async Task<StreamReader> OpenAsync(string path, IProgress<IndexingProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize,
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, BufferSize,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
         try
         {

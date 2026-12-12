@@ -63,10 +63,10 @@ public sealed partial class LuceneDocumentIndex
         }
     }
 
-    private IndexSnapshot OpenReader(string path, string generation)
+    private IndexSnapshot OpenReader(string path, string readablePath, string generation)
     {
         CloseReader(path);
-        var directory = FSDirectory.Open(new DirectoryInfo(path));
+        var directory = FSDirectory.Open(new DirectoryInfo(readablePath));
         IndexSnapshot snapshot;
         try
         {

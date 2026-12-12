@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using AwesomeAssertions;
+using SmartFileSearch.Application.Indexing;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Infrastructure.Storage;
+using SmartFileSearch.IntegrationTests.ApplicationServices;
 using Xunit;
 
 namespace SmartFileSearch.IntegrationTests.Indexing;
@@ -29,6 +31,26 @@ public sealed class IndexCrossProcessTests
 
         await fixture.Index.BuildAsync(record, IndexTestLibrary.Fragments(record.DocumentId, "new"), null, token);
         (await fixture.Index.GetFragmentAsync(record.DocumentId, 0, token))!.Text.Should().Be("new");
+    }
+
+    [Fact]
+    public async Task IndexAsync_WriteLockHeldBySecondProcess_ReturnsAlreadyIndexing()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new ApplicationTestLibrary();
+        string source = await fixture.WriteTextAsync("source.txt", "Synthetic copper spectrometer.", token);
+        var ready = await fixture.Indexing.IndexAsync(source, new(), null, token);
+        var document = ready.Document!;
+        string path = Path.Combine(fixture.Paths.IndexesDirectory, ".locks", $"{document.DocumentId:D}.write.lock");
+
+        await WhileChildHoldsLockAsync("lucene-write", path, async () =>
+        {
+            var outcome = await fixture.Indexing.IndexAsync(source, new(Force: true), null, token);
+            Assert.Equal(IndexingStatus.Failed, outcome.Status);
+            Assert.True(outcome.AlreadyIndexing);
+            Assert.Equal(DocumentErrorCode.IndexLocked, outcome.ErrorCode);
+            Assert.Equal(document, await fixture.Documents.GetAsync(document.DocumentId, token));
+        }, token);
     }
 
     [Fact]

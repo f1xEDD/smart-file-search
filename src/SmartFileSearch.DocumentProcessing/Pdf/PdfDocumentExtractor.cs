@@ -43,7 +43,7 @@ public sealed class PdfDocumentExtractor : IDocumentExtractor
         string path, IProgress<IndexingProgress>? progress, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var stream = File.OpenRead(path);
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         PdfDocument? pdf = null;
         try
         {

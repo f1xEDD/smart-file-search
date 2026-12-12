@@ -79,7 +79,7 @@ public sealed class IndexPublicationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ListAsync_ReadyDocuments_LeavesReaderCacheUntouchedAndEvictsLeastRecentlyUsed()
+    public async Task RecoverAndListAsync_ReadyDocuments_LeaveReaderCacheUntouchedAndEvictLeastRecentlyUsed()
     {
         var token = TestContext.Current.CancellationToken;
         using var fixture = new IndexTestLibrary();
@@ -99,6 +99,7 @@ public sealed class IndexPublicationTests(ITestOutputHelper output)
             }
         }
 
+        await fixture.Library.RecoverInterruptedBuildsAsync(token);
         (await fixture.Library.ListAsync(token)).Should().BeEquivalentTo(documents);
         (await OpenReaderAsync(documents[0].DocumentId)).Should().BeSameAs(readers[0]);
         readers[1].RefCount.Should().Be(1);

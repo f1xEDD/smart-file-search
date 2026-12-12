@@ -61,7 +61,7 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
     /// <summary>Opens the current index and reads its provenance without consulting the source file.</summary>
     public Task<DocumentRecord> GetPublishedDocumentAsync(Guid documentId, CancellationToken cancellationToken) =>
         WithSnapshotAsync(documentId, snapshot => snapshot.PublishedDocument ??=
-            DecodePublishedDocument(documentId, GetIndexPath(documentId), snapshot.Reader.IndexCommit.UserData),
+            DecodePublishedDocument(documentId, GetReadableIndexPath(GetIndexPath(documentId)), snapshot.Reader.IndexCommit.UserData),
             cancellationToken);
 
     /// <summary>Reads the published commit without opening a search reader or warming the reader cache.</summary>
@@ -74,6 +74,7 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
             using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false);
             try
             {
+                path = GetReadableIndexPath(path);
                 ReadGeneration(path);
                 using var directory = FSDirectory.Open(new DirectoryInfo(path));
                 var segments = new SegmentInfos();
@@ -148,7 +149,7 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
             }
             else
             {
-                RestorePreviousDirectory(path);
+                await RestorePreviousDirectoryAsync(path, cancellationToken).ConfigureAwait(false);
             }
 
             DeleteDirectory(path + BuildingSuffix);
@@ -213,8 +214,9 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
             {
                 using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken)
                     .ConfigureAwait(false);
-                string generation = ReadGeneration(path);
-                snapshot = BorrowReader(path, generation) ?? OpenReader(path, generation);
+                string readablePath = GetReadableIndexPath(path);
+                string generation = ReadGeneration(readablePath);
+                snapshot = BorrowReader(path, generation) ?? OpenReader(path, readablePath, generation);
             }
 
             T result = read(snapshot);
@@ -290,6 +292,10 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
     }
 
     private string GetIndexPath(Guid documentId) => Path.Combine(IndexesDirectory, documentId.ToString("D"));
+
+    // A failed rollback can leave the last published commit in the backup directory.
+    private static string GetReadableIndexPath(string path) =>
+        !Directory.Exists(path) && Directory.Exists(path + PreviousSuffix) ? path + PreviousSuffix : path;
 
     private FileStream AcquireWriterLock(Guid documentId) =>
         TryAcquireLock(documentId, "write") ?? throw new DocumentProcessingException(DocumentErrorCode.IndexLocked,

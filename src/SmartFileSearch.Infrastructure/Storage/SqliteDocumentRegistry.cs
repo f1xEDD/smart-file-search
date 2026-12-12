@@ -10,7 +10,7 @@ namespace SmartFileSearch.Infrastructure.Storage;
 /// <summary>Persists document records and migrates the local SQLite database.</summary>
 public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
     private const string RecordColumns = """
         document_id, file_path, file_name, size_bytes, last_write_utc, content_sha256,
         format, metadata, index_state, index_schema_version, analyzer_version, indexed_at_utc, stats
@@ -182,7 +182,7 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
 
     public void Dispose() => _initialization.Dispose();
 
-    private async Task<RegistryConnection> OpenAsync(CancellationToken cancellationToken)
+    internal async Task<RegistryConnection> OpenAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!_initialized)
@@ -349,7 +349,7 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
 
         if (version == 0)
         {
-            command.CommandText = $"""
+            command.CommandText = """
                 CREATE TABLE documents (
                     document_id TEXT PRIMARY KEY NOT NULL,
                     file_path TEXT NOT NULL,
@@ -369,6 +369,21 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
                 CREATE INDEX documents_file_path ON documents(file_path);
                 CREATE INDEX documents_content_sha256 ON documents(content_sha256);
                 CREATE TABLE pending_index_recovery (pending INTEGER NOT NULL);
+                """;
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (version < 2)
+        {
+            command.CommandText = $"""
+                CREATE TABLE query_history (
+                    id INTEGER PRIMARY KEY,
+                    query TEXT NOT NULL,
+                    normalized_query TEXT NOT NULL,
+                    mode INTEGER NOT NULL,
+                    document_id TEXT,
+                    timestamp_utc TEXT NOT NULL
+                );
                 PRAGMA user_version = {SchemaVersion};
                 """;
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -425,7 +440,7 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
 
     private static string PathKey(string path) => OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
 
-    private sealed class RegistryConnection(SqliteConnection connection, FileStream useLock) : IAsyncDisposable
+    internal sealed class RegistryConnection(SqliteConnection connection, FileStream useLock) : IAsyncDisposable
     {
         public SqliteConnection Connection { get; } = connection;
 
@@ -438,5 +453,5 @@ public sealed class SqliteDocumentRegistry(StoragePaths paths) : IDisposable
         }
     }
 
-    private static string Timestamp(DateTimeOffset timestamp) => timestamp.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+    internal static string Timestamp(DateTimeOffset timestamp) => timestamp.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 }

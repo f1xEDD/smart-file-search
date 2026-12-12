@@ -6,6 +6,8 @@ using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Infrastructure.Storage;
 using SmartFileSearch.Search.Indexing;
 
+using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
+
 namespace SmartFileSearch.Application.Library;
 
 /// <summary>Coordinates the source fingerprints, registry, and persisted document indexes.</summary>
@@ -21,8 +23,13 @@ public sealed class DocumentLibrary(
         string path, IProgress<IndexingProgress>? progress, CancellationToken cancellationToken)
     {
         string fullPath = Path.GetFullPath(path);
-        return Task.Run(() => OpenCoreAsync(fullPath, progress, cancellationToken), cancellationToken);
+        return Task.Run(async () => (await OpenCoreAsync(fullPath, progress, null, cancellationToken)
+            .ConfigureAwait(false)).Document, cancellationToken);
     }
+
+    internal Task<OpenedDocument> OpenForIndexingAsync(string fullPath, IProgress<IndexingProgress> progress,
+        Func<Guid, bool> hasActiveBuild, CancellationToken cancellationToken) =>
+        OpenCoreAsync(fullPath, progress, hasActiveBuild, cancellationToken);
 
     public async Task<DocumentRecord?> GetAsync(Guid documentId, CancellationToken cancellationToken)
     {
@@ -94,8 +101,10 @@ public sealed class DocumentLibrary(
     public async Task DeleteAsync(Guid documentId, CancellationToken cancellationToken)
     {
         await RestoreRegistryIfNeededAsync(cancellationToken).ConfigureAwait(false);
-        await indexes.DeleteAsync(documentId, () => registry.DeleteAsync(documentId, CancellationToken.None), cancellationToken)
-            .ConfigureAwait(false);
+        var document = await registry.GetAsync(documentId, cancellationToken).ConfigureAwait(false);
+        await DocumentIndexingService.DeleteAfterBuildAsync(indexes.IndexesDirectory, documentId, document?.FilePath,
+            token => indexes.DeleteAsync(documentId, () => registry.DeleteAsync(documentId, CancellationToken.None), token),
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RecoverInterruptedBuildsAsync(CancellationToken cancellationToken)
@@ -106,10 +115,16 @@ public sealed class DocumentLibrary(
         }
 
         var records = await registry.ListAsync(cancellationToken).ConfigureAwait(false);
-        var documentIds = records.Select(record => record.DocumentId).Concat(indexes.EnumerateIndexIds()).Distinct().Order();
+        var stagedIds = Directory.Exists(indexes.IndexesDirectory)
+            ? Directory.EnumerateDirectories(indexes.IndexesDirectory, "*.building")
+                .Select(path => Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "D", out Guid id) ? (Guid?)id : null)
+                .OfType<Guid>()
+            : [];
+        var documentIds = records.Where(record => record.IndexState == IndexState.Building)
+            .Select(record => record.DocumentId).Concat(stagedIds).Distinct().Order();
         foreach (Guid documentId in documentIds)
         {
-            bool recovered = await indexes.TryRecoverAsync(documentId, async token =>
+            await indexes.TryRecoverAsync(documentId, async token =>
             {
                 while (await registry.GetAsync(documentId, token).ConfigureAwait(false) is { } record)
                 {
@@ -122,10 +137,6 @@ public sealed class DocumentLibrary(
 
                 return true;
             }, cancellationToken).ConfigureAwait(false);
-            if (recovered)
-            {
-                await GetAsync(documentId, cancellationToken).ConfigureAwait(false);
-            }
         }
     }
 
@@ -159,23 +170,24 @@ public sealed class DocumentLibrary(
         return false;
     }
 
-    private async Task<DocumentRecord> OpenCoreAsync(
-        string path, IProgress<IndexingProgress>? progress, CancellationToken cancellationToken)
+    private async Task<OpenedDocument> OpenCoreAsync(string path, IProgress<IndexingProgress>? progress,
+        Func<Guid, bool>? hasActiveBuild, CancellationToken cancellationToken)
     {
         await RestoreRegistryIfNeededAsync(cancellationToken).ConfigureAwait(false);
         while (true)
         {
-            var stamp = ReadStamp(path);
+            var stamp = ReadSourceStamp(path);
             var known = await registry.FindByPathAsync(path, cancellationToken).ConfigureAwait(false);
             DocumentRecord? previous = known;
             DocumentRecord candidate;
-            if (known is not null && stamp.Size == known.SizeBytes && stamp.LastWriteUtc == known.LastWriteUtc)
+            if (known is { ContentSha256.Length: > 0 } &&
+                stamp.Size == known.SizeBytes && stamp.LastWriteUtc == known.LastWriteUtc)
             {
                 candidate = known;
             }
             else
             {
-                var (hash, header) = await ReadFingerprintAsync(path, stamp, progress, cancellationToken).ConfigureAwait(false);
+                var (hash, header) = await ReadSourceFingerprintAsync(path, stamp, progress, cancellationToken).ConfigureAwait(false);
                 previous ??= await FindMovedDocumentAsync(hash, cancellationToken).ConfigureAwait(false);
                 if (previous is not null && previous.ContentSha256 == hash &&
                     Path.GetExtension(previous.FilePath).Equals(Path.GetExtension(path), StringComparison.OrdinalIgnoreCase))
@@ -188,7 +200,7 @@ public sealed class DocumentLibrary(
                 }
                 else
                 {
-                    var format = formatDetector.Detect(path, header) ??
+                    var format = DetectSourceFormat(path, header) ??
                         throw new DocumentProcessingException(DocumentErrorCode.UnsupportedFormat,
                             $"The file format is not supported: '{path}'.");
                     candidate = previous is null
@@ -206,22 +218,69 @@ public sealed class DocumentLibrary(
                 }
             }
 
+            if (previous is not null && hasActiveBuild?.Invoke(previous.DocumentId) == true)
+            {
+                return new OpenedDocument(previous, SkippedVerification: true);
+            }
+
             candidate = await VerifyIndexAsync(candidate, commitOnly: false, cancellationToken).ConfigureAwait(false);
             if (candidate == previous)
             {
-                return candidate;
+                return new OpenedDocument(candidate);
             }
 
-            if (ReadStamp(path) != stamp)
+            if (ReadSourceStamp(path) != stamp)
             {
                 throw SourceChanged(path);
             }
 
             if (await registry.TrySaveAsync(candidate, previous, cancellationToken).ConfigureAwait(false))
             {
-                return candidate;
+                return new OpenedDocument(candidate);
             }
         }
+    }
+
+    internal async Task<DocumentRecord?> RecordCancelledOpenAsync(string path, CancellationToken cancellationToken)
+    {
+        var current = await registry.FindByPathAsync(path, cancellationToken).ConfigureAwait(false);
+        if (current?.IndexState is IndexState.Ready or IndexState.Stale or IndexState.Building or IndexState.Cancelled)
+        {
+            return current;
+        }
+
+        DocumentRecord cancelled;
+        if (current is not null)
+        {
+            cancelled = current with { IndexState = IndexState.Cancelled };
+        }
+        else
+        {
+            try
+            {
+                var stamp = ReadStamp(path);
+                var header = new byte[(int)Math.Min(stamp.Size, HeaderLength)];
+                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+                    bufferSize: 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
+                if (formatDetector.Detect(path, header) is not { } format)
+                {
+                    return null;
+                }
+
+                // An interrupted first open has no digest. A retry always fingerprints this record.
+                cancelled = new DocumentRecord(Guid.NewGuid(), path, Path.GetFileName(path), stamp.Size, stamp.LastWriteUtc,
+                    "", format, new DocumentMetadata(), IndexState.Cancelled, 0, 0, null, null);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        return await registry.TrySaveAsync(cancelled, current, cancellationToken).ConfigureAwait(false)
+            ? cancelled
+            : await registry.FindByPathAsync(path, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<DocumentRecord?> FindMovedDocumentAsync(string hash, CancellationToken cancellationToken)
@@ -272,7 +331,7 @@ public sealed class DocumentLibrary(
                 : indexes.GetPublishedDocumentAsync(record.DocumentId, cancellationToken)).ConfigureAwait(false);
             return VerifyIndexMetadata(record, published);
         }
-        catch (DocumentProcessingException exception) when (exception.Code == DocumentErrorCode.CorruptedIndex)
+        catch (Exception exception) when (IsCorruptIndex(exception))
         {
             return record with { IndexState = IndexState.Stale };
         }
@@ -282,6 +341,10 @@ public sealed class DocumentLibrary(
             return record;
         }
     }
+
+    internal static bool IsCorruptIndex(Exception exception) =>
+        exception is DocumentProcessingException { Code: DocumentErrorCode.CorruptedIndex }
+            or FileNotFoundException or DirectoryNotFoundException;
 
     private static DocumentRecord VerifyIndexMetadata(DocumentRecord record, DocumentRecord published) =>
         published.ContentSha256 == record.ContentSha256 && published.Format == record.Format &&
@@ -324,7 +387,7 @@ public sealed class DocumentLibrary(
                         : published with { IndexState = IndexState.Stale };
                 await registry.RestoreAsync(record, cancellationToken).ConfigureAwait(false);
             }
-            catch (DocumentProcessingException exception) when (exception.Code == DocumentErrorCode.CorruptedIndex)
+            catch (Exception exception) when (IsCorruptIndex(exception))
             {
                 // Only successfully published, readable indexes can restore rows.
             }
@@ -343,7 +406,7 @@ public sealed class DocumentLibrary(
         string path, SourceStamp stamp, IProgress<IndexingProgress>? progress, CancellationToken cancellationToken)
     {
         var header = new byte[(int)Math.Min(stamp.Size, HeaderLength)];
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
             bufferSize: 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
         try
         {
@@ -390,8 +453,50 @@ public sealed class DocumentLibrary(
         return new SourceStamp(file.Length, file.LastWriteTimeUtc);
     }
 
+    private static SourceStamp ReadSourceStamp(string path)
+    {
+        try
+        {
+            return ReadStamp(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw SourceUnavailable(path, exception);
+        }
+    }
+
+    private static async Task<(string Hash, byte[] Header)> ReadSourceFingerprintAsync(string path, SourceStamp stamp,
+        IProgress<IndexingProgress>? progress, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadFingerprintAsync(path, stamp, progress, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw SourceUnavailable(path, exception);
+        }
+    }
+
+    private FileFormat? DetectSourceFormat(string path, byte[] header)
+    {
+        try
+        {
+            return formatDetector.Detect(path, header);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw SourceUnavailable(path, exception);
+        }
+    }
+
+    internal static DocumentProcessingException SourceUnavailable(string path, Exception exception) =>
+        new(DocumentErrorCode.SourceUnavailable, $"Could not read the source '{path}': {exception.Message}", exception);
+
     private static DocumentProcessingException SourceChanged(string path) =>
         new(DocumentErrorCode.FileChangedDuringIndexing, $"The source file changed while checking its contents: '{path}'.");
 
     private readonly record struct SourceStamp(long Size, DateTimeOffset LastWriteUtc);
+
+    internal sealed record OpenedDocument(DocumentRecord Document, bool SkippedVerification = false);
 }
