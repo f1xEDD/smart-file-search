@@ -20,6 +20,7 @@
 - **2026-12-13: T11 ЗАКРЫТ** (PR #12 слит, main 6391fe3). СТОП: T12 и далее — только по отдельному разрешению.
 - **2026-12-13: T12 запущен по разрешению пользователя** (ветка feature/t12-edge-cases, пакет `T12-task.md`, ADR §49–52). T13+ — только по отдельному разрешению.
 - **2026-12-13: T12 ЗАКРЫТ** (PR #13 слит, main 08eb7bf). СТОП: T13 и далее — только по отдельному разрешению.
+- **2026-12-13: T14 (макет UI) начат по разрешению пользователя** до T13 (T13 ждёт лимита Codex; T14 без Codex). T15+ — после T13, G3 и отдельного разрешения.
 
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
@@ -44,7 +45,9 @@
 | T10 | implemented + 3 corrections (716 tests; R@10 .928, MRR .956, nDCG .921, P@5norm .916, no-answer 8/8; DOCX/TXT/MD 1.0; index schema 4; ADR §30–38); проверено на реальном DOCX → merged (PR #11, main 7ad573d) | feature/t10-extractors | |
 | T11 | принят ревью (ACCEPT WITH MINOR FIXES) после correction 1–2 (ADR §44–48); 773 tests, Release 0 warnings, eval байт-в-байт с main; PR #12 слит (main 6391fe3). Хвост (follow-up): PDF/DOCX, переписанный во время чтения, отмечается `CorruptedDocument` вместо `FileChangedDuringIndexing` (`DocumentIndexingService.cs:315-327`, проверить `SourceMatches`) | merged | |
 | T12 | принят (ACCEPT WITH MINOR FIXES, correction 1 применена, ADR §49–53); 812 tests, Release 0 warnings, eval байт-в-байт с main; PR #13 слит (main 08eb7bf); CI-фикс Linux (ce7c681). Для T15: публичный доступ UI к предупреждениям словаря (`GetDictionaryDiagnosticsAsync` сейчас internal) | merged | |
-| T13–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
+| T13 | not started — отложена до сброса лимита Codex (окно до 04:41 13.12); только по разрешению | — | |
+| T14 | макет готов, ожидает согласования пользователя (Gate G3): `docs/design/T14-ui-mockup.md`, холст claude.ai | main | |
+| T15–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
 
