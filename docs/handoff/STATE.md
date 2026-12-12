@@ -47,7 +47,7 @@
 | T11 | принят ревью (ACCEPT WITH MINOR FIXES) после correction 1–2 (ADR §44–48); 773 tests, Release 0 warnings, eval байт-в-байт с main; PR #12 слит (main 6391fe3). Хвост (follow-up): PDF/DOCX, переписанный во время чтения, отмечается `CorruptedDocument` вместо `FileChangedDuringIndexing` (`DocumentIndexingService.cs:315-327`, проверить `SourceMatches`) | merged | |
 | T12 | принят (ACCEPT WITH MINOR FIXES, correction 1 применена, ADR §49–53); 812 tests, Release 0 warnings, eval байт-в-байт с main; PR #13 слит (main 08eb7bf); CI-фикс Linux (ce7c681). Для T15: публичный доступ UI к предупреждениям словаря (`GetDictionaryDiagnosticsAsync` сейчас internal) | merged | |
 | T13 | not started — отложена до сброса лимита Codex (окно до 04:41 13.12); только по разрешению | — | |
-| T14 | макет готов, ожидает согласования пользователя (Gate G3): `docs/design/T14-ui-mockup.md`, холст claude.ai | main | |
+| T14 | ✅ Gate G3 пройден 2026-12-13: макет согласован (стиль Telegram/macOS), VIS-01…12 в spec §11; `docs/design/T14-ui-mockup.md` | main | |
 | T15–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
