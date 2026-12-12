@@ -1,8 +1,10 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using SmartFileSearch.Application.Indexing;
 using SmartFileSearch.Core.Fragments;
 using SmartFileSearch.Core.History;
 using SmartFileSearch.Core.Search;
+using SmartFileSearch.Core.Thesaurus;
 using SmartFileSearch.Infrastructure.Storage;
 using SmartFileSearch.Search.Indexing;
 
@@ -13,9 +15,17 @@ public sealed class LocalSearchLibrary : IDisposable
 {
     private readonly ServiceProvider _services;
 
-    public LocalSearchLibrary(string? dataDirectory = null) =>
-        _services = new ServiceCollection().AddSmartFileSearch(new SmartFileSearchOptions(dataDirectory))
-            .BuildServiceProvider();
+    public LocalSearchLibrary(string? dataDirectory = null) : this(dataDirectory, null) { }
+
+    internal LocalSearchLibrary(string? dataDirectory, IIndexVolumeSpace? indexVolumeSpace)
+    {
+        var services = new ServiceCollection().AddSmartFileSearch(new SmartFileSearchOptions(dataDirectory));
+        if (indexVolumeSpace is not null)
+        {
+            services.AddSingleton(indexVolumeSpace);
+        }
+        _services = services.BuildServiceProvider();
+    }
 
     public DocumentLibrary Documents => _services.GetRequiredService<DocumentLibrary>();
     public DocumentIndexingService Indexer => _services.GetRequiredService<DocumentIndexingService>();
@@ -23,6 +33,10 @@ public sealed class LocalSearchLibrary : IDisposable
     internal IIndexingService Indexing => _services.GetRequiredService<IIndexingService>();
     internal IDocumentService DocumentService => _services.GetRequiredService<IDocumentService>();
     internal IQueryHistory History => _services.GetRequiredService<IQueryHistory>();
+
+    internal async Task<ImmutableArray<ThesaurusDiagnostic>> GetDictionaryDiagnosticsAsync(CancellationToken cancellationToken) =>
+        (await _services.GetRequiredService<IThesaurusProvider>().GetSnapshotAsync(cancellationToken)
+            .ConfigureAwait(false)).Diagnostics;
 
     public static Task PreloadDictionariesAsync() => AppInitializer.PreloadDictionariesAsync();
 

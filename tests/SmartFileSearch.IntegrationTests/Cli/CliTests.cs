@@ -495,8 +495,10 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
 
         Assert.Equal(2, exitCode);
         Assert.Empty(output.ToString());
-        Assert.Contains("System.ArgumentException", error.ToString(), StringComparison.Ordinal);
-        Assert.Contains("StoragePaths", error.ToString(), StringComparison.Ordinal);
+        string diagnostic = error.ToString();
+        Assert.StartsWith("The storage directory path contains a null character.", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("System.ArgumentException", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("   at ", diagnostic, StringComparison.Ordinal);
     }
 
     private static PdfFixture CreatePdf()

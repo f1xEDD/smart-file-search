@@ -52,6 +52,7 @@ public static class SmartFileSearchServices
         services.AddSingleton<IDocumentExtractor, TxtDocumentExtractor>();
         services.AddSingleton<IDocumentExtractor, MarkdownDocumentExtractor>();
         services.AddSingleton<IFragmenter, HierarchicalFragmenter>();
+        services.AddSingleton<IIndexVolumeSpace, DriveIndexVolumeSpace>();
         services.AddSingleton(provider => new LuceneDocumentIndex(provider.GetRequiredService<StoragePaths>().IndexesDirectory));
         services.AddSingleton<IDocumentIndexReader>(provider => provider.GetRequiredService<LuceneDocumentIndex>());
         services.AddSingleton<IDocumentIndexWriter>(provider => provider.GetRequiredService<LuceneDocumentIndex>());

@@ -21,5 +21,6 @@
   <ItemGroup>
     <Compile Include="../fixtures/Ac06Corpus.cs" Link="Fixtures/Ac06Corpus.cs" />
     <Compile Include="../fixtures/PdfFixture.cs" Link="Fixtures/PdfFixture.cs" />
+    <None Include="../fixtures/pdf/*.pdf" Link="fixtures/pdf/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

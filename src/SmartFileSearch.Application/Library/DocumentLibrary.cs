@@ -370,26 +370,16 @@ public sealed class DocumentLibrary(
         foreach (Guid documentId in indexes.EnumerateIndexIds().Distinct().Order())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            try
+            if (!await indexes.TryRecoverPublishedCommitAsync(documentId, (published, token) =>
             {
-                if (!await indexes.TryRecoverAsync(documentId, static _ => Task.FromResult(false), cancellationToken)
-                        .ConfigureAwait(false))
-                {
-                    recoveryComplete = false;
-                    continue;
-                }
-
-                DocumentRecord published = await indexes.ReadPublishedCommitAsync(documentId, cancellationToken)
-                    .ConfigureAwait(false);
                 var record = published.IndexSchemaVersion == versions.IndexSchemaVersion &&
                     published.AnalyzerVersion == versions.AnalyzerVersion
                         ? published
                         : published with { IndexState = IndexState.Stale };
-                await registry.RestoreAsync(record, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (IsCorruptIndex(exception))
+                return registry.RestoreAsync(record, token);
+            }, cancellationToken).ConfigureAwait(false))
             {
-                // Only successfully published, readable indexes can restore rows.
+                recoveryComplete = false;
             }
         }
 

@@ -8,13 +8,18 @@ using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Search;
 
 using IndexingRequest = SmartFileSearch.Application.Indexing.IndexingRequest;
+using IIndexVolumeSpace = SmartFileSearch.Application.Indexing.IIndexVolumeSpace;
 
 namespace SmartFileSearch.Cli;
 
 public static class SfsCli
 {
-    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
-        CancellationToken cancellationToken)
+    public static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
+        CancellationToken cancellationToken) =>
+        RunAsync(args, output, error, null, cancellationToken);
+
+    internal static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
+        IIndexVolumeSpace? indexVolumeSpace, CancellationToken cancellationToken)
     {
         var root = new RootCommand("Smart File Search. Exit codes: 0 success, 1 input, 2 document/index/storage, 3 empty on request, 130 cancelled.");
         var dataDir = new Option<string?>("--data-dir")
@@ -99,6 +104,12 @@ public static class SfsCli
 
             var request = new SearchQuery(text, parse.GetValue(exact) ? SearchMode.Exact : SearchMode.Smart,
                 Enum.Parse<SearchSensitivity>(parse.GetValue(sensitivity)!, ignoreCase: true), parse.GetValue(top));
+            foreach (var issue in await library.GetDictionaryDiagnosticsAsync(token).ConfigureAwait(false))
+            {
+                string entry = issue.EntryIndex is int position ? $" [{position}]" : "";
+                string term = issue.Term is { Length: > 0 } ? $" '{issue.Term}'" : "";
+                await error.WriteLineAsync($"Dictionary warning: {issue.FilePath}{entry}{term}: {issue.Code}").ConfigureAwait(false);
+            }
             SearchResponse response = await library.Search.SearchAsync(document.DocumentId, request, token)
                 .ConfigureAwait(false);
             string language = parse.GetValue(lang) ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
@@ -111,9 +122,10 @@ public static class SfsCli
         Add(new Command("list", "List documents in the local library."), async (parse, token) =>
         {
             using var library = await OpenLibraryAsync(parse, token).ConfigureAwait(false);
-            foreach (var document in await library.DocumentService.ListAsync(token).ConfigureAwait(false))
+            foreach (var item in await library.DocumentService.ListAsync(token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
+                var document = item.Document;
                 await output.WriteLineAsync($"{document.DocumentId:D}\t{document.IndexState}\t{document.FilePath}")
                     .ConfigureAwait(false);
             }
@@ -263,6 +275,9 @@ public static class SfsCli
                 DocumentProcessingException { Code: DocumentErrorCode.IndexStorageFailed } =>
                     DocumentMessage(DocumentErrorCode.IndexStorageFailed, "Could not write or publish the index in local storage.",
                         "Не удалось записать или опубликовать индекс в локальном хранилище."),
+                DocumentProcessingException
+                    { Code: DocumentErrorCode.InsufficientDiskSpace, RequiredBytes: long requiredBytes } =>
+                    DiskSpaceMessage(requiredBytes),
                 DocumentProcessingException documentError => $"{documentError.Code}: {documentError.Message}",
                 _ when LocalSearchLibrary.IsDatabaseInUse(exception) => $"Storage busy: {exception.Message}",
                 _ => exception.Message
@@ -274,7 +289,7 @@ public static class SfsCli
 
         async Task<LocalSearchLibrary> OpenLibraryAsync(ParseResult parse, CancellationToken token)
         {
-            var library = new LocalSearchLibrary(parse.GetValue(dataDir));
+            var library = new LocalSearchLibrary(parse.GetValue(dataDir), indexVolumeSpace);
             try
             {
                 await library.Documents.RecoverInterruptedBuildsAsync(token).ConfigureAwait(false);
@@ -307,6 +322,15 @@ public static class SfsCli
                 "ru" => russian,
                 _ => english
             }}";
+
+        string DiskSpaceMessage(long requiredBytes)
+        {
+            const long bytesPerMiB = 1024 * 1024;
+            long mebibytes = requiredBytes / bytesPerMiB + (requiredBytes % bytesPerMiB == 0 ? 0 : 1);
+            return DocumentMessage(DocumentErrorCode.InsufficientDiskSpace,
+                FormattableString.Invariant($"Insufficient disk space. Required: {mebibytes} MiB."),
+                FormattableString.Invariant($"Недостаточно места на диске. Требуется {mebibytes} МиБ."));
+        }
     }
 
     private static string FixtureFont => Path.Combine(AppContext.BaseDirectory, "fixtures", "fonts", "DejaVuSans.ttf");

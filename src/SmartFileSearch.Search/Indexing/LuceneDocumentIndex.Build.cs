@@ -17,6 +17,7 @@ public sealed partial class LuceneDocumentIndex
 {
     internal Action<string, string> MoveDirectory { get; init; } = Directory.Move;
     internal InfoStream? WriterInfoStream { get; init; }
+    internal Func<DirectoryInfo, FSDirectory> OpenWriteDirectory { get; init; } = FSDirectory.Open;
 
     public Task<IndexStats> BuildAsync(
         DocumentRecord document, IAsyncEnumerable<Fragment> fragments, IProgress<IndexingProgress>? progress,
@@ -33,15 +34,14 @@ public sealed partial class LuceneDocumentIndex
     {
         Guid documentId = document.DocumentId;
         cancellationToken.ThrowIfCancellationRequested();
-        using var writerLock = AcquireWriterLock(documentId);
         string finalPath = GetIndexPath(documentId);
         string stagingPath = finalPath + BuildingSuffix;
         var stopwatch = Stopwatch.StartNew();
-        long observedTextBytes = 0;
-        bool textComplete = false;
+        FileStream? writerLock = null;
 
         try
         {
+            writerLock = AcquireWriterLock(documentId);
             using (await IndexPathLocks.EnterAsync(finalPath, cancellationToken).ConfigureAwait(false))
             using (await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false))
             {
@@ -51,10 +51,8 @@ public sealed partial class LuceneDocumentIndex
 
             DeleteDirectory(stagingPath);
             Directory.CreateDirectory(stagingPath);
-            var (fragmentCount, textBytes, textChars) =
-                await WriteIndexAsync(document, fragments, stagingPath, progress, stopwatch,
-                    (bytes, complete) => (observedTextBytes, textComplete) = (bytes, complete),
-                    cancellationToken).ConfigureAwait(false);
+            var stats = await WriteIndexAsync(document, fragments, stagingPath, progress, stopwatch, cancellationToken)
+                .ConfigureAwait(false);
             await File.WriteAllTextAsync(Path.Combine(stagingPath, GenerationFile), Guid.NewGuid().ToString("N"),
                 cancellationToken).ConfigureAwait(false);
             long indexSize = GetIndexSize(stagingPath);
@@ -72,30 +70,32 @@ public sealed partial class LuceneDocumentIndex
             cancellationToken.ThrowIfCancellationRequested();
             await PublishDirectoryAsync(stagingPath, finalPath, cancellationToken).ConfigureAwait(false);
 
-            return new IndexStats(fragmentCount, textBytes, indexSize, stopwatch.Elapsed, textChars);
+            return stats with { IndexSizeBytes = indexSize };
         }
-        catch (IOException exception) when (IsDiskFull(exception))
+        catch (Exception exception) when (exception is not DocumentProcessingException && IsDiskFull(exception))
         {
-            // Until the text stream ends, the source size serves as a fallback for unread text.
-            long estimatedTextBytes = textComplete ? observedTextBytes : Math.Max(observedTextBytes, document.SizeBytes);
-            long requiredBytes = Math.Min(estimatedTextBytes, long.MaxValue / 3) * 3;
             throw new DocumentProcessingException(DocumentErrorCode.InsufficientDiskSpace,
-                $"There is insufficient disk space to build the index for '{document.FileName}'. " +
-                $"Estimated required space: {requiredBytes} bytes.", exception, requiredBytes);
+                $"There is insufficient disk space to build the index for '{document.FileName}'.", exception);
         }
         finally
         {
-            TryCleanup(() => DeleteDirectory(stagingPath));
+            if (writerLock is not null)
+            {
+                using (writerLock)
+                {
+                    TryCleanup(() => DeleteDirectory(stagingPath));
+                }
+            }
         }
     }
 
-    private async Task<(int Count, long TextBytes, long TextChars)> WriteIndexAsync(
+    private async Task<IndexStats> WriteIndexAsync(
         DocumentRecord document, IAsyncEnumerable<Fragment> fragments, string stagingPath,
-        IProgress<IndexingProgress>? progress, Stopwatch stopwatch, Action<long, bool> recordTextBytes,
+        IProgress<IndexingProgress>? progress, Stopwatch stopwatch,
         CancellationToken cancellationToken)
     {
         using var analyzer = new SearchAnalyzer();
-        using var directory = FSDirectory.Open(new DirectoryInfo(stagingPath));
+        using var directory = OpenWriteDirectory(new DirectoryInfo(stagingPath));
         var config = new IndexWriterConfig(LuceneVersion.LUCENE_48, analyzer)
         {
             OpenMode = OpenMode.CREATE,
@@ -122,7 +122,6 @@ public sealed partial class LuceneDocumentIndex
                 }
 
                 textBytes += Encoding.UTF8.GetByteCount(fragment.Text);
-                recordTextBytes(textBytes, false);
                 writer.AddDocument(FragmentFields.Encode(fragment));
                 count++;
                 textChars = Math.Max(textChars, fragment.Location.CharEnd);
@@ -135,21 +134,22 @@ public sealed partial class LuceneDocumentIndex
                 throw new DocumentProcessingException(DocumentErrorCode.EmptyDocument, "The source contains no text to index.");
             }
 
-            recordTextBytes(textBytes, true);
             progress?.Report(new IndexingProgress(IndexingStage.Committing, 0, null));
             cancellationToken.ThrowIfCancellationRequested();
+            var stats = new IndexStats(count, textBytes, 0, stopwatch.Elapsed, textChars);
             var published = document with
             {
                 IndexState = IndexState.Ready,
                 IndexedAtUtc = DateTimeOffset.UtcNow,
                 IndexSchemaVersion = FragmentFields.SchemaVersion,
                 AnalyzerVersion = SearchFields.AnalyzerVersion,
-                Stats = new IndexStats(count, textBytes, 0, stopwatch.Elapsed, textChars)
+                Stats = stats
             };
             writer.SetCommitData(new Dictionary<string, string> { [RecordCommitKey] = JsonSerializer.Serialize(published) });
             writer.Commit();
             cancellationToken.ThrowIfCancellationRequested();
             writer.Dispose();
+            return stats;
         }
         catch
         {
@@ -157,8 +157,6 @@ public sealed partial class LuceneDocumentIndex
             TryCleanup(writer.Dispose);
             throw;
         }
-
-        return (count, textBytes, textChars);
     }
 
     /// <summary>Checks the original source fingerprint captured before indexing.</summary>
@@ -264,9 +262,19 @@ public sealed partial class LuceneDocumentIndex
         }
     }
 
-    private static bool IsDiskFull(IOException exception)
+    internal static bool IsDiskFull(Exception exception)
     {
-        int error = exception.HResult & 0xffff;
-        return OperatingSystem.IsWindows() ? error is 39 or 112 : error == 28;
+        for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is IOException && (cause.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027)
+                    or unchecked((int)0x80070718) ||
+                (OperatingSystem.IsWindows() ? cause.HResult is 39 or 112 or 1816 : cause.HResult == 28) ||
+                (OperatingSystem.IsLinux() && cause.HResult == 122) || (OperatingSystem.IsMacOS() && cause.HResult == 69)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
