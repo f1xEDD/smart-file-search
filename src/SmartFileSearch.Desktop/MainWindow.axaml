@@ -1,4 +1,241 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:desktop="using:SmartFileSearch.Desktop"
+        xmlns:settings="using:SmartFileSearch.Application.Settings"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
         x:Class="SmartFileSearch.Desktop.MainWindow"
-        Title="Smart File Search" />
+        x:DataType="desktop:MainWindowViewModel"
+        Title="{Binding Text[AppTitle]}"
+        Width="1280" Height="800" MinWidth="960" MinHeight="600"
+        Background="Transparent" TransparencyBackgroundFallback="{DynamicResource Desk}"
+        RequestedThemeVariant="{Binding Theme}">
+    <Window.Styles>
+        <Style Selector="Window Border#DeskSurface">
+            <Setter Property="Background" Value="{DynamicResource Desk}" />
+        </Style>
+        <Style Selector="Window.glass Border#DeskSurface">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Window Border#Sidebar">
+            <Setter Property="Background" Value="{DynamicResource SideSolid}" />
+        </Style>
+        <Style Selector="Window.glass Border#Sidebar">
+            <Setter Property="Background" Value="{DynamicResource Side}" />
+        </Style>
+        <Style Selector="Window Border#DragRegion">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Window.extended Border#DragRegion">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="ListBox#DocumentList ListBoxItem">
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Margin" Value="2,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="RowSurface" Background="{TemplateBinding Background}" CornerRadius="11">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Padding="{TemplateBinding Padding}" HorizontalContentAlignment="Stretch" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox#DocumentList ListBoxItem:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SelSide}" />
+        </Style>
+        <Style Selector="ListBox#DocumentList ListBoxItem:selected">
+            <Setter Property="Background" Value="{DynamicResource AccentFill}" />
+            <Setter Property="FocusAdorner">
+                <Template>
+                    <Border BorderBrush="{DynamicResource White}" BorderThickness="2" CornerRadius="11" />
+                </Template>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox#DocumentList ListBoxItem:selected TextBlock.rowText">
+            <Setter Property="Foreground" Value="{DynamicResource White}" />
+        </Style>
+        <Style Selector="ListBox#DocumentList ListBoxItem:selected Border.avatar">
+            <Setter Property="BorderBrush" Value="{DynamicResource AvatarOutline}" />
+        </Style>
+        <Style Selector="Border.readyDot">
+            <Setter Property="Background" Value="{DynamicResource Ok}" />
+        </Style>
+        <Style Selector="ListBox#DocumentList ListBoxItem:selected Border.readyDot">
+            <Setter Property="Background" Value="{DynamicResource White}" />
+        </Style>
+        <Style Selector="Border.avatar">
+            <Setter Property="Background" Value="{DynamicResource TxtAvatar}" />
+        </Style>
+        <Style Selector="Border.avatar.pdf">
+            <Setter Property="Background" Value="{DynamicResource PdfAvatar}" />
+        </Style>
+        <Style Selector="Border.avatar.docx">
+            <Setter Property="Background" Value="{DynamicResource DocxAvatar}" />
+        </Style>
+        <Style Selector="Border.avatar.markdown">
+            <Setter Property="Background" Value="{DynamicResource MdAvatar}" />
+        </Style>
+    </Window.Styles>
+
+    <Border x:Name="DeskSurface">
+        <Grid RowDefinitions="Auto,*">
+            <Border x:Name="DragRegion" Height="36" Background="{DynamicResource Bar}"
+                    chrome:WindowDecorationProperties.ElementRole="TitleBar" />
+            <Grid Grid.Row="1" ColumnDefinitions="280,*">
+                <Border x:Name="Sidebar" BorderBrush="{DynamicResource Edge}" BorderThickness="0,0,1,0">
+                    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+                        <Grid ColumnDefinitions="*,Auto" Margin="14,12,14,8">
+                            <TextBlock Text="{Binding Text[Library]}" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold" />
+                            <Button Grid.Column="1" x:Name="AddDocument" Classes="shellButton" Width="32" Height="32" Padding="0"
+                                    Content="{Binding Text[AddGlyph]}" FontSize="20"
+                                    ToolTip.Tip="{Binding Text[AddDocument]}" AutomationProperties.Name="{Binding Text[AddDocument]}"
+                                    Command="{Binding OpenStartCommand}" IsEnabled="{Binding IsReady}" />
+                        </Grid>
+                        <TextBox Grid.Row="1" x:Name="DocumentFilter" Margin="14,0,14,12" Classes="shellField"
+                                 PlaceholderText="{Binding Text[FilterDocuments]}" AutomationProperties.Name="{Binding Text[FilterDocuments]}"
+                                 Text="{Binding Filter}" IsEnabled="{Binding IsReady}" />
+                        <TextBlock Grid.Row="2" Classes="section muted" Margin="14,0,14,5" Text="{Binding Text[Documents]}" />
+                        <Grid Grid.Row="3">
+                            <ListBox x:Name="DocumentList" Margin="6,0" Padding="0" Background="Transparent" BorderThickness="0"
+                                     ItemsSource="{Binding VisibleDocuments}" SelectedItem="{Binding SelectedDocument, Mode=TwoWay}"
+                                     AutomationProperties.Name="{Binding Text[Documents]}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsEnabled="{Binding IsReady}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="desktop:DocumentRow">
+                                        <Grid ColumnDefinitions="36,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                                            <Border Grid.RowSpan="2" Width="36" Height="36" CornerRadius="18" BorderThickness="2"
+                                                    Classes="avatar" Classes.pdf="{Binding IsPdf}" Classes.docx="{Binding IsDocx}"
+                                                    Classes.markdown="{Binding IsMarkdown}">
+                                                <TextBlock Text="{Binding Avatar}" Foreground="{DynamicResource White}" FontSize="10"
+                                                           FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Classes="rowText ellipsize" Text="{Binding Name}"
+                                                       ToolTip.Tip="{Binding Name}" FontWeight="SemiBold" />
+                                            <TextBlock Grid.Column="2" Classes="rowText muted" Text="{Binding Timestamp}" FontSize="11" />
+                                            <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*">
+                                                <Border Classes="readyDot" Width="6" Height="6" CornerRadius="3"
+                                                        Margin="0,0,5,0" VerticalAlignment="Center" IsVisible="{Binding IsReady}" />
+                                                <TextBlock Grid.Column="1" Classes="rowText muted ellipsize" Classes.warning="{Binding HasWarning}"
+                                                           Text="{Binding Subtitle}" ToolTip.Tip="{Binding Subtitle}" FontSize="12" />
+                                            </Grid>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Margin="14,6" Classes="muted" IsVisible="{Binding NoVisibleDocuments}"
+                                       Text="{Binding EmptyDocumentsText}" IsHitTestVisible="False" />
+                        </Grid>
+                        <StackPanel Grid.Row="4" x:Name="RecentSearches" Margin="14,12,14,9" Spacing="7"
+                                    IsVisible="{Binding ShowHistory}">
+                            <Border Classes="hairline" />
+                            <TextBlock Classes="section muted" Text="{Binding Text[RecentSearches]}" />
+                            <TextBlock Classes="muted" Text="{Binding Text[NoRecentSearches]}" IsVisible="{Binding NoRecentQueries}" />
+                            <ScrollViewer MaxHeight="132" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding RecentQueries}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Classes="ellipsize" Text="{Binding}" ToolTip.Tip="{Binding}" Margin="0,3" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+                        <StackPanel Grid.Row="5">
+                            <Border Classes="hairline" />
+                            <Grid ColumnDefinitions="*,Auto" Margin="14,9" ColumnSpacing="8" IsEnabled="{Binding IsReady}">
+                                <Button x:Name="OpenSettings" Classes="shellButton" Content="{Binding Text[Settings]}"
+                                        Command="{Binding OpenSettingsCommand}" HorizontalAlignment="Left" />
+                                <Border Grid.Column="1" Classes="segment">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="SidebarRussian" Classes="segment" GroupName="SidebarLanguage"
+                                                     Content="{Binding Text[Russian]}" AutomationProperties.Name="{Binding Text[RussianName]}"
+                                                     IsChecked="{Binding IsRussian, Mode=OneWay}" Command="{Binding SetLanguageCommand}"
+                                                     CommandParameter="{x:Static settings:AppLanguage.Ru}" />
+                                        <RadioButton x:Name="SidebarEnglish" Classes="segment" GroupName="SidebarLanguage"
+                                                     Content="{Binding Text[English]}" AutomationProperties.Name="{Binding Text[EnglishName]}"
+                                                     IsChecked="{Binding IsEnglish, Mode=OneWay}" Command="{Binding SetLanguageCommand}"
+                                                     CommandParameter="{x:Static settings:AppLanguage.En}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Column="1" RowDefinitions="Auto,*">
+                    <Border x:Name="Toolbar" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="53" Margin="22,0">
+                            <TextBlock x:Name="ToolbarTitle" Classes="ellipsize" Text="{Binding ToolbarTitle}" VerticalAlignment="Center"
+                                       FontSize="16" FontWeight="SemiBold" />
+                            <Border Grid.Column="1" Width="200" MinHeight="32" VerticalAlignment="Center"
+                                    CornerRadius="8" Background="{DynamicResource Field}" IsVisible="{Binding ShowDocument}">
+                                <TextBlock Classes="muted" Text="{Binding Text[DocumentSearch]}" VerticalAlignment="Center" Margin="10,0" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Row="1" Background="{DynamicResource Content}">
+                        <Grid RowDefinitions="Auto,*">
+                            <Border x:Name="StatusBanner" Padding="22,10" Background="{DynamicResource GroupedBg}"
+                                    IsVisible="{Binding HasStatusMessage}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Classes="warning contentWrap" Text="{Binding StatusMessage}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" x:Name="DismissStatus" Classes="shellButton" Content="×"
+                                            Width="32" Height="32" Padding="0" FontSize="18"
+                                            ToolTip.Tip="{Binding Text[DismissStatus]}" AutomationProperties.Name="{Binding Text[DismissStatus]}"
+                                            Command="{Binding DismissStatusCommand}" />
+                                </Grid>
+                            </Border>
+                            <Panel Grid.Row="1">
+                                <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                                    <TextBlock Text="{Binding Text[Loading]}" HorizontalAlignment="Center" />
+                                    <ProgressBar IsIndeterminate="True" MinWidth="160" />
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding HasStartupError}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Margin="24" Spacing="12">
+                                    <TextBlock Classes="heading" Text="{Binding Text[StartupErrorTitle]}" TextAlignment="Center" />
+                                    <TextBlock Classes="muted contentWrap" Text="{Binding Text[StartupError]}" TextAlignment="Center" />
+                                    <Button x:Name="Retry" Classes="shellButton" Content="{Binding Text[Retry]}"
+                                            HorizontalAlignment="Center" Command="{Binding InitializeCommand}" />
+                                </StackPanel>
+                                <StackPanel x:Name="StartPage" IsVisible="{Binding ShowStart}" MaxWidth="580"
+                                            Margin="38,22" HorizontalAlignment="Stretch" VerticalAlignment="Center" Spacing="19">
+                                    <Panel>
+                                        <Rectangle RadiusX="16" RadiusY="16" Fill="{DynamicResource GroupedBg}"
+                                                   Stroke="{DynamicResource Hair}" StrokeThickness="1" StrokeDashArray="4,3" />
+                                        <StackPanel Margin="26,44" Spacing="12">
+                                            <TextBlock Text="{Binding Text[StartGlyph]}" Foreground="{DynamicResource Accent}"
+                                                       FontSize="32" TextAlignment="Center" />
+                                            <TextBlock x:Name="StartTitle" Text="{Binding Text[StartTitle]}" Classes="heading" TextAlignment="Center" />
+                                            <TextBlock Classes="muted contentWrap" Text="{Binding Text[DropFile]}" TextAlignment="Center" />
+                                            <Button Classes="shellButton" IsEnabled="False" HorizontalAlignment="Center" Margin="0,6,0,0">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock Text="{Binding Text[ChooseFile]}" />
+                                                    <TextBlock Classes="mono" Text="{Binding OpenShortcut}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Panel>
+                                    <TextBlock Classes="muted contentWrap" Text="{Binding Text[OfflineNote]}" TextAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel x:Name="DocumentPage" IsVisible="{Binding ShowDocument}" MaxWidth="620"
+                                            Margin="30,20" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="11">
+                                    <TextBlock Text="{Binding Text[DocumentGlyph]}" Foreground="{DynamicResource Accent}"
+                                               FontSize="32" TextAlignment="Center" />
+                                    <TextBlock Text="{Binding OpenDocument.Name}" Classes="heading contentWrap" TextAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" MaxLines="3" />
+                                    <TextBlock Text="{Binding OpenDocument.Subtitle}" TextAlignment="Center" Classes="muted contentWrap"
+                                               Classes.warning="{Binding OpenDocument.HasWarning, FallbackValue=False}" />
+                                    <TextBlock Text="{Binding Text[DocumentPlaceholder]}" Classes="documentText contentWrap"
+                                               TextAlignment="Center" Margin="0,12,0,0" />
+                                </StackPanel>
+                                <desktop:SettingsView x:Name="SettingsPage" IsVisible="{Binding ShowSettings}" />
+                            </Panel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

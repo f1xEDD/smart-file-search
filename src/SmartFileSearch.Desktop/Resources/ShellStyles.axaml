@@ -1,0 +1,130 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Window">
+        <Setter Property="FontFamily" Value="avares://Avalonia.Fonts.Inter/Assets#Inter" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector=":is(Control)">
+        <Setter Property="FocusAdorner">
+            <Template>
+                <Border BorderBrush="{DynamicResource Ring}" BorderThickness="2" CornerRadius="8" />
+            </Template>
+        </Setter>
+    </Style>
+    <Style Selector="TextBlock.contentWrap">
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.ellipsize">
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.warning">
+        <Setter Property="Foreground" Value="{DynamicResource Warn}" />
+    </Style>
+    <Style Selector="TextBlock.documentText">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink2}" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="TextBlock.section">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.hairline">
+        <Setter Property="Background" Value="{DynamicResource Hair}" />
+        <Setter Property="Height" Value="1" />
+    </Style>
+    <Style Selector="Border.segment">
+        <Setter Property="Background" Value="{DynamicResource Seg}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="2" />
+    </Style>
+    <Style Selector="RadioButton.segment">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="SegmentSurface" Background="Transparent" CornerRadius="6">
+                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}" HorizontalContentAlignment="Center"
+                                      VerticalContentAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RadioButton.segment:pointerover /template/ Border#SegmentSurface">
+        <Setter Property="Background" Value="{DynamicResource SelSide}" />
+    </Style>
+    <Style Selector="RadioButton.segment:checked /template/ Border#SegmentSurface">
+        <Setter Property="Background" Value="{DynamicResource Thumb}" />
+    </Style>
+    <Style Selector="Border.settingsGroup">
+        <Setter Property="Background" Value="{DynamicResource Content}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Edge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="11" />
+    </Style>
+    <Style Selector="Grid.settingsRow">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Margin" Value="14,3" />
+        <Setter Property="ColumnSpacing" Value="16" />
+    </Style>
+    <Style Selector="TextBox.shellField">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="TextBox.shellField /template/ TextBlock#PART_Placeholder">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="TextBox.shellField /template/ TextBlock#PART_FloatingPlaceholder">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="TextBox.shellField:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+    </Style>
+    <Style Selector="TextBox.shellField:focus-within /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ring}" />
+    </Style>
+    <Style Selector="Button.shellButton">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.shellButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelSide}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.shellButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.destructive /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+    </Style>
+    <Style Selector="ToggleSwitch /template/ Border#SwitchKnobBounds">
+        <Setter Property="BorderBrush" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="ToggleSwitch:checked /template/ Border#SwitchKnobBounds">
+        <Setter Property="Background" Value="{DynamicResource Switch}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Switch}" />
+    </Style>
+</Styles>

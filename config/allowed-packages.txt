@@ -1,7 +1,7 @@
 Avalonia
 Avalonia.Desktop
 Avalonia.Fonts.Inter
-Avalonia.Headless.XUnit
+Avalonia.Headless
 Avalonia.Themes.Fluent
 AwesomeAssertions
 BenchmarkDotNet

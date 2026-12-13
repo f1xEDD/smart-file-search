@@ -10,9 +10,11 @@
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SmartFileSearch.Desktop.Tests" />
     <ProjectReference Include="../SmartFileSearch.Application/SmartFileSearch.Application.csproj" />
   </ItemGroup>
 </Project>

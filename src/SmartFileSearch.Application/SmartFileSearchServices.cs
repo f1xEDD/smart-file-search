@@ -57,6 +57,7 @@ public static class SmartFileSearchServices
         services.AddSingleton<IDocumentIndexReader>(provider => provider.GetRequiredService<LuceneDocumentIndex>());
         services.AddSingleton<IDocumentIndexWriter>(provider => provider.GetRequiredService<LuceneDocumentIndex>());
         services.AddSingleton<IThesaurusProvider>(provider => CreateThesaurus(provider.GetRequiredService<StoragePaths>()));
+        services.AddSingleton<IDictionaryService, DictionaryService>();
         services.AddSingleton<ISearchEngine>(provider => new SearchEngine(provider.GetRequiredService<LuceneDocumentIndex>(),
             provider.GetRequiredService<IThesaurusProvider>()));
         services.AddSingleton<DocumentLibrary>();
