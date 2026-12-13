@@ -220,3 +220,9 @@
     CI на всех ОС. Тесты T15: композиция приложения с временным каталогом данных; открытие главного окна; смена темы
     и языка без перезапуска; сохранение настроек; совпадение ключей `.resx` RU/EN и отсутствие пустых значений;
     контраст пар токенов «текст/фон» ≥ 4.5:1 в обеих темах (VIS-02).
+61. **Headless-тесты без адаптера xUnit (уточнение §60).** `Avalonia.Headless.XUnit` 12.2.1 несовместим с
+    `xunit.v3` 4.0.4 (`MissingMethodException` в `TestIntrospectionHelper.GetTestCaseDetails` при обнаружении тестов).
+    Вместо него — `Avalonia.Headless` 12.2.1 (то же headless-ядро): одна общая `HeadlessUnitTestSession` на сборку
+    тестов (fixture), обычные `[Fact]` xunit.v3, весь код UI исполняется через `session.Dispatch`. В
+    `Directory.Packages.props` `Avalonia.Headless.XUnit` заменяется на `Avalonia.Headless` той же версии.
+    Тесты UI в сборке выполняются последовательно (одна сессия, один UI-поток).
