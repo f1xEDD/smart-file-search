@@ -1,0 +1,126 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:desktop="using:SmartFileSearch.Desktop"
+             x:Class="SmartFileSearch.Desktop.DocumentView"
+             x:DataType="desktop:MainWindowViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.stageTrack">
+            <Setter Property="Background" Value="{DynamicResource Hair}" />
+        </Style>
+        <Style Selector="Border.stageTrack.reached">
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="TextBlock.stageLabel.current">
+            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.noticeTitle.error">
+            <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="720" Margin="32,38" Spacing="22">
+            <Border x:Name="DocumentNotice" IsVisible="{Binding HasDocumentNotice}" Background="{DynamicResource GroupedBg}"
+                    CornerRadius="12" Padding="18">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding Notice.Title}" Classes="noticeTitle contentWrap" FontSize="18" FontWeight="SemiBold"
+                               Classes.error="{Binding Notice.IsError, FallbackValue=False}" />
+                    <TextBlock Text="{Binding Notice.Description}" Classes="contentWrap" />
+                    <Button Classes="shellButton" Content="{Binding Notice.Action}"
+                            IsVisible="{Binding Notice.Action, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Command="{Binding HandleNoticeActionCommand}" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel x:Name="IndexingCard" IsVisible="{Binding ShowProgress}" Spacing="15">
+                <TextBlock Text="{Binding OpenDocument.Name}" Classes="heading ellipsize"
+                           ToolTip.Tip="{Binding OpenDocument.Name}" />
+                <TextBlock Text="{Binding ProgressDisplay.Pages}" Classes="muted"
+                           IsVisible="{Binding ProgressDisplay.Pages, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Border Background="{DynamicResource GroupedBg}" CornerRadius="14" Padding="20">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding ProgressDisplay.Stage}" FontSize="17" FontWeight="SemiBold" />
+                                <TextBlock x:Name="IndexingCounter" Text="{Binding ProgressDisplay.Counter}" Classes="muted" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding ProgressDisplay.Percent}" FontSize="24"
+                                       FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Grid>
+                        <ProgressBar Value="{Binding ProgressDisplay.Fraction}" Maximum="1"
+                                     AutomationProperties.Name="{Binding Text[IndexingProgressName]}" />
+                        <ItemsControl ItemsSource="{Binding ProgressDisplay.Segments}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="5" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="desktop:StageSegment">
+                                    <StackPanel Spacing="6" Margin="0,0,5,0">
+                                        <Border Classes="stageTrack" Classes.reached="{Binding IsReached}" Height="3" CornerRadius="1.5" />
+                                        <TextBlock Text="{Binding Label}" Classes="stageLabel muted contentWrap"
+                                                   Classes.current="{Binding IsCurrent}" FontSize="12" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding ProgressDisplay.Time}" Classes="muted contentWrap" />
+                    </StackPanel>
+                </Border>
+                <Border Background="{DynamicResource GroupedBg}" Padding="14" CornerRadius="10"
+                        IsVisible="{Binding ProgressDisplay.Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding ProgressDisplay.Warning}" Classes="warning contentWrap" />
+                </Border>
+                <StackPanel Spacing="7">
+                    <Button x:Name="CancelIndexing" Classes="shellButton" Content="{Binding Text[CancelIndexing]}"
+                            Command="{Binding CancelIndexingCommand}" HorizontalAlignment="Left" />
+                    <TextBlock Text="{Binding Text[CancelIndexingNote]}" Classes="muted contentWrap" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel x:Name="DocumentCard" IsVisible="{Binding ShowCard}" Spacing="16">
+                <Grid ColumnDefinitions="44,*" ColumnSpacing="14">
+                    <Border Classes="avatar" Classes.pdf="{Binding OpenDocument.IsPdf, FallbackValue=False}"
+                            Classes.docx="{Binding OpenDocument.IsDocx, FallbackValue=False}"
+                            Classes.markdown="{Binding OpenDocument.IsMarkdown, FallbackValue=False}"
+                            Width="44" Height="44" CornerRadius="22" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding OpenDocument.Avatar}" Foreground="{DynamicResource White}"
+                                   FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding OpenDocument.Name}" Classes="heading ellipsize"
+                               ToolTip.Tip="{Binding OpenDocument.Name}" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Text="{Binding Card.Path}" Classes="mono muted ellipsize" ToolTip.Tip="{Binding Card.Path}" />
+                <Border Background="{DynamicResource GroupedBg}" CornerRadius="10" Padding="14"
+                        IsVisible="{Binding Card.Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding Card.Warning}" Classes="warning contentWrap" />
+                        <Button Classes="shellButton" Content="{Binding Text[Reindex]}" IsVisible="{Binding Card.ShowWarningAction}"
+                                Command="{Binding ReindexCommand}" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Card.Details}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="desktop:SettingsRow">
+                            <StackPanel>
+                                <Border Classes="hairline" />
+                                <Grid ColumnDefinitions="160,*" ColumnSpacing="12" Margin="0,9">
+                                    <TextBlock Text="{Binding Label}" Classes="muted contentWrap" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="contentWrap" />
+                                </Grid>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <WrapPanel ItemSpacing="8">
+                    <Button x:Name="Reindex" Classes="shellButton" Content="{Binding Text[Reindex]}"
+                            IsVisible="{Binding !Card.ShowWarningAction}" Command="{Binding ReindexCommand}" />
+                    <Button x:Name="DeleteIndex" Classes="shellButton" Content="{Binding Text[DeleteIndex]}"
+                            Command="{Binding DeleteIndexCommand}" />
+                </WrapPanel>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

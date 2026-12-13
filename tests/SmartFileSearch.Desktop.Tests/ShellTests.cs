@@ -166,7 +166,11 @@ public sealed class ShellTests(HeadlessFixture fixture)
     public async Task List_IndexedDocuments_ShowStatusesAndFilterByName()
     {
         using var data = new TestData();
-        using var host = DesktopHost.Build(new(data.Path), services => services.AddSingleton<TimeProvider>(new FixedClock()));
+        using var host = DesktopHost.Build(new(data.Path), services =>
+        {
+            services.AddSingleton<TimeProvider>(new FixedClock());
+            services.AddSingleton<IDocumentFilePicker, TestDocumentPicker>();
+        });
         await Settings(host).SaveAsync(new(Language: AppLanguage.En), Token);
         await SeedDocumentsAsync(host, data.Path, Token);
 
@@ -188,14 +192,14 @@ public sealed class ShellTests(HeadlessFixture fixture)
             Find<TextBox>(window, "DocumentFilter").Text = "nOTES";
             Assert.Equal("Field Notes.md", Assert.Single(viewModel.VisibleDocuments).Name);
             list.SelectedIndex = 0;
-            Assert.True(Find<StackPanel>(window, "DocumentPage").IsEffectivelyVisible);
+            Assert.True(Find<DocumentView>(window, "DocumentPage").IsEffectivelyVisible);
             Assert.Equal("Field Notes.md", Find<TextBlock>(window, "ToolbarTitle").Text);
             Find<TextBox>(window, "DocumentFilter").Text = "no match";
             Assert.True(viewModel.NoVisibleDocuments);
             Assert.Equal("No documents match the filter.", viewModel.EmptyDocumentsText);
             Assert.True(viewModel.ShowDocument);
             Click(window, Find<Button>(window, "AddDocument"));
-            Assert.True(viewModel.ShowStart);
+            Assert.True(viewModel.ShowDocument);
             Find<TextBox>(window, "DocumentFilter").Text = string.Empty;
             Click(window, Find<RadioButton>(window, "SidebarRussian"));
             var russianRows = viewModel.VisibleDocuments.ToDictionary(row => row.Name);

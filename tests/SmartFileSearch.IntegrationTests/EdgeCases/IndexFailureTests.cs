@@ -199,6 +199,13 @@ public sealed class IndexFailureTests
         string path = await fixture.WriteTextAsync("source.txt", Text, token);
         var updates = new List<Progress>();
 
+        var inspection = await fixture.Documents.InspectAsync(path, token);
+        Assert.Null(inspection.ErrorCode);
+        Assert.Equal(simulatedLength, inspection.SizeBytes);
+        Assert.Equal(warns, inspection.IsLarge);
+        Assert.Equal(2 * simulatedLength, inspection.EstimatedIndexBytes);
+        Assert.Empty(await fixture.Documents.ListAsync(token));
+
         var outcome = await fixture.Indexing.IndexAsync(path, new(), new InlineProgress<Progress>(updates.Add), token);
 
         Assert.Equal(IndexingStatus.Indexed, outcome.Status);

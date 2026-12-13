@@ -7,7 +7,7 @@
         x:DataType="desktop:MainWindowViewModel"
         Title="{Binding Text[AppTitle]}"
         Width="1280" Height="800" MinWidth="960" MinHeight="600"
-        Background="Transparent" TransparencyBackgroundFallback="{DynamicResource Desk}"
+        Background="Transparent" TransparencyBackgroundFallback="{DynamicResource Desk}" DragDrop.AllowDrop="True"
         RequestedThemeVariant="{Binding Theme}">
     <Window.Styles>
         <Style Selector="Window Border#DeskSurface">
@@ -79,7 +79,8 @@
         </Style>
     </Window.Styles>
 
-    <Border x:Name="DeskSurface">
+    <Panel>
+    <Border x:Name="DeskSurface" IsEnabled="{Binding !HasDocumentConfirmation}">
         <Grid RowDefinitions="Auto,*">
             <Border x:Name="DragRegion" Height="36" Background="{DynamicResource Bar}"
                     chrome:WindowDecorationProperties.ElementRole="TitleBar" />
@@ -91,7 +92,7 @@
                             <Button Grid.Column="1" x:Name="AddDocument" Classes="shellButton" Width="32" Height="32" Padding="0"
                                     Content="{Binding Text[AddGlyph]}" FontSize="20"
                                     ToolTip.Tip="{Binding Text[AddDocument]}" AutomationProperties.Name="{Binding Text[AddDocument]}"
-                                    Command="{Binding OpenStartCommand}" IsEnabled="{Binding IsReady}" />
+                                    Command="{Binding ChooseFileCommand}" />
                         </Grid>
                         <TextBox Grid.Row="1" x:Name="DocumentFilter" Margin="14,0,14,12" Classes="shellField"
                                  PlaceholderText="{Binding Text[FilterDocuments]}" AutomationProperties.Name="{Binding Text[FilterDocuments]}"
@@ -170,7 +171,7 @@
                             <TextBlock x:Name="ToolbarTitle" Classes="ellipsize" Text="{Binding ToolbarTitle}" VerticalAlignment="Center"
                                        FontSize="16" FontWeight="SemiBold" />
                             <Border Grid.Column="1" Width="200" MinHeight="32" VerticalAlignment="Center"
-                                    CornerRadius="8" Background="{DynamicResource Field}" IsVisible="{Binding ShowDocument}">
+                                    CornerRadius="8" Background="{DynamicResource Field}" IsVisible="{Binding ShowCard}">
                                 <TextBlock Classes="muted" Text="{Binding Text[DocumentSearch]}" VerticalAlignment="Center" Margin="10,0" />
                             </Border>
                         </Grid>
@@ -202,14 +203,18 @@
                                 <StackPanel x:Name="StartPage" IsVisible="{Binding ShowStart}" MaxWidth="580"
                                             Margin="38,22" HorizontalAlignment="Stretch" VerticalAlignment="Center" Spacing="19">
                                     <Panel>
-                                        <Rectangle RadiusX="16" RadiusY="16" Fill="{DynamicResource GroupedBg}"
+                                        <Rectangle x:Name="StartDropZone" RadiusX="16" RadiusY="16" Fill="{DynamicResource GroupedBg}"
                                                    Stroke="{DynamicResource Hair}" StrokeThickness="1" StrokeDashArray="4,3" />
+                                        <Rectangle RadiusX="16" RadiusY="16" Fill="{DynamicResource Field}"
+                                                   Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeDashArray="4,3"
+                                                   IsVisible="{Binding IsDraggingFiles}" IsHitTestVisible="False" />
                                         <StackPanel Margin="26,44" Spacing="12">
                                             <TextBlock Text="{Binding Text[StartGlyph]}" Foreground="{DynamicResource Accent}"
                                                        FontSize="32" TextAlignment="Center" />
                                             <TextBlock x:Name="StartTitle" Text="{Binding Text[StartTitle]}" Classes="heading" TextAlignment="Center" />
                                             <TextBlock Classes="muted contentWrap" Text="{Binding Text[DropFile]}" TextAlignment="Center" />
-                                            <Button Classes="shellButton" IsEnabled="False" HorizontalAlignment="Center" Margin="0,6,0,0">
+                                            <Button x:Name="ChooseFile" Classes="shellButton" Command="{Binding ChooseFileCommand}"
+                                                    HorizontalAlignment="Center" Margin="0,6,0,0">
                                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                                     <TextBlock Text="{Binding Text[ChooseFile]}" />
                                                     <TextBlock Classes="mono" Text="{Binding OpenShortcut}" />
@@ -219,17 +224,7 @@
                                     </Panel>
                                     <TextBlock Classes="muted contentWrap" Text="{Binding Text[OfflineNote]}" TextAlignment="Center" />
                                 </StackPanel>
-                                <StackPanel x:Name="DocumentPage" IsVisible="{Binding ShowDocument}" MaxWidth="620"
-                                            Margin="30,20" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="11">
-                                    <TextBlock Text="{Binding Text[DocumentGlyph]}" Foreground="{DynamicResource Accent}"
-                                               FontSize="32" TextAlignment="Center" />
-                                    <TextBlock Text="{Binding OpenDocument.Name}" Classes="heading contentWrap" TextAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" MaxLines="3" />
-                                    <TextBlock Text="{Binding OpenDocument.Subtitle}" TextAlignment="Center" Classes="muted contentWrap"
-                                               Classes.warning="{Binding OpenDocument.HasWarning, FallbackValue=False}" />
-                                    <TextBlock Text="{Binding Text[DocumentPlaceholder]}" Classes="documentText contentWrap"
-                                               TextAlignment="Center" Margin="0,12,0,0" />
-                                </StackPanel>
+                                <desktop:DocumentView x:Name="DocumentPage" IsVisible="{Binding ShowDocument}" />
                                 <desktop:SettingsView x:Name="SettingsPage" IsVisible="{Binding ShowSettings}" />
                             </Panel>
                         </Grid>
@@ -238,4 +233,26 @@
             </Grid>
         </Grid>
     </Border>
+    <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" Margin="1"
+            IsVisible="{Binding IsDraggingFiles}" IsHitTestVisible="False" />
+    <Panel x:Name="DocumentConfirmation" IsVisible="{Binding HasDocumentConfirmation}"
+           KeyboardNavigation.TabNavigation="Cycle">
+        <Border Background="Black" Opacity="0.32" />
+        <Border Background="{DynamicResource Content}" BorderBrush="{DynamicResource Edge}" BorderThickness="1"
+                CornerRadius="15" MaxWidth="460" Margin="24" Padding="24"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                AutomationProperties.Name="{Binding Confirmation.Title}">
+            <StackPanel Spacing="16">
+                <TextBlock Text="{Binding Confirmation.Title}" Classes="heading contentWrap" FontSize="22" />
+                <TextBlock Text="{Binding Confirmation.Description}" Classes="contentWrap" />
+                <WrapPanel HorizontalAlignment="Right" ItemSpacing="8">
+                    <Button x:Name="RejectDocumentConfirmation" Classes="shellButton" Content="{Binding Text[Cancel]}"
+                            Command="{Binding RejectDocumentConfirmationCommand}" />
+                    <Button x:Name="AcceptDocumentConfirmation" Classes="shellButton" Content="{Binding Confirmation.Action}"
+                            FontWeight="SemiBold" Command="{Binding AcceptDocumentConfirmationCommand}" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </Panel>
+    </Panel>
 </Window>

@@ -62,6 +62,7 @@ public sealed class ResourceTests(HeadlessFixture fixture)
             Check(theme, "Muted", "Field on GroupedBg", Composite(Get("Field", theme), grouped));
             Check(theme, "Ink", "Thumb", Get("Thumb", theme));
             Check(theme, "Danger", "Field on Content", Composite(Get("Field", theme), content));
+            Check(theme, "Danger", "GroupedBg", grouped);
             Check(theme, "Danger", "SelSide on Content", Composite(Get("SelSide", theme), content));
             Check(theme, "MarkInk", "Mark on Content", Composite(Get("Mark", theme), content));
             foreach (var fill in WhiteTextFills)

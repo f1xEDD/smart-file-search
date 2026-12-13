@@ -117,4 +117,77 @@
   <data name="AddGlyph" xml:space="preserve"><value>+</value></data>
   <data name="StartGlyph" xml:space="preserve"><value>↓</value></data>
   <data name="DocumentGlyph" xml:space="preserve"><value>≡</value></data>
+  <data name="OpenDocumentTitle" xml:space="preserve"><value>Open a document</value></data>
+  <data name="SupportedFiles" xml:space="preserve"><value>Supported documents (PDF, DOCX, TXT, MD)</value></data>
+  <data name="AllFiles" xml:space="preserve"><value>All files</value></data>
+  <data name="IndexDocument" xml:space="preserve"><value>Index</value></data>
+  <data name="LargeDocumentTitle" xml:space="preserve"><value>Large document</value></data>
+  <data name="LargeDocumentText" xml:space="preserve"><value>{0} is {1}. Indexing may take longer and needs about {2} of free disk space.</value></data>
+  <data name="IndexingProgressName" xml:space="preserve"><value>Indexing progress</value></data>
+  <data name="IndexingSubtitle" xml:space="preserve"><value>Indexing… {0:0 %}</value></data>
+  <data name="Percentage" xml:space="preserve"><value>{0:0 %}</value></data>
+  <data name="StageHashing" xml:space="preserve"><value>Verification</value></data>
+  <data name="StageExtracting" xml:space="preserve"><value>Text</value></data>
+  <data name="StageFragmenting" xml:space="preserve"><value>Fragments</value></data>
+  <data name="StageIndexing" xml:space="preserve"><value>Index</value></data>
+  <data name="StageCommitting" xml:space="preserve"><value>Saving</value></data>
+  <data name="CounterTotal" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="CounterPages" xml:space="preserve"><value>p. {0:N0}</value></data>
+  <data name="CounterPagesTotal" xml:space="preserve"><value>p. {0:N0} of {1:N0}</value></data>
+  <data name="CounterFragments" xml:space="preserve"><value>Fragments: {0:N0}</value></data>
+  <data name="CounterFragmentsTotal" xml:space="preserve"><value>Fragments: {0:N0} of {1:N0}</value></data>
+  <data name="Duration" xml:space="preserve"><value>{0}:{1:00}</value></data>
+  <data name="Elapsed" xml:space="preserve"><value>Elapsed {0}</value></data>
+  <data name="ElapsedRemaining" xml:space="preserve"><value>{0} · About {1} remaining</value></data>
+  <data name="PageCount" xml:space="preserve"><value>Pages: {0:N0}</value></data>
+  <data name="PartialScan" xml:space="preserve"><value>These pages have no text layer and were skipped: {0}.</value></data>
+  <data name="LargeDocumentWarning" xml:space="preserve"><value>This large document may take longer to reindex.</value></data>
+  <data name="ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="CancelIndexing" xml:space="preserve"><value>Cancel indexing</value></data>
+  <data name="CancelIndexingNote" xml:space="preserve"><value>Esc · up to 2 s. The previous index is kept.</value></data>
+  <data name="DocumentSize" xml:space="preserve"><value>Size</value></data>
+  <data name="DocumentPages" xml:space="preserve"><value>Pages</value></data>
+  <data name="DocumentTitle" xml:space="preserve"><value>Title</value></data>
+  <data name="DocumentAuthor" xml:space="preserve"><value>Author</value></data>
+  <data name="IndexedAt" xml:space="preserve"><value>Indexed at</value></data>
+  <data name="DocumentState" xml:space="preserve"><value>Status</value></data>
+  <data name="StateReady" xml:space="preserve"><value>Ready</value></data>
+  <data name="Reindex" xml:space="preserve"><value>Reindex</value></data>
+  <data name="DeleteIndex" xml:space="preserve"><value>Delete index</value></data>
+  <data name="DeleteIndexTitle" xml:space="preserve"><value>Delete the index?</value></data>
+  <data name="DeleteIndexText" xml:space="preserve"><value>The index for “{0}” will be removed from the library. The source file is kept.</value></data>
+  <data name="StaleBanner" xml:space="preserve"><value>The document has changed.</value></data>
+  <data name="UnfinishedIndexingBanner" xml:space="preserve"><value>Indexing did not finish</value></data>
+  <data name="SourceMissingBanner" xml:space="preserve"><value>The source file is unavailable.</value></data>
+  <data name="DropSeveralTitle" xml:space="preserve"><value>Drop one file</value></data>
+  <data name="DropSeveralText" xml:space="preserve"><value>Open one document at a time.</value></data>
+  <data name="AlreadyIndexingTitle" xml:space="preserve"><value>A document is already being indexed</value></data>
+  <data name="AlreadyIndexingText" xml:space="preserve"><value>Wait for indexing to finish or cancel it before opening another file.</value></data>
+  <data name="IndexLockedTitle" xml:space="preserve"><value>Another process is indexing this document</value></data>
+  <data name="IndexLockedText" xml:space="preserve"><value>The document is being indexed by another process. Try again later.</value></data>
+  <data name="DeleteIndexFailedTitle" xml:space="preserve"><value>Index deletion failed</value></data>
+  <data name="DeleteIndexFailedText" xml:space="preserve"><value>Couldn't delete the index.</value></data>
+  <data name="OpenCancelledTitle" xml:space="preserve"><value>Indexing cancelled</value></data>
+  <data name="OpenCancelledText" xml:space="preserve"><value>You can reopen the file to try again. Any previous index has been kept.</value></data>
+  <data name="UnsupportedFormatTitle" xml:space="preserve"><value>Unsupported format</value></data>
+  <data name="UnsupportedFormatText" xml:space="preserve"><value>Choose a PDF, DOCX, TXT or Markdown document.</value></data>
+  <data name="CorruptedDocumentTitle" xml:space="preserve"><value>The document is damaged</value></data>
+  <data name="CorruptedDocumentText" xml:space="preserve"><value>The file could not be read. Open an intact copy of the document.</value></data>
+  <data name="PasswordProtectedTitle" xml:space="preserve"><value>Password-protected document</value></data>
+  <data name="PasswordProtectedText" xml:space="preserve"><value>Indexing requires a copy that opens without a password.</value></data>
+  <data name="NoTextLayerTitle" xml:space="preserve"><value>No text layer</value></data>
+  <data name="NoTextLayerText" xml:space="preserve"><value>This PDF is a scan without usable text. Optical character recognition (OCR) is unavailable.</value></data>
+  <data name="EmptyDocumentTitle" xml:space="preserve"><value>The document has no text</value></data>
+  <data name="EmptyDocumentText" xml:space="preserve"><value>There is no text to index in this file.</value></data>
+  <data name="FileChangedDuringIndexingTitle" xml:space="preserve"><value>The document changed during indexing</value></data>
+  <data name="FileChangedDuringIndexingText" xml:space="preserve"><value>Reindex the document after you finish editing it.</value></data>
+  <data name="CorruptedIndexTitle" xml:space="preserve"><value>The index is damaged</value></data>
+  <data name="CorruptedIndexText" xml:space="preserve"><value>Reindex the source file to restore search.</value></data>
+  <data name="InsufficientDiskSpaceTitle" xml:space="preserve"><value>Not enough disk space</value></data>
+  <data name="InsufficientDiskSpaceText" xml:space="preserve"><value>Free up disk space and try indexing again.</value></data>
+  <data name="InsufficientDiskSpaceWithSize" xml:space="preserve"><value>Indexing requires {0} of free disk space. Free up space and try again.</value></data>
+  <data name="SourceUnavailableTitle" xml:space="preserve"><value>The source file is unavailable</value></data>
+  <data name="SourceUnavailableText" xml:space="preserve"><value>The file may have moved or be in use. Check its location and access permissions, or choose another file.</value></data>
+  <data name="IndexStorageFailedTitle" xml:space="preserve"><value>Couldn’t save the index</value></data>
+  <data name="IndexStorageFailedText" xml:space="preserve"><value>Check that the data location is writable, then try again.</value></data>
 </root>

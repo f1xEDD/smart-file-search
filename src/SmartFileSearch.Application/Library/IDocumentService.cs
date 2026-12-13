@@ -1,12 +1,19 @@
 using System.Collections.Immutable;
 using SmartFileSearch.Application.Indexing;
 using SmartFileSearch.Core.Documents;
+using SmartFileSearch.Core.Errors;
 
 using Progress = SmartFileSearch.Application.Indexing.IndexingProgress;
 
 namespace SmartFileSearch.Application.Library;
 
 public sealed record DocumentListItem(DocumentRecord Document, bool SourceExists);
+
+public sealed record DocumentInspection(long SizeBytes, bool IsLarge, long EstimatedIndexBytes,
+    DocumentErrorCode? ErrorCode = null)
+{
+    public DateTimeOffset? LastWriteUtc { get; init; }
+}
 
 public interface IDocumentService
 {
@@ -16,12 +23,18 @@ public interface IDocumentService
 
     Task DeleteAsync(Guid documentId, CancellationToken cancellationToken);
 
+    Task<DocumentInspection> InspectAsync(string path, CancellationToken cancellationToken);
+
     Task<IndexingOutcome> OpenOrIndexAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
         CancellationToken cancellationToken);
 }
 
-internal sealed class DocumentService(IDocumentLibrary library, IIndexingService indexing) : IDocumentService
+internal sealed class DocumentService(IDocumentLibrary library, IIndexingService indexing, DocumentIndexingService inspector)
+    : IDocumentService
 {
+    public Task<DocumentInspection> InspectAsync(string path, CancellationToken cancellationToken) =>
+        Task.Run(() => inspector.Inspect(path), cancellationToken);
+
     public Task<ImmutableArray<DocumentListItem>> ListAsync(CancellationToken cancellationToken) =>
         Task.Run(async () =>
         {
