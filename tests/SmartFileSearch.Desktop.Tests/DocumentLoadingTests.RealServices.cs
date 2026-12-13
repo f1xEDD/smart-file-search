@@ -8,6 +8,7 @@ using SmartFileSearch.Application.Indexing;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Extraction;
 using SmartFileSearch.TestFixtures;
+using static SmartFileSearch.Desktop.Tests.HeadlessFixture;
 using PageSize = UglyToad.PdfPig.Content.PageSize;
 using Xunit;
 using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
@@ -155,7 +156,7 @@ public sealed partial class DocumentLoadingTests
             Click(window, Find<Button>(page, "DeleteIndex"));
             Assert.True(vm.HasDocumentConfirmation);
             Click(window, Find<Button>(window, "AcceptDocumentConfirmation"));
-            await vm.FinishPendingWorkAsync();
+            await vm.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
             Assert.DoesNotContain(vm.VisibleDocuments, row => row.Id == rebuilt.DocumentId);
             Assert.True(File.Exists(txt));
         });

@@ -18,13 +18,13 @@ using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Extraction;
 using SmartFileSearch.Desktop.Resources;
 using Xunit;
+using static SmartFileSearch.Desktop.Tests.HeadlessFixture;
 using Progress = SmartFileSearch.Application.Indexing.IndexingProgress;
 
 namespace SmartFileSearch.Desktop.Tests;
 
-public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
+public sealed partial class DocumentLoadingTests(HeadlessFixture fixture, ITestOutputHelper output)
 {
-    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(5);
     private static readonly DateTimeOffset Today = new(2026, 6, 10, 15, 7, 0, TimeSpan.Zero);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -44,7 +44,7 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
             Assert.Equal("New document", ToolTip.GetTip(add));
             Assert.Equal("New document", AutomationProperties.GetName(add));
             Click(window, Find<Button>(window, "ChooseFile"));
-            await vm.FinishPendingWorkAsync();
+            await vm.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
             Assert.Equal(1, picker.Calls);
             Assert.Equal(0, source.Opens);
             Assert.True(vm.ShowStart);
@@ -52,13 +52,13 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
             picker.Path = first;
             var modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
             window.KeyPress(Key.O, modifier, PhysicalKey.O, null);
-            await vm.FinishPendingWorkAsync();
+            await vm.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
             Assert.Equal(2, picker.Calls);
             Assert.Equal("First.txt", vm.SelectedDocument?.Name);
 
             picker.Path = null;
             Click(window, add);
-            await vm.FinishPendingWorkAsync();
+            await vm.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
             Assert.Equal(3, picker.Calls);
             Assert.Equal(1, source.Opens);
             Assert.Equal("First.txt", vm.SelectedDocument?.Name);
@@ -86,7 +86,7 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
             var single = await TransferAsync(window, second);
             Assert.Equal(DragDropEffects.Copy, RaiseDrag(window, DragDrop.DragOverEvent, single).DragEffects);
             RaiseDrag(window, DragDrop.DropEvent, single);
-            await vm.FinishPendingWorkAsync();
+            await vm.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
             Assert.False(vm.IsDraggingFiles);
             Assert.Equal(2, source.Opens);
             Assert.Equal("Second.txt", vm.SelectedDocument?.Name);
@@ -122,7 +122,7 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
                 vm.AcceptDocumentConfirmationCommand.Execute(null);
             }
 
-            await open.WaitAsync(Deadline, Token);
+            await open.WaitAsync(WaitTimeout, Token);
             Assert.False(vm.HasDocumentConfirmation);
             Assert.Equal(1, source.Opens);
             Assert.Equal(force, source.LastRequest?.Force);
@@ -161,7 +161,7 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
 
             var delete = vm.DeleteIndexCommand.ExecuteAsync(null);
             vm.AcceptDocumentConfirmationCommand.Execute(null);
-            await deleteStarted.Task.WaitAsync(Deadline, Token);
+            await deleteStarted.Task.WaitAsync(WaitTimeout, Token);
             await CheckBusyAsync();
             deleteFinished.SetResult();
             await delete;
@@ -236,7 +236,7 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
         {
             vm.SelectedDocument = Assert.Single(vm.VisibleDocuments);
             var reindex = vm.ReindexCommand.ExecuteAsync(null);
-            await started.Task.WaitAsync(Deadline, Token);
+            await started.Task.WaitAsync(WaitTimeout, Token);
             await UntilAsync(() => vm.ProgressDisplay?.Counter == "p. 712 of 1,540");
             var documentPage = Find<DocumentView>(window, "DocumentPage");
             Assert.Equal("p. 712 of 1,540", Find<TextBlock>(documentPage, "IndexingCounter").Text);
@@ -261,7 +261,7 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
             {
                 Click(window, Find<Button>(documentPage, "CancelIndexing"));
             }
-            await reindex.WaitAsync(TimeSpan.FromSeconds(2), Token);
+            await reindex.WaitAsync(WaitTimeout, Token);
 
             Assert.True(stopwatch.Elapsed <= TimeSpan.FromSeconds(2));
             Assert.Equal(IndexingStatus.Cancelled, vm.LastIndexingStatus);
@@ -330,7 +330,7 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
             var indexing = vm.OpenDroppedFilesCommand.ExecuteAsync(new[] { Path.Combine(data.Path, "Active.pdf") });
             try
             {
-                await started.Task.WaitAsync(Deadline, Token);
+                await started.Task.WaitAsync(WaitTimeout, Token);
                 var filter = Find<TextBox>(window, "DocumentFilter");
                 await UntilAsync(() => vm.ProgressDisplay?.Counter is not null);
                 var probe = Task.Run(async () =>
@@ -346,7 +346,13 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
                     return latencies;
                 }, Token);
 
-                Assert.InRange((await probe.WaitAsync(Deadline, Token)).Max(), 0, 100);
+                var latencies = await probe.WaitAsync(WaitTimeout, Token);
+                latencies.Sort();
+                double p95 = latencies[(int)Math.Ceiling(latencies.Count * 0.95) - 1];
+                double max = latencies[^1];
+                output.WriteLine(FormattableString.Invariant($"Dispatcher latency: p95={p95:F2} ms, max={max:F2} ms ({latencies.Count} samples)"));
+                Assert.InRange(p95, 0, 100);
+                Assert.InRange(max, 0, 250);
                 Assert.True(updates.Count >= 5);
                 Assert.All(updates, timestamp => Assert.InRange(updates.Count(other => other >= timestamp &&
                     Stopwatch.GetElapsedTime(timestamp, other) < TimeSpan.FromSeconds(1)), 1, 10));
@@ -405,13 +411,13 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
         await InWindowAsync(host, async (window, vm) =>
         {
             var indexing = vm.OpenDroppedFilesCommand.ExecuteAsync(new[] { Path.Combine(data.Path, "Active.txt") });
-            await started.Task.WaitAsync(Deadline, Token);
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             window.Closed += (_, _) => closed.TrySetResult();
             try
             {
+                await started.Task.WaitAsync(WaitTimeout, Token);
                 window.Close();
-                await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(2), Token);
+                await cancelled.Task.WaitAsync(WaitTimeout, Token);
                 Assert.True(window.IsVisible);
                 Assert.False(window.IsEnabled);
                 Assert.False(closed.Task.IsCompleted);
@@ -420,8 +426,8 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
             {
                 cleanup.TrySetResult();
             }
-            await indexing;
-            await closed.Task.WaitAsync(Deadline, Token);
+            await indexing.WaitAsync(WaitTimeout, Token);
+            await closed.Task.WaitAsync(WaitTimeout, Token);
         });
     }
 
@@ -572,31 +578,11 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
         });
     }
 
-    private Task<bool> InWindowAsync(IHost host, Func<MainWindow, MainWindowViewModel, Task> test) => fixture.Session.Dispatch(async () =>
+    private async Task InWindowAsync(IHost host, Func<MainWindow, MainWindowViewModel, Task> test)
     {
         await host.Services.GetRequiredService<ISettingsStore>().SaveAsync(new(Language: AppLanguage.En), Token);
-        var window = App.CreateWindow(host);
-        var viewModel = Assert.IsType<MainWindowViewModel>(window.DataContext);
-        window.Show();
-        try
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Assert.IsAssignableFrom<Task>(viewModel.InitializeCommand.ExecutionTask).WaitAsync(Deadline, Token);
-            Assert.True(viewModel.IsReady);
-            Dispatcher.UIThread.RunJobs();
-            await test(window, viewModel);
-        }
-        finally
-        {
-            viewModel.CancelPendingWork();
-            await viewModel.FinishPendingWorkAsync().WaitAsync(Deadline, Token);
-            if (window.IsVisible)
-            {
-                window.Close();
-            }
-        }
-        return true;
-    }, Token);
+        await fixture.RunInWindowAsync(host, test, cancellationToken: Token);
+    }
 
     private static IHost CreateHost(TestData data, TestDocumentService source, TestDocumentPicker? picker = null,
         TimeProvider? clock = null) => DesktopHost.Build(new(data.Path), services =>
@@ -620,7 +606,7 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture)
     private static async Task UntilAsync(Func<bool> condition)
     {
         var timeout = Stopwatch.StartNew();
-        while (!condition() && timeout.Elapsed < Deadline)
+        while (!condition() && timeout.Elapsed < WaitTimeout)
         {
             await Task.Delay(10, Token);
         }

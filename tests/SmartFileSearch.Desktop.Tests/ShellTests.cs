@@ -21,6 +21,7 @@ using SmartFileSearch.Core.History;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Desktop.Resources;
 using Xunit;
+using static SmartFileSearch.Desktop.Tests.HeadlessFixture;
 
 namespace SmartFileSearch.Desktop.Tests;
 
@@ -52,35 +53,32 @@ public sealed class ShellTests(HeadlessFixture fixture)
         using var host = DesktopHost.Build(new(data.Path));
         await Settings(host).SaveAsync(new(Language: AppLanguage.En), Token);
 
-        await OnUiAsync(async () =>
+        await WithWindowAsync(host, (window, viewModel) =>
         {
-            await WithWindowAsync(host, (window, viewModel) =>
-            {
-                Assert.True(window.IsVisible);
-                Assert.True(Find<Border>(window, "Sidebar").IsEffectivelyVisible);
-                Assert.True(Find<StackPanel>(window, "StartPage").IsEffectivelyVisible);
-                Assert.Equal("Open a document", Find<TextBlock>(window, "StartTitle").Text);
-                Assert.Equal("No documents yet.", viewModel.EmptyDocumentsText);
-                Assert.Equal(data.Path, viewModel.DataDirectory);
-                Assert.Equal(1280, window.Width);
-                Assert.Equal(800, window.Height);
-                Assert.Equal(960, window.MinWidth);
-                Assert.Equal(600, window.MinHeight);
-                Assert.Equal(WindowTransparencyLevel.None, window.ActualTransparencyLevel);
-                Assert.DoesNotContain("glass", window.Classes);
-                Assert.True(Avalonia.Application.Current!.TryGetResource("SideSolid", window.ActualThemeVariant, out var sideSolid));
-                Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(sideSolid).Color,
-                    Assert.IsAssignableFrom<ISolidColorBrush>(Find<Border>(window, "Sidebar").Background).Color);
-                var filter = Find<TextBox>(window, "DocumentFilter");
-                var placeholder = Assert.Single(filter.GetVisualDescendants().OfType<TextBlock>(),
-                    block => block.Name == "PART_Placeholder");
-                Assert.Equal("Filter documents", placeholder.Text);
-                Assert.Equal(1, placeholder.Opacity);
-                var add = Find<Button>(window, "AddDocument");
-                Assert.Equal("New document", ToolTip.GetTip(add));
-                Assert.Equal("New document", Avalonia.Automation.AutomationProperties.GetName(add));
-                return Task.CompletedTask;
-            });
+            Assert.True(window.IsVisible);
+            Assert.True(Find<Border>(window, "Sidebar").IsEffectivelyVisible);
+            Assert.True(Find<StackPanel>(window, "StartPage").IsEffectivelyVisible);
+            Assert.Equal("Open a document", Find<TextBlock>(window, "StartTitle").Text);
+            Assert.Equal("No documents yet.", viewModel.EmptyDocumentsText);
+            Assert.Equal(data.Path, viewModel.DataDirectory);
+            Assert.Equal(1280, window.Width);
+            Assert.Equal(800, window.Height);
+            Assert.Equal(960, window.MinWidth);
+            Assert.Equal(600, window.MinHeight);
+            Assert.Equal(WindowTransparencyLevel.None, window.ActualTransparencyLevel);
+            Assert.DoesNotContain("glass", window.Classes);
+            Assert.True(Avalonia.Application.Current!.TryGetResource("SideSolid", window.ActualThemeVariant, out var sideSolid));
+            Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(sideSolid).Color,
+                Assert.IsAssignableFrom<ISolidColorBrush>(Find<Border>(window, "Sidebar").Background).Color);
+            var filter = Find<TextBox>(window, "DocumentFilter");
+            var placeholder = Assert.Single(filter.GetVisualDescendants().OfType<TextBlock>(),
+                block => block.Name == "PART_Placeholder");
+            Assert.Equal("Filter documents", placeholder.Text);
+            Assert.Equal(1, placeholder.Opacity);
+            var add = Find<Button>(window, "AddDocument");
+            Assert.Equal("New document", ToolTip.GetTip(add));
+            Assert.Equal("New document", Avalonia.Automation.AutomationProperties.GetName(add));
+            return Task.CompletedTask;
         });
     }
 
@@ -92,33 +90,23 @@ public sealed class ShellTests(HeadlessFixture fixture)
         using var host = DesktopHost.Build(new(data.Path), services => services.AddSingleton<IAppInitializer>(initializer));
         await Settings(host).SaveAsync(new(Language: AppLanguage.En), Token);
 
-        await OnUiAsync(async () =>
+        await WithWindowAsync(host, async (window, viewModel) =>
         {
-            var window = App.CreateWindow(host);
-            var viewModel = Assert.IsType<MainWindowViewModel>(window.DataContext);
-            window.Show();
-            try
-            {
-                Assert.True(viewModel.IsLoading);
-                await WaitForStartupAsync(viewModel);
-                Assert.True(viewModel.HasStartupError);
-                Assert.False(viewModel.IsReady);
-                var retry = Find<Button>(window, "Retry");
-                Assert.True(retry.IsEffectivelyVisible);
-                Assert.Equal("Retry", retry.Content);
+            Assert.True(viewModel.IsLoading);
+            await WaitForStartupAsync(viewModel, Token);
+            Assert.True(viewModel.HasStartupError);
+            Assert.False(viewModel.IsReady);
+            var retry = Find<Button>(window, "Retry");
+            Assert.True(retry.IsEffectivelyVisible);
+            Assert.Equal("Retry", retry.Content);
 
-                Click(window, retry);
-                await viewModel.FinishPendingWorkAsync();
-                Assert.True(viewModel.IsReady);
-                Assert.False(retry.IsEffectivelyVisible);
-                Assert.Equal(2, initializer.Attempts);
-                Assert.False(initializer.InvokedOnUiThread);
-            }
-            finally
-            {
-                window.Close();
-            }
-        });
+            Click(window, retry);
+            await viewModel.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
+            Assert.True(viewModel.IsReady);
+            Assert.False(retry.IsEffectivelyVisible);
+            Assert.Equal(2, initializer.Attempts);
+            Assert.False(initializer.InvokedOnUiThread);
+        }, waitForStartup: false);
     }
 
     [Fact]
@@ -128,38 +116,57 @@ public sealed class ShellTests(HeadlessFixture fixture)
         var initializer = new BlockingInitializer();
         using var host = DesktopHost.Build(new(data.Path), services => services.AddSingleton<IAppInitializer>(initializer));
 
-        await OnUiAsync(async () =>
+        await WithWindowAsync(host, async (window, viewModel) =>
         {
-            var window = App.CreateWindow(host);
-            var viewModel = Assert.IsType<MainWindowViewModel>(window.DataContext);
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             window.Closed += (_, _) => closed.SetResult();
-            window.Show();
             try
             {
-                await initializer.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+                await initializer.Started.Task.WaitAsync(WaitTimeout, Token);
                 Assert.True(viewModel.IsLoading);
                 window.Close();
-                await initializer.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+                await initializer.Cancelled.Task.WaitAsync(WaitTimeout, Token);
                 Assert.True(window.IsVisible);
                 Assert.False(window.IsEnabled);
                 Assert.False(closed.Task.IsCompleted);
             }
             finally
             {
-                viewModel.InitializeCommand.Cancel();
                 initializer.AllowCleanup.TrySetResult();
-                if (window.IsEnabled)
-                {
-                    window.Close();
-                }
-                await closed.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
             }
 
+            await closed.Task.WaitAsync(WaitTimeout, Token);
             Assert.False(window.IsVisible);
             Assert.False(viewModel.IsLoading);
             Assert.False(viewModel.HasStartupError);
+        }, waitForStartup: false);
+    }
+
+    [Fact]
+    public async Task Close_WhileSettingsAreSaving_WaitsForQueuedSaves()
+    {
+        using var data = new TestData();
+        var settings = new BlockingSettingsStore();
+        using var host = DesktopHost.Build(new(data.Path), services => services.AddSingleton<ISettingsStore>(settings));
+
+        await WithWindowAsync(host, async (window, viewModel) =>
+        {
+            try
+            {
+                viewModel.SetLanguageCommand.Execute(AppLanguage.Ru);
+                await settings.SaveStarted.Task.WaitAsync(WaitTimeout, Token);
+                viewModel.SetThemeCommand.Execute(AppTheme.Dark);
+                window.Close();
+                Assert.True(window.IsVisible);
+                Assert.False(window.IsEnabled);
+            }
+            finally
+            {
+                settings.AllowSave.TrySetResult();
+            }
         });
+
+        Assert.Equal([new(Language: AppLanguage.Ru), new(Language: AppLanguage.Ru, Theme: AppTheme.Dark)], settings.Saved);
     }
 
     [Fact]
@@ -174,7 +181,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
         await Settings(host).SaveAsync(new(Language: AppLanguage.En), Token);
         await SeedDocumentsAsync(host, data.Path, Token);
 
-        await OnUiAsync(() => WithWindowAsync(host, (window, viewModel) =>
+        await WithWindowAsync(host, (window, viewModel) =>
         {
             var list = Find<ListBox>(window, "DocumentList");
             var rows = Assert.IsAssignableFrom<IEnumerable<DocumentRow>>(list.ItemsSource).ToDictionary(row => row.Name);
@@ -207,7 +214,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
             Assert.Equal("Вчера", russianRows["Revised.txt"].Timestamp);
             Assert.Equal("15.04", russianRows["Missing.txt"].Timestamp);
             return Task.CompletedTask;
-        }));
+        });
     }
 
     [Fact]
@@ -217,13 +224,13 @@ public sealed class ShellTests(HeadlessFixture fixture)
         using var host = DesktopHost.Build(new(data.Path));
         await Settings(host).SaveAsync(new(Theme: AppTheme.System), Token);
 
-        await OnUiAsync(() => WithWindowAsync(host, (window, viewModel) =>
+        await WithWindowAsync(host, (window, viewModel) =>
         {
             Assert.Equal(ThemeVariant.Dark, viewModel.Theme);
             Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
             Assert.True(viewModel.IsDark);
             return Task.CompletedTask;
-        }, beforeShow: viewModel => viewModel.SetSystemTheme(ThemeVariant.Dark)));
+        }, beforeShow: viewModel => viewModel.SetSystemTheme(ThemeVariant.Dark));
         Assert.Equal(AppTheme.System, (await Settings(host).LoadAsync(Token)).Theme);
     }
 
@@ -243,7 +250,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
         using var host = DesktopHost.Build(new(data.Path));
         await Settings(host).SaveAsync(new(Language: AppLanguage.En, Theme: AppTheme.Light), Token);
 
-        await OnUiAsync(() => WithWindowAsync(host, async (window, viewModel) =>
+        await WithWindowAsync(host, (window, viewModel) =>
         {
             Click(window, Find<RadioButton>(window, "SidebarRussian"));
             Assert.Equal("Откройте документ", Find<TextBlock>(window, "StartTitle").Text);
@@ -263,8 +270,8 @@ public sealed class ShellTests(HeadlessFixture fixture)
             Assert.NotNull(focus.FocusAdorner);
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Assert.True(viewModel.ShowStart);
-            await viewModel.FinishPendingWorkAsync();
-        }));
+            return Task.CompletedTask;
+        });
 
         using var restarted = DesktopHost.Build(new(data.Path));
         var saved = await Settings(restarted).LoadAsync(Token);
@@ -284,7 +291,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
                 DateTimeOffset.UnixEpoch.AddSeconds(i)), Token);
         }
 
-        await OnUiAsync(() => WithWindowAsync(host, async (window, viewModel) =>
+        await WithWindowAsync(host, (window, viewModel) =>
         {
             var recent = Find<StackPanel>(window, "RecentSearches");
             Assert.True(recent.IsEffectivelyVisible);
@@ -298,18 +305,18 @@ public sealed class ShellTests(HeadlessFixture fixture)
             Click(window, Find<RadioButton>(settings, "SetResults50"));
             Find<ToggleSwitch>(settings, "SaveHistory").IsChecked = false;
             Assert.False(recent.IsEffectivelyVisible);
-            await viewModel.FinishPendingWorkAsync();
-        }));
+            return Task.CompletedTask;
+        });
 
         using var restarted = DesktopHost.Build(new(data.Path));
         Assert.Equal(new AppSettings(DefaultMode: SearchMode.Exact, DefaultSensitivity: SearchSensitivity.High,
             MaxResults: 50, HistoryEnabled: false), await Settings(restarted).LoadAsync(Token));
         Assert.Equal(10, (await history.ListAsync(Token)).Length);
-        await OnUiAsync(() => WithWindowAsync(restarted, (window, _) =>
+        await WithWindowAsync(restarted, (window, _) =>
         {
             Assert.False(Find<StackPanel>(window, "RecentSearches").IsEffectivelyVisible);
             return Task.CompletedTask;
-        }));
+        });
     }
 
     [Fact]
@@ -326,7 +333,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
         var history = host.Services.GetRequiredService<IQueryHistory>();
         await history.AddAsync(new QueryHistoryItem("calibration", SearchMode.Smart, null, DateTimeOffset.UnixEpoch), Token);
 
-        await OnUiAsync(() => WithWindowAsync(host, async (window, viewModel) =>
+        await WithWindowAsync(host, async (window, viewModel) =>
         {
             viewModel.OpenSettingsCommand.Execute(null);
             var settings = Find<SettingsView>(window, "SettingsPage");
@@ -335,7 +342,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
                 row.Text == "custom.json, entry 2 · Empty term (inspection)");
             var openFolder = Find<Button>(settings, "OpenDictionaries");
             openFolder.Command!.Execute(null);
-            await viewModel.FinishPendingWorkAsync();
+            await viewModel.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
             Assert.Equal(userDirectory, launcher.Path);
 
             viewModel.AskClearCommand.Execute(null);
@@ -346,7 +353,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
             await viewModel.ClearHistoryCommand.ExecuteAsync(null);
             Assert.Empty(await history.ListAsync(Token));
             Assert.True(viewModel.NoRecentQueries);
-        }));
+        });
     }
 
     [Fact]
@@ -356,7 +363,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
         using var host = DesktopHost.Build(new(data.Path), services => services.AddSingleton<IFolderLauncher, FailingFolderLauncher>());
         await Settings(host).SaveAsync(new(Language: AppLanguage.En), Token);
 
-        await OnUiAsync(() => WithWindowAsync(host, async (window, viewModel) =>
+        await WithWindowAsync(host, async (window, viewModel) =>
         {
             var banner = Find<Border>(window, "StatusBanner");
             var dismiss = Find<Button>(window, "DismissStatus");
@@ -381,7 +388,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
             Assert.True(viewModel.ShowStart);
             Assert.Null(viewModel.StatusKey);
             Assert.False(banner.IsEffectivelyVisible);
-        }));
+        });
     }
 
     [Theory]
@@ -397,7 +404,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
         var result = await host.Services.GetRequiredService<IDocumentService>().OpenOrIndexAsync(path, new(), null, Token);
         Assert.Equal(IndexingStatus.Indexed, result.Status);
 
-        await OnUiAsync(() => WithWindowAsync(host, (window, viewModel) =>
+        await WithWindowAsync(host, (window, viewModel) =>
         {
             window.Width = 960;
             window.Height = 600;
@@ -438,7 +445,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
             Assert.Equal(10, viewModel.Shortcuts.Count);
             Assert.Contains(viewModel.Shortcuts, entry => entry.Detail == (OperatingSystem.IsMacOS() ? "⌘," : "Ctrl+,"));
             return Task.CompletedTask;
-        }));
+        });
     }
 
     [Theory]
@@ -451,7 +458,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
         await Settings(host).SaveAsync(new(Language: AppLanguage.En, Theme: theme), Token);
         await SeedDocumentsAsync(host, data.Path, Token);
 
-        await OnUiAsync(() => WithWindowAsync(host, (window, _) =>
+        await WithWindowAsync(host, (window, _) =>
         {
             var list = Find<ListBox>(window, "DocumentList");
             list.SelectedIndex = 0;
@@ -468,7 +475,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
             Assert.True(window.TryFindResource("Accent", window.ActualThemeVariant, out var expected));
             AssertFocusRing(window, filter, Assert.IsAssignableFrom<ISolidColorBrush>(expected).Color);
             return Task.CompletedTask;
-        }));
+        });
     }
 
     [Fact]
@@ -485,7 +492,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
             DateTimeOffset.UnixEpoch.AddMinutes(1)), Token);
         var folder = Path.Combine(TestData.RepositoryRoot, "artifacts", "t15-screenshots");
         Directory.CreateDirectory(folder);
-        await OnUiAsync(() => WithWindowAsync(host, async (window, viewModel) =>
+        await WithWindowAsync(host, (window, viewModel) =>
         {
             foreach (var (theme, themeName) in new[] { (AppTheme.Light, "light"), (AppTheme.Dark, "dark") })
             {
@@ -504,42 +511,13 @@ public sealed class ShellTests(HeadlessFixture fixture)
                 }
             }
 
-            await viewModel.FinishPendingWorkAsync();
-        }));
+            return Task.CompletedTask;
+        });
     }
 
-    private Task<bool> OnUiAsync(Func<Task> action) => fixture.Session.Dispatch(async () =>
-    {
-        await action();
-        return true;
-    }, Token);
-
-    private static async Task WithWindowAsync(IHost host, Func<MainWindow, MainWindowViewModel, Task> action,
-        Action<MainWindowViewModel>? beforeShow = null)
-    {
-        var window = App.CreateWindow(host);
-        var viewModel = Assert.IsType<MainWindowViewModel>(window.DataContext);
-        beforeShow?.Invoke(viewModel);
-        window.Show();
-        try
-        {
-            await WaitForStartupAsync(viewModel);
-            Assert.True(viewModel.IsReady);
-            Dispatcher.UIThread.RunJobs();
-            await action(window, viewModel);
-        }
-        finally
-        {
-            await viewModel.FinishPendingWorkAsync();
-            window.Close();
-        }
-    }
-
-    private static async Task WaitForStartupAsync(MainWindowViewModel viewModel)
-    {
-        Dispatcher.UIThread.RunJobs();
-        await Assert.IsAssignableFrom<Task>(viewModel.InitializeCommand.ExecutionTask);
-    }
+    private Task WithWindowAsync(IHost host, Func<MainWindow, MainWindowViewModel, Task> action,
+        Action<MainWindowViewModel>? beforeShow = null, bool waitForStartup = true) =>
+        fixture.RunInWindowAsync(host, action, beforeShow, waitForStartup, Token);
 
     private static T Find<T>(Control root, string name) where T : Control =>
         Assert.IsType<T>(root.FindControl<T>(name));
@@ -658,6 +636,26 @@ public sealed class ShellTests(HeadlessFixture fixture)
                 await AllowCleanup.Task;
                 throw;
             }
+        }
+    }
+
+    private sealed class BlockingSettingsStore : ISettingsStore
+    {
+        public event EventHandler<AppSettings>? Changed;
+
+        public TaskCompletionSource SaveStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource AllowSave { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<AppSettings> Saved { get; } = [];
+
+        public Task<AppSettings> LoadAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new AppSettings(Language: AppLanguage.En));
+
+        public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
+        {
+            SaveStarted.TrySetResult();
+            await AllowSave.Task.WaitAsync(cancellationToken);
+            Saved.Add(settings);
+            Changed?.Invoke(this, settings);
         }
     }
 

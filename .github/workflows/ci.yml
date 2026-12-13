@@ -35,7 +35,29 @@ jobs:
           path: ${{ env.NUGET_PACKAGES }}
           key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
       - run: dotnet build SmartFileSearch.slnx -warnaserror -c Release
-      - run: dotnet test SmartFileSearch.slnx -c Release --no-build --logger trx
+        id: build
+      - name: Run unit and integration tests
+        shell: pwsh
+        run: |
+          # Keep the filter in sync with the solution as new test projects are added.
+          $isolated = @(
+            'tests/SmartFileSearch.Desktop.Tests/SmartFileSearch.Desktop.Tests.csproj'
+            'tests/SmartFileSearch.SearchQualityTests/SmartFileSearch.SearchQualityTests.csproj'
+          )
+          $solution = [xml](Get-Content -Raw SmartFileSearch.slnx)
+          $projects = $solution.SelectNodes('//Project') |
+            ForEach-Object { $_.GetAttribute('Path') } |
+            Where-Object { $_ -notin $isolated }
+          New-Item -ItemType Directory -Force obj | Out-Null
+          @{ solution = @{ path = '../SmartFileSearch.slnx'; projects = @($projects) } } |
+            ConvertTo-Json | Set-Content obj/ci-tests.slnf
+          dotnet test obj/ci-tests.slnf -c Release --no-build --logger trx
+      - name: Run desktop tests in isolation
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test tests/SmartFileSearch.Desktop.Tests -c Release --no-build --logger trx
+      - name: Run search quality tests in isolation
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test tests/SmartFileSearch.SearchQualityTests -c Release --no-build --logger trx
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
