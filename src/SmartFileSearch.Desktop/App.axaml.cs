@@ -39,7 +39,7 @@ public sealed partial class App : Avalonia.Application
         var platformTheme = Current?.PlatformSettings?.GetColorValues().ThemeVariant;
         viewModel.SetSystemTheme(platformTheme == PlatformThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light);
         var window = new MainWindow { DataContext = viewModel };
-        window.ConfigureShortcuts(viewModel.OpenSettingsCommand, viewModel.GoBackCommand);
+        window.Connect(viewModel);
 
         window.Opened += (_, _) => Dispatcher.UIThread.Post(() =>
         {

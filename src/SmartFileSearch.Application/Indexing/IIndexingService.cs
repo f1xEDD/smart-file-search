@@ -18,7 +18,15 @@ public sealed record IndexingRequest(bool Force = false)
     internal IProgress<Core.Documents.IndexingProgress>? RawProgress { get; init; }
 }
 
-public sealed record IndexingProgress(IndexingStage Stage, double Fraction, string? Message = null);
+public sealed record IndexingProgress(IndexingStage Stage, double Fraction, string? Message = null)
+{
+    public long ProcessedUnits { get; init; }
+    public long? TotalUnits { get; init; }
+    public IndexingUnit? Unit { get; init; }
+    public ImmutableArray<ExtractionWarning> Warnings { get; init; } = [];
+}
+
+public enum IndexingUnit { Bytes, Pages, Fragments }
 
 public enum IndexingStatus { Indexed, Reused, Failed, Cancelled }
 

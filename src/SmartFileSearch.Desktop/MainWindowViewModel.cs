@@ -53,6 +53,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowStart), nameof(ShowDocument), nameof(ShowHistory))]
+    [NotifyCanExecuteChangedFor(nameof(ChooseFileCommand))]
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
@@ -69,9 +70,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool HasStatusMessage => StatusKey is not null;
     public string? StatusMessage => StatusKey is { } key ? Text[key] : null;
     public bool ShowSettings => _settingsOpen;
-    public bool ShowStart => IsReady && !_settingsOpen && OpenDocument is null;
-    public bool ShowDocument => IsReady && !_settingsOpen && OpenDocument is not null;
-    public string ToolbarTitle => ShowSettings ? Text["Settings"] : OpenDocument?.Name ?? Text["Start"];
+    public bool ShowStart => IsReady && !_settingsOpen && !HasDocumentPage;
+    public bool ShowDocument => IsReady && !_settingsOpen && HasDocumentPage;
+    public string ToolbarTitle => ShowSettings ? Text["Settings"] :
+        OpenDocument?.Name ?? (_notice is null ? Text["Start"] : _noticeName ?? Text["OpenDocumentTitle"]);
     public string OpenShortcut => Text.Format("KeyOpen", PrimaryModifier);
     public bool IsRussian => Text.Culture.TwoLetterISOLanguageName == "ru";
     public bool IsEnglish => !IsRussian;
@@ -97,7 +99,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public IReadOnlyList<SettingsRow> Shortcuts { get; private set; } = [];
     public IReadOnlyList<DocumentRow> VisibleDocuments { get; private set; } = [];
     public bool NoVisibleDocuments => IsReady && VisibleDocuments.Count == 0;
-    public string EmptyDocumentsText => _documents.IsEmpty ? Text["NoDocuments"] : Text["NoFilterMatches"];
+    public string EmptyDocumentsText => _documents.IsEmpty && _indexingRow is null ? Text["NoDocuments"] : Text["NoFilterMatches"];
     public DocumentRow? OpenDocument { get; private set; }
 
     public DocumentRow? SelectedDocument
@@ -105,7 +107,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         get => ShowDocument ? VisibleDocuments.FirstOrDefault(row => row.Id == _openDocumentId) : null;
         set
         {
-            if (value is null || (value.Id == _openDocumentId && !_settingsOpen))
+            if (value is null || (value.Id == _openDocumentId && !_settingsOpen && _notice is null))
             {
                 return;
             }
@@ -114,7 +116,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             OpenDocument = value;
             _settingsOpen = false;
             ConfirmingClear = false;
-            OnPropertyChanged(nameof(OpenDocument));
+            RestoreDocumentNotice(value.Id);
+            RefreshDocumentPage();
             OnPageNavigated();
         }
     }
@@ -177,7 +180,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void OpenSettings()
     {
-        if (IsReady && !_settingsOpen)
+        if (IsReady && !_settingsOpen && !HasDocumentConfirmation)
         {
             _settingsOpen = true;
             OnPageNavigated();
@@ -205,7 +208,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OpenDocument = null;
         _settingsOpen = false;
         ConfirmingClear = false;
-        OnPropertyChanged(nameof(OpenDocument));
+        ClearDocumentNotice();
+        RefreshDocumentPage();
         OnPageNavigated();
     }
 
@@ -263,12 +267,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         InitializeCommand.Cancel();
         ClearHistoryCommand.Cancel();
         OpenDictionariesCommand.Cancel();
+        RequestDocumentCancellation();
     }
 
     public Task FinishPendingWorkAsync() => Task.WhenAll(
         InitializeCommand.ExecutionTask ?? Task.CompletedTask,
         ClearHistoryCommand.ExecutionTask ?? Task.CompletedTask,
         OpenDictionariesCommand.ExecutionTask ?? Task.CompletedTask,
+        _documentWork,
         _pendingSave);
 
     partial void OnFilterChanged(string value) => RefreshDocuments();
@@ -323,6 +329,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Text = new LocalizedText(language);
             RefreshLocalizedSettings();
             RefreshDocuments();
+            RefreshDocumentNotice();
+            RefreshConfirmation();
+            RefreshIndexingDisplay();
             OnPropertyChanged(nameof(IsRussian));
             OnPropertyChanged(nameof(IsEnglish));
             OnPropertyChanged(nameof(TenLabel));
@@ -399,14 +408,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         var today = _clock.GetLocalNow().Date;
         var localTimeZone = _clock.LocalTimeZone;
-        VisibleDocuments = _documents
-            .Where(item => item.Document.FileName.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase))
-            .Select(item => DocumentRow.Create(item, Text, today, localTimeZone)).ToArray();
+        string filter = Filter.Trim();
+        var rows = _documents.OrderByDescending(item => item.Document.IndexedAtUtc ?? item.Document.LastWriteUtc)
+            .ThenBy(item => item.Document.DocumentId)
+            .Where(item => item.Document.DocumentId != _indexingRow?.Id &&
+                item.Document.FileName.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            .Select(item => DocumentRow.Create(item, Text, today, localTimeZone));
+        if (_indexingRow is { } indexing && indexing.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+        {
+            rows = rows.Prepend(indexing);
+        }
+
+        VisibleDocuments = rows.ToArray();
         var document = _documents.FirstOrDefault(item => item.Document.DocumentId == _openDocumentId);
-        OpenDocument = document is null ? null : DocumentRow.Create(document, Text, today, localTimeZone);
+        OpenDocument = _indexingRow is { } pending && pending.Id == _openDocumentId ? pending :
+            document is null ? null : DocumentRow.Create(document, Text, today, localTimeZone);
         OnPropertyChanged(nameof(VisibleDocuments));
         OnPropertyChanged(nameof(SelectedDocument));
-        OnPropertyChanged(nameof(OpenDocument));
+        RefreshDocumentPage();
         OnPropertyChanged(nameof(NoVisibleDocuments));
         OnPropertyChanged(nameof(EmptyDocumentsText));
     }
@@ -425,6 +444,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowDocument));
         OnPropertyChanged(nameof(ToolbarTitle));
         OnPropertyChanged(nameof(SelectedDocument));
+        OnPropertyChanged(nameof(ShowProgress));
+        OnPropertyChanged(nameof(ShowCard));
+        EscapeCommand.NotifyCanExecuteChanged();
     }
 }
 

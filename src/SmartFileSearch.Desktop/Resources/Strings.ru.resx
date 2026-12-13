@@ -117,4 +117,77 @@
   <data name="AddGlyph" xml:space="preserve"><value>+</value></data>
   <data name="StartGlyph" xml:space="preserve"><value>↓</value></data>
   <data name="DocumentGlyph" xml:space="preserve"><value>≡</value></data>
+  <data name="OpenDocumentTitle" xml:space="preserve"><value>Открытие документа</value></data>
+  <data name="SupportedFiles" xml:space="preserve"><value>Поддерживаемые документы (PDF, DOCX, TXT, MD)</value></data>
+  <data name="AllFiles" xml:space="preserve"><value>Все файлы</value></data>
+  <data name="IndexDocument" xml:space="preserve"><value>Индексировать</value></data>
+  <data name="LargeDocumentTitle" xml:space="preserve"><value>Большой документ</value></data>
+  <data name="LargeDocumentText" xml:space="preserve"><value>{0} — {1}. Индексация может занять больше времени. Потребуется около {2} свободного места на диске.</value></data>
+  <data name="IndexingProgressName" xml:space="preserve"><value>Ход индексации</value></data>
+  <data name="IndexingSubtitle" xml:space="preserve"><value>Индексация… {0:0 %}</value></data>
+  <data name="Percentage" xml:space="preserve"><value>{0:0 %}</value></data>
+  <data name="StageHashing" xml:space="preserve"><value>Проверка</value></data>
+  <data name="StageExtracting" xml:space="preserve"><value>Текст</value></data>
+  <data name="StageFragmenting" xml:space="preserve"><value>Фрагменты</value></data>
+  <data name="StageIndexing" xml:space="preserve"><value>Индекс</value></data>
+  <data name="StageCommitting" xml:space="preserve"><value>Сохранение</value></data>
+  <data name="CounterTotal" xml:space="preserve"><value>{0} из {1}</value></data>
+  <data name="CounterPages" xml:space="preserve"><value>стр. {0:N0}</value></data>
+  <data name="CounterPagesTotal" xml:space="preserve"><value>стр. {0:N0} из {1:N0}</value></data>
+  <data name="CounterFragments" xml:space="preserve"><value>Фрагменты: {0:N0}</value></data>
+  <data name="CounterFragmentsTotal" xml:space="preserve"><value>Фрагменты: {0:N0} из {1:N0}</value></data>
+  <data name="Duration" xml:space="preserve"><value>{0}:{1:00}</value></data>
+  <data name="Elapsed" xml:space="preserve"><value>Прошло {0}</value></data>
+  <data name="ElapsedRemaining" xml:space="preserve"><value>{0} · Осталось около {1}</value></data>
+  <data name="PageCount" xml:space="preserve"><value>Страниц: {0:N0}</value></data>
+  <data name="PartialScan" xml:space="preserve"><value>Страницы без текстового слоя пропущены: {0}.</value></data>
+  <data name="LargeDocumentWarning" xml:space="preserve"><value>Переиндексация большого документа может занять больше времени.</value></data>
+  <data name="ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="CancelIndexing" xml:space="preserve"><value>Отменить индексацию</value></data>
+  <data name="CancelIndexingNote" xml:space="preserve"><value>Esc · до 2 с. Прежний индекс сохраняется.</value></data>
+  <data name="DocumentSize" xml:space="preserve"><value>Размер</value></data>
+  <data name="DocumentPages" xml:space="preserve"><value>Страницы</value></data>
+  <data name="DocumentTitle" xml:space="preserve"><value>Название</value></data>
+  <data name="DocumentAuthor" xml:space="preserve"><value>Автор</value></data>
+  <data name="IndexedAt" xml:space="preserve"><value>Время индексации</value></data>
+  <data name="DocumentState" xml:space="preserve"><value>Состояние</value></data>
+  <data name="StateReady" xml:space="preserve"><value>Готов</value></data>
+  <data name="Reindex" xml:space="preserve"><value>Переиндексировать</value></data>
+  <data name="DeleteIndex" xml:space="preserve"><value>Удалить индекс</value></data>
+  <data name="DeleteIndexTitle" xml:space="preserve"><value>Удалить индекс?</value></data>
+  <data name="DeleteIndexText" xml:space="preserve"><value>Индекс документа «{0}» будет удалён из библиотеки. Исходный файл сохранится.</value></data>
+  <data name="StaleBanner" xml:space="preserve"><value>Документ изменился.</value></data>
+  <data name="UnfinishedIndexingBanner" xml:space="preserve"><value>Индексация не завершена</value></data>
+  <data name="SourceMissingBanner" xml:space="preserve"><value>Исходник недоступен.</value></data>
+  <data name="DropSeveralTitle" xml:space="preserve"><value>Перетащите один файл</value></data>
+  <data name="DropSeveralText" xml:space="preserve"><value>Открывайте по одному документу.</value></data>
+  <data name="AlreadyIndexingTitle" xml:space="preserve"><value>Документ уже индексируется</value></data>
+  <data name="AlreadyIndexingText" xml:space="preserve"><value>Дождитесь завершения индексации или отмените её перед открытием другого файла.</value></data>
+  <data name="IndexLockedTitle" xml:space="preserve"><value>Другой процесс индексирует документ</value></data>
+  <data name="IndexLockedText" xml:space="preserve"><value>Документ индексируется другим процессом. Повторите позже.</value></data>
+  <data name="DeleteIndexFailedTitle" xml:space="preserve"><value>Ошибка удаления индекса</value></data>
+  <data name="DeleteIndexFailedText" xml:space="preserve"><value>Не удалось удалить индекс.</value></data>
+  <data name="OpenCancelledTitle" xml:space="preserve"><value>Индексация отменена</value></data>
+  <data name="OpenCancelledText" xml:space="preserve"><value>Откройте файл повторно, чтобы запустить индексацию. Прежний индекс сохранён, если он был.</value></data>
+  <data name="UnsupportedFormatTitle" xml:space="preserve"><value>Неподдерживаемый формат</value></data>
+  <data name="UnsupportedFormatText" xml:space="preserve"><value>Выберите документ PDF, DOCX, TXT или Markdown.</value></data>
+  <data name="CorruptedDocumentTitle" xml:space="preserve"><value>Документ повреждён</value></data>
+  <data name="CorruptedDocumentText" xml:space="preserve"><value>Не удалось прочитать файл. Откройте исправную копию документа.</value></data>
+  <data name="PasswordProtectedTitle" xml:space="preserve"><value>Документ защищён паролем</value></data>
+  <data name="PasswordProtectedText" xml:space="preserve"><value>Для индексации нужна копия, которая открывается без пароля.</value></data>
+  <data name="NoTextLayerTitle" xml:space="preserve"><value>Нет текстового слоя</value></data>
+  <data name="NoTextLayerText" xml:space="preserve"><value>Этот PDF — скан без пригодного текстового слоя. Распознавание текста (OCR) не поддерживается.</value></data>
+  <data name="EmptyDocumentTitle" xml:space="preserve"><value>Документ не содержит текста</value></data>
+  <data name="EmptyDocumentText" xml:space="preserve"><value>В файле нет текста для индексации.</value></data>
+  <data name="FileChangedDuringIndexingTitle" xml:space="preserve"><value>Документ изменился во время индексации</value></data>
+  <data name="FileChangedDuringIndexingText" xml:space="preserve"><value>Завершите редактирование документа и переиндексируйте его.</value></data>
+  <data name="CorruptedIndexTitle" xml:space="preserve"><value>Индекс повреждён</value></data>
+  <data name="CorruptedIndexText" xml:space="preserve"><value>Переиндексируйте исходный файл, чтобы восстановить поиск.</value></data>
+  <data name="InsufficientDiskSpaceTitle" xml:space="preserve"><value>Недостаточно места на диске</value></data>
+  <data name="InsufficientDiskSpaceText" xml:space="preserve"><value>Освободите место на диске и повторите индексацию.</value></data>
+  <data name="InsufficientDiskSpaceWithSize" xml:space="preserve"><value>Для индексации требуется {0} свободного места. Освободите место и повторите попытку.</value></data>
+  <data name="SourceUnavailableTitle" xml:space="preserve"><value>Исходный файл недоступен</value></data>
+  <data name="SourceUnavailableText" xml:space="preserve"><value>Возможно, файл перемещён или занят. Проверьте его расположение и права доступа или выберите другой файл.</value></data>
+  <data name="IndexStorageFailedTitle" xml:space="preserve"><value>Не удалось сохранить индекс</value></data>
+  <data name="IndexStorageFailedText" xml:space="preserve"><value>Проверьте доступ на запись в папку данных и повторите попытку.</value></data>
 </root>

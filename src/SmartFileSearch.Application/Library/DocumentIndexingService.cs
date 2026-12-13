@@ -40,6 +40,27 @@ public sealed class DocumentIndexingService(
         return source.Exists ? source.Length : null;
     };
 
+    internal DocumentInspection Inspect(string path)
+    {
+        try
+        {
+            // Open for read permission and sharing checks without reading any content.
+            using var source = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            long size = ReadSourceLength(path) ?? throw new FileNotFoundException();
+            return new(size, size > LargeDocumentBytes, EstimateIndexBytes(size))
+            {
+                LastWriteUtc = File.GetLastWriteTimeUtc(source)
+            };
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new(0, false, 0, DocumentErrorCode.SourceUnavailable);
+        }
+    }
+
+    private static long EstimateIndexBytes(long size) =>
+        Math.Max(MinimumIndexSpaceBytes, size > long.MaxValue / 2 ? long.MaxValue : 2 * size);
+
     public Task<IndexingOutcome> IndexAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
         CancellationToken cancellationToken)
     {
@@ -257,8 +278,7 @@ public sealed class DocumentIndexingService(
         var extraction = new Stopwatch();
         long textBytes = 0;
         long blocksRead = 0;
-        long requiredBytes = Math.Max(MinimumIndexSpaceBytes,
-            document.SizeBytes > long.MaxValue / 2 ? long.MaxValue : 2 * document.SizeBytes);
+        long requiredBytes = EstimateIndexBytes(document.SizeBytes);
 
         try
         {
@@ -404,13 +424,22 @@ public sealed class DocumentIndexingService(
                     $"The library record changed before indexing: '{document.FilePath}'.");
             }
 
+            long fragments = 0;
             await foreach (var fragment in fragmenter.FragmentAsync(document.DocumentId, ReadBlocksAsync(extracted, token),
                                new ChunkingOptions(), token).ConfigureAwait(false))
             {
+                fragments++;
                 yield return fragment;
             }
 
-            flight.Report(new Progress(IndexingStage.Indexing, 0.95));
+            flight.Report(new Progress(IndexingStage.Fragmenting, 0.93)
+            {
+                ProcessedUnits = fragments, TotalUnits = fragments, Unit = IndexingUnit.Fragments
+            });
+            flight.Report(new Progress(IndexingStage.Indexing, 0.95)
+            {
+                ProcessedUnits = fragments, TotalUnits = fragments, Unit = IndexingUnit.Fragments
+            });
         }
 
         async IAsyncEnumerable<Block> ReadBlocksAsync(ExtractedDocument extracted,
@@ -429,7 +458,7 @@ public sealed class DocumentIndexingService(
                 extraction.Stop();
                 if (!hasBlock)
                 {
-                    flight.Report(new Progress(IndexingStage.Fragmenting, 0.93));
+                    flight.Report(new Progress(IndexingStage.Fragmenting, 0.93) { Warnings = extracted.Warnings });
                     yield break;
                 }
 
@@ -532,9 +561,7 @@ public sealed class DocumentIndexingService(
         private Task? _cancellationNotification;
         private readonly object _observersGate = new();
         private volatile Observer[] _observers = [];
-        private IndexingStage _stage = IndexingStage.Hashing;
-        private double _fraction;
-        private string? _message;
+        private Progress _current = new(IndexingStage.Hashing, 0);
         private bool _reused;
         private long _sequence;
         private long _lastReport;
@@ -580,7 +607,7 @@ public sealed class DocumentIndexingService(
             lock (_observersGate)
             {
                 _observers = [.. _observers, observer];
-                current = new Progress(_stage, _fraction, _message);
+                current = _current;
                 sequence = _sequence;
                 reused = _reused;
             }
@@ -621,10 +648,20 @@ public sealed class DocumentIndexingService(
                 IndexingStage.Committing => 0.97,
                 _ => 0.08
             };
-            Update(value.Stage, fraction, value.Message);
+            var unit = value.Stage switch
+            {
+                IndexingStage.Hashing => IndexingUnit.Bytes,
+                IndexingStage.Extracting when Document?.Format == FileFormat.Pdf => IndexingUnit.Pages,
+                IndexingStage.Extracting => IndexingUnit.Bytes,
+                _ => (IndexingUnit?)null
+            };
+            Update(new Progress(value.Stage, fraction, value.Message)
+            {
+                ProcessedUnits = value.ProcessedUnits, TotalUnits = value.TotalUnits, Unit = unit
+            });
         }
 
-        public void Report(Progress value) => Update(value.Stage, value.Fraction, value.Message);
+        public void Report(Progress value) => Update(value);
 
         public void Start(string? message)
         {
@@ -633,44 +670,47 @@ public sealed class DocumentIndexingService(
                 ForwardRaw(new RawProgress(IndexingStage.Hashing, 0, null, message));
             }
 
-            Update(IndexingStage.Hashing, 0, message, alwaysReport: true);
+            Update(new Progress(IndexingStage.Hashing, 0, message), alwaysReport: true);
         }
 
         public IndexingOutcome Finish(IndexingOutcome outcome)
         {
             Document = outcome.Document;
-            Update(IndexingStage.Hashing, outcome.Status is IndexingStatus.Indexed or IndexingStatus.Reused ? 1 : 0, null,
+            Update(new Progress(IndexingStage.Hashing, outcome.Status is IndexingStatus.Indexed or IndexingStatus.Reused ? 1 : 0)
+                { Warnings = outcome.Warnings },
                 alwaysReport: true, reused: outcome.Status == IndexingStatus.Reused);
             return outcome;
         }
 
-        private void Update(IndexingStage stage, double fraction, string? message, bool alwaysReport = false, bool reused = false)
+        private void Update(Progress value, bool alwaysReport = false, bool reused = false)
         {
             Progress current;
             Observer[] observers;
             long sequence;
             lock (_observersGate)
             {
-                bool stageChanged = stage > _stage;
-                if (stageChanged)
+                bool stageChanged = value.Stage > _current.Stage;
+                var counters = stageChanged || (value.Stage == _current.Stage && value.Unit is not null) ? value : _current;
+                current = counters with
                 {
-                    _stage = stage;
-                }
-
-                _fraction = Math.Max(_fraction, fraction);
-                _message = message ?? _message;
+                    Fraction = Math.Max(_current.Fraction, value.Fraction),
+                    Message = value.Message ?? _current.Message,
+                    Warnings = value.Warnings.IsDefaultOrEmpty ? _current.Warnings : value.Warnings
+                };
+                _current = current;
                 _reused = reused;
                 sequence = ++_sequence;
                 long now = Stopwatch.GetTimestamp();
-                if (!alwaysReport && !stageChanged && Stopwatch.GetElapsedTime(_lastReport, now) < TimeSpan.FromMilliseconds(100))
+                bool completedUnits = value.TotalUnits is > 0 && value.ProcessedUnits == value.TotalUnits;
+                if (!alwaysReport && !stageChanged && !completedUnits &&
+                    Stopwatch.GetElapsedTime(_lastReport, now) < TimeSpan.FromMilliseconds(100))
                 {
                     return;
                 }
 
                 _lastReport = now;
                 observers = _observers;
-                current = new Progress(_stage, _fraction, _message);
-                _message = null;
+                _current = current with { Message = null };
             }
 
             foreach (var observer in observers)
