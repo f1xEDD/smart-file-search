@@ -23,6 +23,7 @@
 - **2026-12-13: T14 (макет UI) начат по разрешению пользователя** до T13 (T13 ждёт лимита Codex; T14 без Codex). T15+ — после T13, G3 и отдельного разрешения.
 - **2026-12-13: Gate G3 пройден** — пользователь согласовал макет UI. Следующее: T13 (после сброса лимита Codex), затем T15 — только по отдельному разрешению.
 - **2026-12-13: T15 (оболочка Desktop) начат по разрешению пользователя** до T13 (порядок выбран пользователем). ADR §54–§60, пакет `docs/handoff/T15-task.md`, ветка `feature/t15-desktop-shell`.
+- **2026-12-13: T15 ЗАКРЫТ** — PR #14 слит. Следующее: T16 или T13 — только по разрешению пользователя.
 
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
@@ -49,7 +50,7 @@
 | T12 | принят (ACCEPT WITH MINOR FIXES, correction 1 применена, ADR §49–53); 812 tests, Release 0 warnings, eval байт-в-байт с main; PR #13 слит (main 08eb7bf); CI-фикс Linux (ce7c681). Для T15: публичный доступ UI к предупреждениям словаря (`GetDictionaryDiagnosticsAsync` сейчас internal) | merged | |
 | T13 | not started — отложена до сброса лимита Codex (окно до 04:41 13.12); только по разрешению | — | |
 | T14 | ✅ Gate G3 пройден 2026-12-13: макет согласован (стиль Telegram/macOS), VIS-01…12 в spec §11; `docs/design/T14-ui-mockup.md` | main | |
-| T15 | in progress: пакет и ADR §54–60 готовы, реализация — Codex | feature/t15-desktop-shell | |
+| T15 | принят (ACCEPT WITH MINOR FIXES, correction 2 применена, ADR §54–62); 835 tests (Desktop 21), Release 0 warnings, eval байт-в-байт с main; PR #14 слит (main ab70770). Стекло проверено только на Windows 11 (Mica); macOS/Linux — при G4 | merged | |
 | T16–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
