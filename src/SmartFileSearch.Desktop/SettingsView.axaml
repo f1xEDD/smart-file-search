@@ -1,0 +1,169 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:desktop="using:SmartFileSearch.Desktop"
+             xmlns:settings="using:SmartFileSearch.Application.Settings"
+             xmlns:search="using:SmartFileSearch.Core.Search"
+             x:Class="SmartFileSearch.Desktop.SettingsView" x:DataType="desktop:MainWindowViewModel"
+             Background="{DynamicResource GroupedBg}">
+    <UserControl.Resources>
+        <DataTemplate x:Key="DictionaryRow" x:DataType="desktop:SettingsRow">
+            <StackPanel Margin="14,8" Spacing="3">
+                <TextBlock Text="{Binding Label}" Classes="contentWrap" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Detail}" Classes="muted contentWrap" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="ShortcutRow" x:DataType="desktop:SettingsRow">
+            <StackPanel>
+                <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Detail}" Classes="mono muted" Grid.Column="1" VerticalAlignment="Center" />
+                </Grid>
+                <Border Classes="hairline" Margin="14,0" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer x:Name="SettingsScroll" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="720" Margin="24,14,24,30" Spacing="8">
+            <TextBlock Classes="section muted" Margin="0,6,0,0" Text="{Binding Text[General]}" />
+            <Border Classes="settingsGroup">
+                <StackPanel>
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[Language]}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="segment" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Classes="segment" GroupName="SettingsLanguage" x:Name="SetLanguageRu"
+                                             Content="{Binding Text[RussianName]}" IsChecked="{Binding IsRussian, Mode=OneWay}"
+                                             Command="{Binding SetLanguageCommand}" CommandParameter="{x:Static settings:AppLanguage.Ru}" />
+                                <RadioButton Classes="segment" GroupName="SettingsLanguage" x:Name="SetLanguageEn"
+                                             Content="{Binding Text[EnglishName]}" IsChecked="{Binding IsEnglish, Mode=OneWay}"
+                                             Command="{Binding SetLanguageCommand}" CommandParameter="{x:Static settings:AppLanguage.En}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[Theme]}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="segment" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Classes="segment" GroupName="ThemeChoice" x:Name="SetThemeLight"
+                                             Content="{Binding Text[Light]}" IsChecked="{Binding IsLight, Mode=OneWay}"
+                                             Command="{Binding SetThemeCommand}" CommandParameter="{x:Static settings:AppTheme.Light}" />
+                                <RadioButton Classes="segment" GroupName="ThemeChoice" x:Name="SetThemeDark"
+                                             Content="{Binding Text[Dark]}" IsChecked="{Binding IsDark, Mode=OneWay}"
+                                             Command="{Binding SetThemeCommand}" CommandParameter="{x:Static settings:AppTheme.Dark}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <TextBlock Classes="section muted" Margin="0,6,0,0" Text="{Binding Text[Search]}" />
+            <Border Classes="settingsGroup">
+                <StackPanel>
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[DefaultMode]}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="segment" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Classes="segment" GroupName="ModeChoice" x:Name="SetModeSmart"
+                                             Content="{Binding Text[Smart]}" IsChecked="{Binding IsSmart, Mode=OneWay}"
+                                             Command="{Binding SetModeCommand}" CommandParameter="{x:Static search:SearchMode.Smart}" />
+                                <RadioButton Classes="segment" GroupName="ModeChoice" x:Name="SetModeExact"
+                                             Content="{Binding Text[Exact]}" IsChecked="{Binding IsExact, Mode=OneWay}"
+                                             Command="{Binding SetModeCommand}" CommandParameter="{x:Static search:SearchMode.Exact}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[Sensitivity]}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="segment" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Classes="segment" GroupName="SensitivityChoice" x:Name="SetSensitivityLow"
+                                             Content="{Binding Text[Low]}" IsChecked="{Binding IsLow, Mode=OneWay}"
+                                             Command="{Binding SetSensitivityCommand}" CommandParameter="{x:Static search:SearchSensitivity.Low}" />
+                                <RadioButton Classes="segment" GroupName="SensitivityChoice" x:Name="SetSensitivityMedium"
+                                             Content="{Binding Text[Medium]}" IsChecked="{Binding IsMedium, Mode=OneWay}"
+                                             Command="{Binding SetSensitivityCommand}" CommandParameter="{x:Static search:SearchSensitivity.Medium}" />
+                                <RadioButton Classes="segment" GroupName="SensitivityChoice" x:Name="SetSensitivityHigh"
+                                             Content="{Binding Text[High]}" IsChecked="{Binding IsHigh, Mode=OneWay}"
+                                             Command="{Binding SetSensitivityCommand}" CommandParameter="{x:Static search:SearchSensitivity.High}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[Results]}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="segment" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Classes="segment" GroupName="ResultsChoice" x:Name="SetResults10"
+                                             Content="{Binding TenLabel}" IsChecked="{Binding IsTen, Mode=OneWay}"
+                                             Command="{Binding SetResultsCommand}" CommandParameter="10" />
+                                <RadioButton Classes="segment" GroupName="ResultsChoice" x:Name="SetResults20"
+                                             Content="{Binding TwentyLabel}" IsChecked="{Binding IsTwenty, Mode=OneWay}"
+                                             Command="{Binding SetResultsCommand}" CommandParameter="20" />
+                                <RadioButton Classes="segment" GroupName="ResultsChoice" x:Name="SetResults50"
+                                             Content="{Binding FiftyLabel}" IsChecked="{Binding IsFifty, Mode=OneWay}"
+                                             Command="{Binding SetResultsCommand}" CommandParameter="50" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Classes="section muted" Margin="0,10,0,0" Text="{Binding Text[Dictionaries]}" />
+            <Border Classes="settingsGroup">
+                <StackPanel>
+                    <TextBlock Classes="muted contentWrap" Text="{Binding Text[NoDictionaries]}" IsVisible="{Binding NoDictionaries}" Margin="14,9" />
+                    <ItemsControl ItemsSource="{Binding Dictionaries}" ItemTemplate="{StaticResource DictionaryRow}" />
+                    <ItemsControl ItemsSource="{Binding DictionaryWarnings}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Classes="warning contentWrap" Text="{Binding}" Margin="14,5" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <Button x:Name="OpenDictionaries" Classes="shellButton" Content="{Binding Text[OpenDictionaries]}"
+                            Command="{Binding OpenDictionariesCommand}" Margin="14,8" />
+                </StackPanel>
+            </Border>
+            <TextBlock Classes="muted contentWrap" Text="{Binding Text[DictionaryRestart]}" Margin="4,0" />
+
+            <TextBlock Classes="section muted" Margin="0,10,0,0" Text="{Binding Text[DataPrivacy]}" />
+            <Border Classes="settingsGroup">
+                <StackPanel>
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[SaveHistory]}" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="SaveHistory" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" Padding="0"
+                                      OnContent="{x:Null}" OffContent="{x:Null}" IsChecked="{Binding HistoryEnabled}"
+                                      AutomationProperties.Name="{Binding Text[SaveHistory]}" />
+                    </Grid>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <StackPanel Margin="14,8" Spacing="8">
+                        <Button x:Name="AskClear" Classes="shellButton destructive" Content="{Binding Text[ClearHistory]}"
+                                IsVisible="{Binding !ConfirmingClear}" Command="{Binding AskClearCommand}" />
+                        <StackPanel Spacing="8" IsVisible="{Binding ConfirmingClear}">
+                            <TextBlock Classes="contentWrap" Text="{Binding Text[ConfirmClear]}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="CancelClear" Classes="shellButton" Content="{Binding Text[Cancel]}"
+                                        Command="{Binding CancelClearCommand}" />
+                                <Button x:Name="ConfirmClear" Classes="shellButton destructive" Content="{Binding Text[ClearHistory]}"
+                                        Command="{Binding ClearHistoryCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <StackPanel Margin="14,10" Spacing="5">
+                        <TextBlock Text="{Binding Text[StoragePath]}" />
+                        <TextBlock Text="{Binding DataDirectory}" Classes="mono muted contentWrap" />
+                        <TextBlock Text="{Binding Text[NoNetwork]}" Classes="muted contentWrap" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Classes="section muted" Margin="0,10,0,0" Text="{Binding Text[Shortcuts]}" />
+            <Border Classes="settingsGroup" ClipToBounds="True">
+                <ItemsControl ItemsSource="{Binding Shortcuts}" ItemTemplate="{StaticResource ShortcutRow}" />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

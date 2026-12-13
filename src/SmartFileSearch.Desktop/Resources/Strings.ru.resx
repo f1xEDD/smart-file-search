@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Smart File Search</value></data>
+  <data name="Library" xml:space="preserve"><value>Библиотека</value></data>
+  <data name="AddDocument" xml:space="preserve"><value>Новый документ</value></data>
+  <data name="FilterDocuments" xml:space="preserve"><value>Фильтр документов</value></data>
+  <data name="Documents" xml:space="preserve"><value>Документы</value></data>
+  <data name="NoDocuments" xml:space="preserve"><value>Документов пока нет.</value></data>
+  <data name="NoFilterMatches" xml:space="preserve"><value>Нет документов по этому фильтру.</value></data>
+  <data name="RecentSearches" xml:space="preserve"><value>Недавние запросы</value></data>
+  <data name="NoRecentSearches" xml:space="preserve"><value>Недавних запросов пока нет.</value></data>
+  <data name="Settings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Language" xml:space="preserve"><value>Язык</value></data>
+  <data name="English" xml:space="preserve"><value>EN</value></data>
+  <data name="Russian" xml:space="preserve"><value>RU</value></data>
+  <data name="EnglishName" xml:space="preserve"><value>Английский</value></data>
+  <data name="RussianName" xml:space="preserve"><value>Русский</value></data>
+  <data name="Start" xml:space="preserve"><value>Старт</value></data>
+  <data name="StartTitle" xml:space="preserve"><value>Откройте документ</value></data>
+  <data name="DropFile" xml:space="preserve"><value>Перетащите сюда файл PDF, DOCX, Markdown или TXT</value></data>
+  <data name="ChooseFile" xml:space="preserve"><value>Выбрать файл…</value></data>
+  <data name="OfflineNote" xml:space="preserve"><value>Работает офлайн. Файлы и запросы остаются на этом компьютере.</value></data>
+  <data name="DocumentSearch" xml:space="preserve"><value>Поиск в документе</value></data>
+  <data name="DocumentPlaceholder" xml:space="preserve"><value>Здесь будут предпросмотр документа и поиск.</value></data>
+  <data name="Loading" xml:space="preserve"><value>Загрузка библиотеки…</value></data>
+  <data name="StartupErrorTitle" xml:space="preserve"><value>Не удалось загрузить библиотеку</value></data>
+  <data name="StartupError" xml:space="preserve"><value>Проверьте доступ к папке данных и повторите попытку.</value></data>
+  <data name="Retry" xml:space="preserve"><value>Повторить</value></data>
+  <data name="ReadyPages" xml:space="preserve"><value>Страниц: {0:N0} · проиндексирован</value></data>
+  <data name="ReadySize" xml:space="preserve"><value>{0} · проиндексирован</value></data>
+  <data name="Stale" xml:space="preserve"><value>Файл изменился — переиндексируйте</value></data>
+  <data name="Failed" xml:space="preserve"><value>Ошибка индексации</value></data>
+  <data name="Missing" xml:space="preserve"><value>Исходник недоступен — только индекс</value></data>
+  <data name="Building" xml:space="preserve"><value>Выполняется индексация</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Индексация отменена</value></data>
+  <data name="NotIndexed" xml:space="preserve"><value>Индекс отсутствует</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Вчера</value></data>
+  <data name="TodayTimePattern" xml:space="preserve"><value>HH:mm</value></data>
+  <data name="OlderDatePattern" xml:space="preserve"><value>dd.MM</value></data>
+  <data name="Bytes" xml:space="preserve"><value>{0:N0} Б</value></data>
+  <data name="KiB" xml:space="preserve"><value>{0:N1} КБ</value></data>
+  <data name="MiB" xml:space="preserve"><value>{0:N1} МБ</value></data>
+  <data name="GiB" xml:space="preserve"><value>{0:N1} ГБ</value></data>
+  <data name="Pdf" xml:space="preserve"><value>PDF</value></data>
+  <data name="Docx" xml:space="preserve"><value>W</value></data>
+  <data name="Markdown" xml:space="preserve"><value>M↓</value></data>
+  <data name="Txt" xml:space="preserve"><value>TXT</value></data>
+  <data name="General" xml:space="preserve"><value>Основные</value></data>
+  <data name="Theme" xml:space="preserve"><value>Тема</value></data>
+  <data name="Light" xml:space="preserve"><value>Светлая</value></data>
+  <data name="Dark" xml:space="preserve"><value>Тёмная</value></data>
+  <data name="Search" xml:space="preserve"><value>Поиск</value></data>
+  <data name="DefaultMode" xml:space="preserve"><value>Режим по умолчанию</value></data>
+  <data name="Smart" xml:space="preserve"><value>Умный</value></data>
+  <data name="Exact" xml:space="preserve"><value>Точный</value></data>
+  <data name="Sensitivity" xml:space="preserve"><value>Чувствительность</value></data>
+  <data name="Low" xml:space="preserve"><value>Низкая</value></data>
+  <data name="Medium" xml:space="preserve"><value>Средняя</value></data>
+  <data name="High" xml:space="preserve"><value>Высокая</value></data>
+  <data name="Results" xml:space="preserve"><value>Результатов</value></data>
+  <data name="Dictionaries" xml:space="preserve"><value>Словари синонимов</value></data>
+  <data name="BuiltIn" xml:space="preserve"><value>Встроенный · записей: {0:N0}</value></data>
+  <data name="UserDictionary" xml:space="preserve"><value>Пользовательский · записей: {0:N0}</value></data>
+  <data name="NoDictionaries" xml:space="preserve"><value>Словари пока не загружены.</value></data>
+  <data name="OpenDictionaries" xml:space="preserve"><value>Открыть папку словарей</value></data>
+  <data name="DictionaryRestart" xml:space="preserve"><value>Изменения словарей вступят в силу после перезапуска.</value></data>
+  <data name="WarningEntry" xml:space="preserve"><value>{0}, запись {1:N0}</value></data>
+  <data name="WarningDetails" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="WarningTerm" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ParseError" xml:space="preserve"><value>Некорректные данные словаря</value></data>
+  <data name="UnsupportedSchemaVersion" xml:space="preserve"><value>Неподдерживаемая версия словаря</value></data>
+  <data name="EmptyTerm" xml:space="preserve"><value>Пустой термин</value></data>
+  <data name="DuplicateTerm" xml:space="preserve"><value>Повторяющийся термин</value></data>
+  <data name="InvalidWeight" xml:space="preserve"><value>Некорректный вес связи</value></data>
+  <data name="InvalidType" xml:space="preserve"><value>Неизвестный тип связи</value></data>
+  <data name="InvalidDirection" xml:space="preserve"><value>Неизвестное направление связи</value></data>
+  <data name="DataPrivacy" xml:space="preserve"><value>Данные и приватность</value></data>
+  <data name="SaveHistory" xml:space="preserve"><value>Сохранять историю запросов</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>Очистить историю</value></data>
+  <data name="ConfirmClear" xml:space="preserve"><value>Удалить все недавние запросы?</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="StoragePath" xml:space="preserve"><value>Папка данных</value></data>
+  <data name="NoNetwork" xml:space="preserve"><value>Приложение не использует сеть.</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>Не удалось сохранить настройки. Измените настройку, чтобы повторить попытку.</value></data>
+  <data name="ClearFailed" xml:space="preserve"><value>Не удалось очистить историю. Повторите попытку.</value></data>
+  <data name="FolderFailed" xml:space="preserve"><value>Не удалось открыть папку словарей.</value></data>
+  <data name="DismissStatus" xml:space="preserve"><value>Закрыть сообщение</value></data>
+  <data name="Shortcuts" xml:space="preserve"><value>Горячие клавиши</value></data>
+  <data name="ShortcutOpen" xml:space="preserve"><value>Открыть файл</value></data>
+  <data name="ShortcutSearch" xml:space="preserve"><value>Перейти к поиску</value></data>
+  <data name="ShortcutResults" xml:space="preserve"><value>Перейти между результатами</value></data>
+  <data name="ShortcutFragments" xml:space="preserve"><value>Предыдущий или следующий фрагмент</value></data>
+  <data name="ShortcutExplain" xml:space="preserve"><value>Показать или скрыть объяснение</value></data>
+  <data name="ShortcutMode" xml:space="preserve"><value>Сменить режим поиска</value></data>
+  <data name="ShortcutCopy" xml:space="preserve"><value>Копировать фрагмент</value></data>
+  <data name="ShortcutSource" xml:space="preserve"><value>Открыть исходный файл</value></data>
+  <data name="ShortcutSettings" xml:space="preserve"><value>Открыть настройки</value></data>
+  <data name="ShortcutEscape" xml:space="preserve"><value>Назад или отмена</value></data>
+  <data name="KeyOpen" xml:space="preserve"><value>{0}O</value></data>
+  <data name="KeySearch" xml:space="preserve"><value>{0}F</value></data>
+  <data name="KeyResults" xml:space="preserve"><value>↓ / ↑</value></data>
+  <data name="KeyFragments" xml:space="preserve"><value>{0}← / {0}→</value></data>
+  <data name="KeyExplain" xml:space="preserve"><value>{0}E</value></data>
+  <data name="KeyMode" xml:space="preserve"><value>{0}M</value></data>
+  <data name="KeyCopy" xml:space="preserve"><value>{0}{1}C</value></data>
+  <data name="KeySource" xml:space="preserve"><value>{0}{1}O</value></data>
+  <data name="KeySettings" xml:space="preserve"><value>{0},</value></data>
+  <data name="KeyEscape" xml:space="preserve"><value>Esc</value></data>
+  <data name="ControlModifier" xml:space="preserve"><value>Ctrl+</value></data>
+  <data name="CommandModifier" xml:space="preserve"><value>⌘</value></data>
+  <data name="AltModifier" xml:space="preserve"><value>Alt+</value></data>
+  <data name="OptionModifier" xml:space="preserve"><value>⌥</value></data>
+  <data name="ShiftModifier" xml:space="preserve"><value>Shift+</value></data>
+  <data name="MacShiftModifier" xml:space="preserve"><value>⇧</value></data>
+  <data name="AddGlyph" xml:space="preserve"><value>+</value></data>
+  <data name="StartGlyph" xml:space="preserve"><value>↓</value></data>
+  <data name="DocumentGlyph" xml:space="preserve"><value>≡</value></data>
+</root>

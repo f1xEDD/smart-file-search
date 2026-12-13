@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Smart File Search</value></data>
+  <data name="Library" xml:space="preserve"><value>Library</value></data>
+  <data name="AddDocument" xml:space="preserve"><value>New document</value></data>
+  <data name="FilterDocuments" xml:space="preserve"><value>Filter documents</value></data>
+  <data name="Documents" xml:space="preserve"><value>Documents</value></data>
+  <data name="NoDocuments" xml:space="preserve"><value>No documents yet.</value></data>
+  <data name="NoFilterMatches" xml:space="preserve"><value>No documents match the filter.</value></data>
+  <data name="RecentSearches" xml:space="preserve"><value>Recent searches</value></data>
+  <data name="NoRecentSearches" xml:space="preserve"><value>No recent searches.</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Language" xml:space="preserve"><value>Language</value></data>
+  <data name="English" xml:space="preserve"><value>EN</value></data>
+  <data name="Russian" xml:space="preserve"><value>RU</value></data>
+  <data name="EnglishName" xml:space="preserve"><value>English</value></data>
+  <data name="RussianName" xml:space="preserve"><value>Russian</value></data>
+  <data name="Start" xml:space="preserve"><value>Start</value></data>
+  <data name="StartTitle" xml:space="preserve"><value>Open a document</value></data>
+  <data name="DropFile" xml:space="preserve"><value>Drop a PDF, DOCX, Markdown or TXT file here</value></data>
+  <data name="ChooseFile" xml:space="preserve"><value>Choose file…</value></data>
+  <data name="OfflineNote" xml:space="preserve"><value>Works offline. Files and queries never leave this computer.</value></data>
+  <data name="DocumentSearch" xml:space="preserve"><value>Search this document</value></data>
+  <data name="DocumentPlaceholder" xml:space="preserve"><value>Document preview and search will appear here.</value></data>
+  <data name="Loading" xml:space="preserve"><value>Loading library…</value></data>
+  <data name="StartupErrorTitle" xml:space="preserve"><value>Couldn’t load the library</value></data>
+  <data name="StartupError" xml:space="preserve"><value>Check access to the data folder and try again.</value></data>
+  <data name="Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="ReadyPages" xml:space="preserve"><value>{0:N0} p. · indexed</value></data>
+  <data name="ReadySize" xml:space="preserve"><value>{0} · indexed</value></data>
+  <data name="Stale" xml:space="preserve"><value>File changed — reindex</value></data>
+  <data name="Failed" xml:space="preserve"><value>Indexing failed</value></data>
+  <data name="Missing" xml:space="preserve"><value>Source missing — index only</value></data>
+  <data name="Building" xml:space="preserve"><value>Indexing in progress</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Indexing cancelled</value></data>
+  <data name="NotIndexed" xml:space="preserve"><value>Not indexed</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Yest.</value></data>
+  <data name="TodayTimePattern" xml:space="preserve"><value>h:mm tt</value></data>
+  <data name="OlderDatePattern" xml:space="preserve"><value>M/d</value></data>
+  <data name="Bytes" xml:space="preserve"><value>{0:N0} B</value></data>
+  <data name="KiB" xml:space="preserve"><value>{0:N1} KB</value></data>
+  <data name="MiB" xml:space="preserve"><value>{0:N1} MB</value></data>
+  <data name="GiB" xml:space="preserve"><value>{0:N1} GB</value></data>
+  <data name="Pdf" xml:space="preserve"><value>PDF</value></data>
+  <data name="Docx" xml:space="preserve"><value>W</value></data>
+  <data name="Markdown" xml:space="preserve"><value>M↓</value></data>
+  <data name="Txt" xml:space="preserve"><value>TXT</value></data>
+  <data name="General" xml:space="preserve"><value>General</value></data>
+  <data name="Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Search" xml:space="preserve"><value>Search</value></data>
+  <data name="DefaultMode" xml:space="preserve"><value>Default mode</value></data>
+  <data name="Smart" xml:space="preserve"><value>Smart</value></data>
+  <data name="Exact" xml:space="preserve"><value>Exact</value></data>
+  <data name="Sensitivity" xml:space="preserve"><value>Sensitivity</value></data>
+  <data name="Low" xml:space="preserve"><value>Low</value></data>
+  <data name="Medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="High" xml:space="preserve"><value>High</value></data>
+  <data name="Results" xml:space="preserve"><value>Results</value></data>
+  <data name="Dictionaries" xml:space="preserve"><value>Synonym dictionaries</value></data>
+  <data name="BuiltIn" xml:space="preserve"><value>Built-in · {0:N0} entries</value></data>
+  <data name="UserDictionary" xml:space="preserve"><value>User · {0:N0} entries</value></data>
+  <data name="NoDictionaries" xml:space="preserve"><value>No dictionaries loaded.</value></data>
+  <data name="OpenDictionaries" xml:space="preserve"><value>Open dictionaries folder</value></data>
+  <data name="DictionaryRestart" xml:space="preserve"><value>Dictionary changes take effect after restart.</value></data>
+  <data name="WarningEntry" xml:space="preserve"><value>{0}, entry {1:N0}</value></data>
+  <data name="WarningDetails" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="WarningTerm" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ParseError" xml:space="preserve"><value>Invalid dictionary data</value></data>
+  <data name="UnsupportedSchemaVersion" xml:space="preserve"><value>Unsupported dictionary version</value></data>
+  <data name="EmptyTerm" xml:space="preserve"><value>Empty term</value></data>
+  <data name="DuplicateTerm" xml:space="preserve"><value>Duplicate term</value></data>
+  <data name="InvalidWeight" xml:space="preserve"><value>Invalid relation weight</value></data>
+  <data name="InvalidType" xml:space="preserve"><value>Unknown relation type</value></data>
+  <data name="InvalidDirection" xml:space="preserve"><value>Unknown relation direction</value></data>
+  <data name="DataPrivacy" xml:space="preserve"><value>Data &amp; privacy</value></data>
+  <data name="SaveHistory" xml:space="preserve"><value>Save query history</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>Clear history</value></data>
+  <data name="ConfirmClear" xml:space="preserve"><value>Delete all recent searches?</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="StoragePath" xml:space="preserve"><value>Data location</value></data>
+  <data name="NoNetwork" xml:space="preserve"><value>No network is used.</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>Couldn’t save settings. Change a setting to try again.</value></data>
+  <data name="ClearFailed" xml:space="preserve"><value>Couldn’t clear history. Try again.</value></data>
+  <data name="FolderFailed" xml:space="preserve"><value>Couldn’t open the dictionaries folder.</value></data>
+  <data name="DismissStatus" xml:space="preserve"><value>Dismiss message</value></data>
+  <data name="Shortcuts" xml:space="preserve"><value>Keyboard shortcuts</value></data>
+  <data name="ShortcutOpen" xml:space="preserve"><value>Open a file</value></data>
+  <data name="ShortcutSearch" xml:space="preserve"><value>Focus search</value></data>
+  <data name="ShortcutResults" xml:space="preserve"><value>Move through results</value></data>
+  <data name="ShortcutFragments" xml:space="preserve"><value>Previous or next fragment</value></data>
+  <data name="ShortcutExplain" xml:space="preserve"><value>Toggle match explanation</value></data>
+  <data name="ShortcutMode" xml:space="preserve"><value>Change search mode</value></data>
+  <data name="ShortcutCopy" xml:space="preserve"><value>Copy fragment</value></data>
+  <data name="ShortcutSource" xml:space="preserve"><value>Open source file</value></data>
+  <data name="ShortcutSettings" xml:space="preserve"><value>Open settings</value></data>
+  <data name="ShortcutEscape" xml:space="preserve"><value>Back or cancel</value></data>
+  <data name="KeyOpen" xml:space="preserve"><value>{0}O</value></data>
+  <data name="KeySearch" xml:space="preserve"><value>{0}F</value></data>
+  <data name="KeyResults" xml:space="preserve"><value>↓ / ↑</value></data>
+  <data name="KeyFragments" xml:space="preserve"><value>{0}← / {0}→</value></data>
+  <data name="KeyExplain" xml:space="preserve"><value>{0}E</value></data>
+  <data name="KeyMode" xml:space="preserve"><value>{0}M</value></data>
+  <data name="KeyCopy" xml:space="preserve"><value>{0}{1}C</value></data>
+  <data name="KeySource" xml:space="preserve"><value>{0}{1}O</value></data>
+  <data name="KeySettings" xml:space="preserve"><value>{0},</value></data>
+  <data name="KeyEscape" xml:space="preserve"><value>Esc</value></data>
+  <data name="ControlModifier" xml:space="preserve"><value>Ctrl+</value></data>
+  <data name="CommandModifier" xml:space="preserve"><value>⌘</value></data>
+  <data name="AltModifier" xml:space="preserve"><value>Alt+</value></data>
+  <data name="OptionModifier" xml:space="preserve"><value>⌥</value></data>
+  <data name="ShiftModifier" xml:space="preserve"><value>Shift+</value></data>
+  <data name="MacShiftModifier" xml:space="preserve"><value>⇧</value></data>
+  <data name="AddGlyph" xml:space="preserve"><value>+</value></data>
+  <data name="StartGlyph" xml:space="preserve"><value>↓</value></data>
+  <data name="DocumentGlyph" xml:space="preserve"><value>≡</value></data>
+</root>

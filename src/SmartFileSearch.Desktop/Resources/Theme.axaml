@@ -1,0 +1,72 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="Desk" Color="#E3E3E8" />
+            <SolidColorBrush x:Key="Side" Color="#CCF6F6F8" />
+            <SolidColorBrush x:Key="SideSolid" Color="#F6F6F8" />
+            <SolidColorBrush x:Key="Bar" Color="#B8F8F8FA" />
+            <SolidColorBrush x:Key="Content" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="GroupedBg" Color="#F2F2F7" />
+            <SolidColorBrush x:Key="Edge" Color="#12000000" />
+            <SolidColorBrush x:Key="Hair" Color="#14000000" />
+            <SolidColorBrush x:Key="Field" Color="#0D000000" />
+            <SolidColorBrush x:Key="Seg" Color="#0F000000" />
+            <SolidColorBrush x:Key="Thumb" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SelSide" Color="#0E000000" />
+            <SolidColorBrush x:Key="Ink" Color="#1D1D1F" />
+            <SolidColorBrush x:Key="Ink2" Color="#2C2C2E" />
+            <SolidColorBrush x:Key="Muted" Color="#66666B" />
+            <SolidColorBrush x:Key="Accent" Color="#006CD9" />
+            <SolidColorBrush x:Key="AccentFill" Color="#006CD9" />
+            <SolidColorBrush x:Key="Ring" Color="#006CD9" />
+            <SolidColorBrush x:Key="Mark" Color="#FFEF9C" />
+            <SolidColorBrush x:Key="MarkInk" Color="#1D1D1F" />
+            <SolidColorBrush x:Key="Ok" Color="#28A745" />
+            <SolidColorBrush x:Key="Warn" Color="#965800" />
+            <SolidColorBrush x:Key="Danger" Color="#D70015" />
+            <SolidColorBrush x:Key="Switch" Color="#34C759" />
+            <SolidColorBrush x:Key="White" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AvatarOutline" Color="#8CFFFFFF" />
+            <SolidColorBrush x:Key="PdfAvatar" Color="#D44146" />
+            <SolidColorBrush x:Key="DocxAvatar" Color="#3E63DD" />
+            <SolidColorBrush x:Key="MdAvatar" Color="#7A64D8" />
+            <SolidColorBrush x:Key="TxtAvatar" Color="#76767A" />
+            <Color x:Key="SystemAccentColor">#006CD9</Color>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="Desk" Color="#141416" />
+            <SolidColorBrush x:Key="Side" Color="#B82C2C30" />
+            <SolidColorBrush x:Key="SideSolid" Color="#2C2C30" />
+            <SolidColorBrush x:Key="Bar" Color="#992C2C30" />
+            <SolidColorBrush x:Key="Content" Color="#1C1C1E" />
+            <SolidColorBrush x:Key="GroupedBg" Color="#141416" />
+            <SolidColorBrush x:Key="Edge" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="Hair" Color="#17FFFFFF" />
+            <SolidColorBrush x:Key="Field" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="Seg" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="Thumb" Color="#636366" />
+            <SolidColorBrush x:Key="SelSide" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="Ink" Color="#F2F2F7" />
+            <SolidColorBrush x:Key="Ink2" Color="#D8D8DE" />
+            <SolidColorBrush x:Key="Muted" Color="#A8A8AF" />
+            <SolidColorBrush x:Key="Accent" Color="#2B95FF" />
+            <SolidColorBrush x:Key="AccentFill" Color="#0071E3" />
+            <SolidColorBrush x:Key="Ring" Color="#2B95FF" />
+            <SolidColorBrush x:Key="Mark" Color="#4DFFD60A" />
+            <SolidColorBrush x:Key="MarkInk" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Ok" Color="#30D158" />
+            <SolidColorBrush x:Key="Warn" Color="#FFD60A" />
+            <SolidColorBrush x:Key="Danger" Color="#FF6559" />
+            <SolidColorBrush x:Key="Switch" Color="#30D158" />
+            <SolidColorBrush x:Key="White" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AvatarOutline" Color="#8CFFFFFF" />
+            <SolidColorBrush x:Key="PdfAvatar" Color="#D44146" />
+            <SolidColorBrush x:Key="DocxAvatar" Color="#3E63DD" />
+            <SolidColorBrush x:Key="MdAvatar" Color="#7A64D8" />
+            <SolidColorBrush x:Key="TxtAvatar" Color="#76767A" />
+            <Color x:Key="SystemAccentColor">#0071E3</Color>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <FontFamily x:Key="MonoFont">Cascadia Mono, Menlo, Consolas, DejaVu Sans Mono, monospace</FontFamily>
+</ResourceDictionary>

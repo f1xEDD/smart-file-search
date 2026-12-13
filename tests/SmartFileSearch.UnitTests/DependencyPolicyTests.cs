@@ -30,6 +30,31 @@ public sealed partial class DependencyPolicyTests
     }
 
     [Fact]
+    public void CheckDesktopDependencies_DesktopProject_UsesOnlyApplicationAndCore()
+    {
+        string desktop = Path.Combine(FindRepositoryRoot(), "src", "SmartFileSearch.Desktop");
+        var project = XDocument.Load(Path.Combine(desktop, "SmartFileSearch.Desktop.csproj"));
+        project.Descendants("ProjectReference")
+            .Select(reference => Path.GetFileNameWithoutExtension((string?)reference.Attribute("Include")))
+            .Should().Equal("SmartFileSearch.Application");
+
+        var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(
+            Path.Combine(AppContext.BaseDirectory, "SmartFileSearch.Desktop.dll"));
+        assembly.GetReferencedAssemblies().Select(reference => reference.Name!)
+            .Where(name => name.StartsWith("SmartFileSearch.", StringComparison.Ordinal))
+            .Should().OnlyContain(name => name == "SmartFileSearch.Application" || name == "SmartFileSearch.Core");
+
+        foreach (string source in Directory.EnumerateFiles(desktop, "*", SearchOption.AllDirectories)
+                     .Where(path => Path.GetExtension(path) is ".cs" or ".axaml")
+                     .Where(path => !Path.GetRelativePath(desktop, path).Split(Path.DirectorySeparatorChar)
+                         .Any(part => part is "obj" or "bin")))
+        {
+            File.ReadAllText(source).Should().NotMatchRegex(ForbiddenDesktopNamespaces(),
+                "{0} must use public application services and Core contracts", Path.GetRelativePath(desktop, source));
+        }
+    }
+
+    [Fact]
     public void CheckAssemblyReferences_BuiltSourceProjects_HaveNoNetworkReferences()
     {
         string root = FindRepositoryRoot();
@@ -79,4 +104,8 @@ public sealed partial class DependencyPolicyTests
     [GeneratedRegex(@"FluentAssertions|(?:^|[._-])ML|Onnx|Torch|TensorFlow|OpenAI|Anthropic|Azure\.AI|SemanticKernel|LangChain|Telemetry|ApplicationInsights|Sentry|Microsoft\.Extensions\.Http",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ForbiddenPackageId();
+
+    [GeneratedRegex(@"\bSmartFileSearch\.(Search|DocumentProcessing|Infrastructure)\b",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex ForbiddenDesktopNamespaces();
 }

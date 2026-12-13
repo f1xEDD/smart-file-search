@@ -10,6 +10,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SmartFileSearch.UnitTests/SmartFileSearch.UnitTests.csproj" />
+    <Project Path="tests/SmartFileSearch.Desktop.Tests/SmartFileSearch.Desktop.Tests.csproj" />
     <Project Path="tests/SmartFileSearch.IntegrationTests/SmartFileSearch.IntegrationTests.csproj" />
     <Project Path="tests/SmartFileSearch.TestLockHolder/SmartFileSearch.TestLockHolder.csproj" />
     <Project Path="tests/SmartFileSearch.SearchQualityTests/SmartFileSearch.SearchQualityTests.csproj" />
