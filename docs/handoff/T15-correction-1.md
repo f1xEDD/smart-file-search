@@ -4,7 +4,8 @@ Continue T15 from the current working tree (branch `feature/t15-desktop-shell`).
 `docs/handoff/T15-task.md` stays in force; only the test infrastructure changes. Decision: ADR §61.
 
 1. In `Directory.Packages.props` replace `Avalonia.Headless.XUnit` with `Avalonia.Headless` `[12.2.1]` (this is the
-   only allowed package change). Remove any other reference to `Avalonia.Headless.XUnit`.
+   only allowed package change) and make the same one-line replacement in `config/allowed-packages.txt` (allowed
+   path for this correction; `DependencyPolicyTests` checks it). Remove any other reference to `Avalonia.Headless.XUnit`.
 2. `tests/SmartFileSearch.Desktop.Tests`: reference `Avalonia.Headless`; one shared `HeadlessUnitTestSession`
    (`HeadlessUnitTestSession.StartNew(typeof(App))` or an app builder with `UseHeadless(...)`) in an assembly-level
    fixture; plain xunit.v3 `[Fact]`; all UI work via `session.Dispatch(...)`; disable parallelization in this test
