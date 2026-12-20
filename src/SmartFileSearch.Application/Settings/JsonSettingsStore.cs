@@ -24,7 +24,7 @@ internal sealed class JsonSettingsStore(StoragePaths paths,
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Trace.TraceWarning("Could not read settings at '{0}': {1}", paths.SettingsPath, exception.Message);
+            Trace.TraceWarning("Could not read settings at '{0}': {1}", paths.SettingsPath, exception.GetType().Name);
             return Defaults;
         }
         finally
@@ -116,11 +116,11 @@ internal sealed class JsonSettingsStore(StoragePaths paths,
             try
             {
                 File.Move(paths.SettingsPath, archive);
-                Trace.TraceWarning("Archived malformed settings as '{0}': {1}", archive, exception.Message);
+                Trace.TraceWarning("Archived malformed settings as '{0}': {1}", archive, exception.GetType().Name);
             }
             catch (Exception moveError) when (moveError is IOException or UnauthorizedAccessException)
             {
-                Trace.TraceWarning("Could not archive malformed settings at '{0}': {1}", paths.SettingsPath, moveError.Message);
+                Trace.TraceWarning("Could not archive malformed settings at '{0}': {1}", paths.SettingsPath, moveError.GetType().Name);
             }
             return [];
         }

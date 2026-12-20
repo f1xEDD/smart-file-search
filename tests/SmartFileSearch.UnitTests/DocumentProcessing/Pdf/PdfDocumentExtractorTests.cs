@@ -603,6 +603,29 @@ public sealed class PdfDocumentExtractorTests
 
     [Fact]
     [Trait("AC", "AC-01")]
+    public async Task ReadBlocksAsync_TwoThousandBlankPages_StreamsToEmptyDocument()
+    {
+        using var fixture = new PdfFixture();
+        fixture.Write(builder =>
+        {
+            for (int page = 0; page < 2000; page++)
+            {
+                builder.AddPage(PageSize.A4);
+            }
+        });
+        var progress = new RecordingProgress();
+        await using var document = await new PdfDocumentExtractor().ExtractAsync(fixture.Path, progress, CancellationToken);
+        await using var blocks = document.ReadBlocksAsync(CancellationToken).GetAsyncEnumerator(CancellationToken);
+
+        var error = await Assert.ThrowsAsync<DocumentProcessingException>(async () => await blocks.MoveNextAsync());
+
+        Assert.Equal(DocumentErrorCode.EmptyDocument, error.Code);
+        Assert.Equal(2000, document.Metadata.PageCount);
+        Assert.Equal(2000, progress.Updates[^1].ProcessedUnits);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-01")]
     public async Task ExtractAsync_TruncatedPdf_ReportsCorruptedDocument()
     {
         using var fixture = CreateTextPages(1);

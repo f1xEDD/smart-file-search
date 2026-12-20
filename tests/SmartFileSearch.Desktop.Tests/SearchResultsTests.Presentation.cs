@@ -11,6 +11,16 @@ namespace SmartFileSearch.Desktop.Tests;
 public sealed partial class SearchResultsTests
 {
     [Theory]
+    [InlineData(AppLanguage.En, "Could not load the dictionary")]
+    [InlineData(AppLanguage.Ru, "Не удалось загрузить словарь")]
+    public void Present_DictionaryLoadWarning_UsesLocalizedMessage(AppLanguage language, string expected)
+    {
+        var text = new LocalizedText(language);
+
+        Assert.Equal($"linked.json · {expected}", text.Format("WarningDetails", "linked.json", text["ParseError"]));
+    }
+
+    [Theory]
     [Trait("AC", "AC-29")]
     [InlineData(RelevanceTier.High, "High", "Высокая", true, true)]
     [InlineData(RelevanceTier.Medium, "Medium", "Средняя", true, false)]
@@ -122,6 +132,29 @@ public sealed partial class SearchResultsTests
             0, 0, 0, 0, 0, 0, false, 0);
         var row = Present(NewResult("sample", explanation: explanation), FileFormat.Txt);
         Assert.Equal(["Low", "Low"], row.Concepts.Select(concept => concept.Contribution));
+    }
+
+    [Theory]
+    [Trait("AC", "AC-18")]
+    [Trait("AC", "AC-16")]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Present_HeadingEvidence_LocalizesMarkerAndShowsNoticeOnlyWithoutHighlights(bool inHeading, bool hasHighlights)
+    {
+        var explanation = new MatchExplanation(
+            [new(0, "calibration", "Calibration", MatchKind.Exact, 1) { InHeading = inHeading }], 0, 0, 0, 0, 1, 0, false, 0);
+        var row = Present(NewResult("sample", highlights: hasHighlights ? [new(0, 6)] : [],
+            explanation: explanation), FileFormat.Markdown);
+        bool showNotice = inHeading && !hasHighlights;
+
+        Assert.Equal(showNotice, row.ShowHeadingNotice);
+        Assert.Equal(showNotice ? "Query words found in the section heading" : null, row.HeadingNotice);
+        Assert.Equal(inHeading ? "Calibration (in heading)" : "Calibration", Assert.Single(row.Concepts).Matched);
+        row.Localize(new(AppLanguage.Ru));
+        Assert.Equal(showNotice, row.ShowHeadingNotice);
+        Assert.Equal(showNotice ? "Слова запроса найдены в заголовке раздела" : null, row.HeadingNotice);
+        Assert.Equal(inHeading ? "Calibration (в заголовке)" : "Calibration", Assert.Single(row.Concepts).Matched);
     }
 
     private static ResultRow Present(SearchResult result, FileFormat format) =>

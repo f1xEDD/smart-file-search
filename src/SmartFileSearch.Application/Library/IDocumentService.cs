@@ -43,7 +43,7 @@ internal sealed class DocumentService(IDocumentLibrary library, IIndexingService
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                items.Add(new DocumentListItem(record, File.Exists(record.FilePath)));
+                items.Add(new DocumentListItem(record, DocumentLibrary.SourceExists(record.FilePath)));
             }
             return items.MoveToImmutable();
         }, cancellationToken);

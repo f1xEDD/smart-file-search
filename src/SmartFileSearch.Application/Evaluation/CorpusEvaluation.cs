@@ -100,7 +100,7 @@ public static class CorpusEvaluation
     private static async Task<string> PrepareSourceAsync(CorpusDocument doc, string directory, string workspace,
         int ordinal, string fontPath, CancellationToken cancellationToken)
     {
-        string source = Path.GetFullPath(doc.Source, directory);
+        string source = EvaluationFiles.RequireLocalInputFile(doc.Source, directory);
         string extension = Path.GetExtension(source);
         string destination = Path.Combine(workspace, FormattableString.Invariant($"{ordinal}.{FormatName(doc.Format)}"));
         if (doc.Format == FileFormat.Pdf && !extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
@@ -230,10 +230,10 @@ public static class CorpusEvaluation
 
         public void CheckAllFound()
         {
-            foreach (var (judgment, _) in _anchors.Where(anchor => !_found.Contains(anchor.Judgment)))
+            if (_anchors.Any(anchor => !_found.Contains(anchor.Judgment)))
             {
                 throw new EvaluationDataException(
-                    $"Query '{Id}': anchor '{judgment.Anchor}' was not found in any indexed fragment.");
+                    $"Query '{Id}': a judgment anchor was not found in any indexed fragment.");
             }
         }
 
@@ -253,7 +253,7 @@ public static class CorpusEvaluation
                         ? "Move the distractor to a separate, non-mergeable fragment."
                         : "Merge these judgments at their highest grade.";
                     throw new EvaluationDataException(
-                        $"Query '{Id}': {unit} contains both '{first.Anchor}' and '{judgment.Anchor}'. {guidance}");
+                        $"Query '{Id}': {unit} contains multiple judgment anchors. {guidance}");
                 }
 
                 first = judgment;

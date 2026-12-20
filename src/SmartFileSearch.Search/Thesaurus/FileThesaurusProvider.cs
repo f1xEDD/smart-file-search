@@ -74,7 +74,9 @@ public sealed class FileThesaurusProvider(
         var file = new FileInfo(path);
         try
         {
-            return new FileStamp(file.LastWriteTimeUtc, file.Length);
+            return file.LinkTarget is { } target
+                ? new FileStamp(default, 0, target)
+                : new FileStamp(file.LastWriteTimeUtc, file.Length, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -83,5 +85,5 @@ public sealed class FileThesaurusProvider(
         }
     }
 
-    private readonly record struct FileStamp(DateTime LastWriteTimeUtc, long Length);
+    private readonly record struct FileStamp(DateTime LastWriteTimeUtc, long Length, string? LinkTarget);
 }

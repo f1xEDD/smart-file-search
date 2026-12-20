@@ -154,7 +154,7 @@ public sealed partial class MainWindowViewModel
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
             {
-                Trace.TraceWarning("Could not load preview fragment: {0}", exception);
+                Trace.TraceWarning("Could not load preview fragment: {0}", exception.GetType().Name);
                 return new(FragmentReadStatus.FragmentNotFound);
             }
         }
@@ -171,7 +171,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
         {
-            Trace.TraceWarning("Document list refresh failed: {0}", exception);
+            Trace.TraceWarning("Document list refresh failed: {0}", exception.GetType().Name);
         }
 
         if (!ReferenceEquals(_activePreview, cancellation))
@@ -241,7 +241,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Clipboard write failed: {0}", exception);
+            Trace.TraceWarning("Clipboard write failed: {0}", exception.GetType().Name);
             if (version == _previewVersion && !cancellationToken.IsCancellationRequested)
             {
                 StatusKey = "PreviewCopyFailed";
@@ -283,7 +283,8 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowSourceOpenError));
         try
         {
-            if (!await Task.Run(() => File.Exists(document.FilePath), cancellationToken))
+            string? localPath = await Task.Run(() => DocumentLibrary.TryGetExistingSourcePath(document.FilePath), cancellationToken);
+            if (localPath is null)
             {
                 var current = _documents.FirstOrDefault(entry => entry.Document.DocumentId == document.DocumentId &&
                     entry.Document.FilePath == document.FilePath);
@@ -301,7 +302,7 @@ public sealed partial class MainWindowViewModel
                 return;
             }
 
-            if (await _services.GetRequiredService<ISourceLauncher>().OpenAsync(owner, document.FilePath, cancellationToken))
+            if (await _services.GetRequiredService<ISourceLauncher>().OpenAsync(owner, localPath, cancellationToken))
             {
                 return;
             }
@@ -312,7 +313,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Could not open source file: {0}", exception);
+            Trace.TraceWarning("Could not open source file: {0}", exception.GetType().Name);
         }
 
         if (_openDocumentId == document.DocumentId && !cancellationToken.IsCancellationRequested)

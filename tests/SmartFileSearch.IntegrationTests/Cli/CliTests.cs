@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using DocumentFormat.OpenXml;
@@ -423,7 +424,8 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         var invalid = await cli.RunAsync(["eval", manifest, "--json"], token);
         Assert.Equal(1, invalid.ExitCode);
         Assert.Empty(invalid.Output);
-        Assert.NotEmpty(invalid.Error);
+        Assert.Contains("Invalid JSON", invalid.Error, StringComparison.Ordinal);
+        Assert.Contains(manifest, invalid.Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -484,6 +486,60 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
     }
 
     [Fact]
+    [Trait("AC", "AC-18")]
+    public async Task RunAsync_HeadingOnlyResult_AddsConceptEvidenceWithoutChangingExplanationType()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        string source = Path.Combine(storage.Path, "calibration.md");
+        string[] paragraphs = [.. Enumerable.Range(1, 50).Select(number => FormattableString.Invariant(
+            $"Record {number}: {string.Concat(Enumerable.Repeat("record measurements for the service technician. ", 20))}"))];
+        await File.WriteAllTextAsync(source, $"# Spectrometer\n\n{string.Join("\n\n", paragraphs)}", token);
+
+        var result = await cli.RunAsync(["search", source, "spectrometer", "--json", "--explain",
+            "--data-dir", storage.Path], token);
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        using var json = JsonDocument.Parse(result.Output);
+        Assert.Equal(1, json.RootElement.GetProperty("schemaVersion").GetInt32());
+        var hits = json.RootElement.GetProperty("results").EnumerateArray().ToArray();
+        Assert.Contains(hits, hit => hit.GetProperty("explanation").ValueKind == JsonValueKind.String &&
+            hit.GetProperty("highlights").GetArrayLength() == 0 &&
+            hit.GetProperty("conceptMatches")[0].GetProperty("inHeading").GetBoolean());
+    }
+
+    [Theory]
+    [Trait("AC", "AC-01")]
+    [InlineData("ru", "Документ повреждён")]
+    [InlineData("en", "The document is damaged")]
+    public async Task RunAsync_MalformedDocxAndVerbose_RedactsSourceAndQueryFromDiagnostic(string language, string message)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var storage = new TempLibrary();
+        string source = Path.Combine(storage.Path, "malformed.docx");
+        using (var package = WordprocessingDocument.Create(source, WordprocessingDocumentType.Document))
+        {
+            package.AddMainDocumentPart().Document = new Document(new Body());
+        }
+
+        using (var zip = ZipFile.Open(source, ZipArchiveMode.Update))
+        {
+            zip.GetEntry("word/document.xml")!.Delete();
+            using var part = new StreamWriter(zip.CreateEntry("word/document.xml").Open());
+            part.Write("<syntheticPrivateDocumentMarker></misspelled>");
+        }
+
+        var result = await cli.RunAsync(["search", source, "syntheticPrivateQueryMarker", "--verbose",
+            "--lang", language, "--data-dir", storage.Path], token);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.Output);
+        Assert.Contains(message, result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("syntheticPrivate", result.Error, StringComparison.Ordinal);
+        Assert.Contains("DocumentProcessingException", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task RunAsync_StoragePathThrowsArgumentException_ReturnsTwo()
     {
         var token = TestContext.Current.CancellationToken;
@@ -499,6 +555,106 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         Assert.StartsWith("The storage directory path contains a null character.", diagnostic, StringComparison.Ordinal);
         Assert.Contains("System.ArgumentException", diagnostic, StringComparison.Ordinal);
         Assert.Contains("   at ", diagnostic, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [Trait("AC", "AC-12")]
+    [InlineData("eval", 1)]
+    [InlineData("list", 2)]
+    public async Task RunAsync_UncInputOrDataDirectory_ReportsNetworkRestriction(string command, int expectedExit)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        string unc = @"\\example.invalid\share\input.json";
+        string[] args = command == "eval" ? [command, unc] : [command, "--data-dir", unc];
+        var result = await cli.RunAsync(args, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expectedExit, result.ExitCode);
+        Assert.Empty(result.Output);
+        Assert.Contains("Network paths are unavailable", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-12")]
+    public async Task RunAsync_LinkedStorageEntry_ReportsWhichEntryWasRejected()
+    {
+        using var storage = new TempLibrary();
+        using var target = new TempLibrary();
+        string link = Path.Combine(storage.Path, "indexes");
+        try
+        {
+            Directory.CreateSymbolicLink(link, target.Path);
+        }
+        catch (IOException exception) when (OperatingSystem.IsWindows() && (exception.HResult & 0xFFFF) == 1314)
+        {
+            Assert.Skip("Windows symbolic link creation requires Developer Mode or the create-link privilege.");
+        }
+
+        var result = await cli.RunAsync(["list", "--data-dir", storage.Path], TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.Output);
+        Assert.Contains("The data directory entry is a symbolic link", result.Error, StringComparison.Ordinal);
+        Assert.Contains(link, result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_MissingEvaluationFile_ReportsPathAndReturnsOne()
+    {
+        using var storage = new TempLibrary();
+        string path = Path.Combine(storage.Path, "missing.json");
+        var result = await cli.RunAsync(["eval", path], TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(result.Output);
+        Assert.Contains("Evaluation input file not found", result.Error, StringComparison.Ordinal);
+        Assert.Contains(path, result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_DuplicateEvaluationQueryIds_ReportsStructuralError()
+    {
+        using var storage = new TempLibrary();
+        var token = TestContext.Current.CancellationToken;
+        string manifest = Path.Combine(storage.Path, "corpus.json");
+        await File.WriteAllTextAsync(manifest, """
+            {"documents":[{"id":"guide","source":"guide.txt","language":"en","layout":"plain"}]}
+            """, token);
+        const string query = """
+            {"id":"duplicate","class":"exact","text":"synthetic private query","doc":"guide","mode":"exact",
+             "sensitivity":"medium","judgments":[]}
+            """;
+        await File.WriteAllTextAsync(Path.Combine(storage.Path, "queries.json"), $"[{query},{query}]", token);
+
+        var result = await cli.RunAsync(["eval", manifest], token);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(result.Output);
+        Assert.Contains("Duplicate query ID: 'duplicate'.", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("synthetic private query", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_MalformedEvaluationPdfRow_RedactsTheSourceTextEvenWhenVerbose()
+    {
+        using var storage = new TempLibrary();
+        var token = TestContext.Current.CancellationToken;
+        string manifest = Path.Combine(storage.Path, "corpus.json");
+        await File.WriteAllTextAsync(manifest, """
+            {"documents":[{"id":"guide","source":"guide.txt","language":"en","layout":"tables"}]}
+            """, token);
+        await File.WriteAllTextAsync(Path.Combine(storage.Path, "guide.txt"), "synthetic private PDF row", token);
+        await File.WriteAllTextAsync(Path.Combine(storage.Path, "queries.json"), """
+            [{"id":"sample","class":"exact","text":"synthetic private query","doc":"guide","mode":"exact",
+              "sensitivity":"medium","judgments":[]}]
+            """, token);
+
+        var result = await cli.RunAsync(["eval", manifest, "--verbose"], token);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(result.Output);
+        Assert.Contains("Expected 3 cells in a PDF source row.", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("synthetic private", result.Error, StringComparison.Ordinal);
     }
 
     private static PdfFixture CreatePdf()

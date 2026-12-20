@@ -24,12 +24,20 @@ public sealed partial class LuceneDocumentIndex
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
+        return BuildAsync(document, document.FilePath, fragments, progress, cancellationToken);
+    }
+
+    public Task<IndexStats> BuildAsync(
+        DocumentRecord document, string localPath, IAsyncEnumerable<Fragment> fragments, IProgress<IndexingProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(fragments);
-        return Task.Run(() => BuildCoreAsync(document, fragments, progress, cancellationToken), cancellationToken);
+        return Task.Run(() => BuildCoreAsync(document, localPath, fragments, progress, cancellationToken), cancellationToken);
     }
 
     private async Task<IndexStats> BuildCoreAsync(
-        DocumentRecord document, IAsyncEnumerable<Fragment> fragments, IProgress<IndexingProgress>? progress,
+        DocumentRecord document, string localPath, IAsyncEnumerable<Fragment> fragments, IProgress<IndexingProgress>? progress,
         CancellationToken cancellationToken)
     {
         Guid documentId = document.DocumentId;
@@ -46,6 +54,8 @@ public sealed partial class LuceneDocumentIndex
             using (await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false))
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
+                RejectLink(new DirectoryInfo(finalPath));
+                RejectLink(new DirectoryInfo(finalPath + PreviousSuffix));
                 await RestorePreviousDirectoryAsync(finalPath, cancellationToken).ConfigureAwait(false);
             }
 
@@ -61,7 +71,7 @@ public sealed partial class LuceneDocumentIndex
             using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false);
             ObjectDisposedException.ThrowIf(_disposed, this);
             cancellationToken.ThrowIfCancellationRequested();
-            if (!SourceMatches(document))
+            if (!SourceMatches(document, localPath))
             {
                 throw new DocumentProcessingException(DocumentErrorCode.FileChangedDuringIndexing,
                     $"The source file changed during indexing: '{document.FilePath}'.");
@@ -163,7 +173,13 @@ public sealed partial class LuceneDocumentIndex
     public static bool SourceMatches(DocumentRecord document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var source = new FileInfo(document.FilePath);
+        return SourceMatches(document, document.FilePath);
+    }
+
+    public static bool SourceMatches(DocumentRecord document, string localPath)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var source = new FileInfo(localPath);
         return source.Exists && source.Length == document.SizeBytes && source.LastWriteTimeUtc == document.LastWriteUtc;
     }
 
@@ -190,7 +206,7 @@ public sealed partial class LuceneDocumentIndex
             }
             catch (Exception exception)
             {
-                Trace.TraceWarning("Index restoration failed: {0}", exception.Message);
+                Trace.TraceWarning("Index restoration failed: {0}", exception.GetType().Name);
             }
 
             throw;
@@ -258,7 +274,7 @@ public sealed partial class LuceneDocumentIndex
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Index cleanup failed: {0}", exception.Message);
+            Trace.TraceWarning("Index cleanup failed: {0}", exception.GetType().Name);
         }
     }
 

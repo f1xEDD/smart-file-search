@@ -35,6 +35,48 @@ public sealed class TxtDocumentExtractorTests
         }
     }
 
+    [Theory]
+    [InlineData('\0')]
+    [InlineData('\u001A')]
+    [InlineData('\u0005')]
+    public async Task ReadBlocksAsync_LateBinaryControls_FailsInsteadOfSilentlyDroppingBinaryContent(char control)
+    {
+        using var source = new ExtractionTestSource();
+        var token = TestContext.Current.CancellationToken;
+        foreach (var (extension, extractor) in new (string, IDocumentExtractor)[]
+                 { (".txt", new TxtDocumentExtractor()), (".md", new MarkdownDocumentExtractor()) })
+        {
+            string path = source.FilePath(extension);
+            await File.WriteAllTextAsync(path, new string('a', 16_380) + new string(control, 32) + "synthetic suffix", token);
+            var error = await Assert.ThrowsAsync<DocumentProcessingException>(() => ExtractionTestSource.ReadAsync(extractor, path, token));
+            Assert.Equal(DocumentErrorCode.CorruptedDocument, error.Code);
+            Assert.Contains("binary data", error.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(65001)]
+    [InlineData(1200)]
+    public async Task ReadBlocksAsync_TrailingMixedPaddingAcrossBuffers_ReturnsOnlyText(int codePage)
+    {
+        const string phrase = "Synthetic calibration log.";
+        using var source = new ExtractionTestSource();
+        var token = TestContext.Current.CancellationToken;
+        Encoding encoding = Encoding.GetEncoding(codePage);
+        string padded = phrase + new string('\0', 16_390) + new string('\u001A', 16_390);
+        foreach (var (extension, extractor) in new (string, IDocumentExtractor)[]
+                 { (".txt", new TxtDocumentExtractor()), (".md", new MarkdownDocumentExtractor()) })
+        {
+            string path = source.FilePath(extension);
+            byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes(padded)];
+            await File.WriteAllBytesAsync(path, bytes, token);
+
+            Assert.True(extractor.CanHandle(path, bytes));
+            var blocks = await ExtractionTestSource.ReadAsync(extractor, path, token);
+            Assert.Equal(phrase, Assert.Single(blocks).Text);
+        }
+    }
+
     [Fact]
     public async Task ReadBlocksAsync_InvalidUtf8LateInFile_FallsBackForEntireDocument()
     {

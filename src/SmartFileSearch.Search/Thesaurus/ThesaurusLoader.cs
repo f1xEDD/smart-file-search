@@ -21,6 +21,11 @@ public sealed class ThesaurusLoader(SearchOptions? options = null)
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
+            if (new FileInfo(filePath).LinkTarget is not null)
+            {
+                return Fail(filePath, ThesaurusDiagnosticCode.ParseError);
+            }
+
             await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete, bufferSize: 4096, useAsync: true);
             if (stream.Length > MaxFileBytes)

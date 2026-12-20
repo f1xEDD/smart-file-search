@@ -170,7 +170,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Library initialization failed: {0}", exception);
+            Trace.TraceWarning("Library initialization failed: {0}", exception.GetType().Name);
             HasStartupError = true;
         }
         finally
@@ -332,7 +332,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("{0}: {1}", errorKey, exception);
+            Trace.TraceWarning("{0}: {1}", errorKey, exception.GetType().Name);
             StatusKey = errorKey;
         }
     }

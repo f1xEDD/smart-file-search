@@ -9,6 +9,31 @@ namespace SmartFileSearch.IntegrationTests.ApplicationServices;
 public sealed class DictionaryServiceTests
 {
     [Fact]
+    [Trait("AC", "AC-12")]
+    public async Task GetDictionariesAsync_SymlinkedUserDictionary_WarnsWithoutLoadingTarget()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var root = new ApplicationTestLibrary();
+        string target = await root.WriteTextAsync("outside-dictionary.json", """{"calibration":["measurement"]}""", token);
+        string userDirectory = Directory.CreateDirectory(root.Paths.UserDictionariesDirectory).FullName;
+        string link = Path.Combine(userDirectory, "linked.json");
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+        }
+        catch (IOException exception) when (OperatingSystem.IsWindows() && (exception.HResult & 0xFFFF) == 1314)
+        {
+            Assert.Skip("Windows symbolic link creation requires Developer Mode or the create-link privilege.");
+        }
+
+        var report = await root.Services.GetRequiredService<IDictionaryService>().GetDictionariesAsync(token);
+
+        Assert.True(Assert.Single(report.Dictionaries).IsBuiltIn);
+        Assert.Equal(new DictionaryWarning("linked.json", null, ThesaurusDiagnosticCode.ParseError, null),
+            Assert.Single(report.Warnings));
+    }
+
+    [Fact]
     public async Task GetDictionariesAsync_BuiltInAndUserFiles_ReturnsEntryCountsAndWarningsWithoutFilePaths()
     {
         var token = TestContext.Current.CancellationToken;

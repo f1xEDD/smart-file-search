@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
+using SmartFileSearch.DocumentProcessing.FormatDetection;
 using SmartFileSearch.Infrastructure.Storage;
 using SmartFileSearch.Search.Indexing;
 
@@ -19,17 +20,24 @@ public sealed class DocumentLibrary(
     private const int HashBufferLength = 64 * 1024;
     private volatile bool _registryReady;
 
+    public static bool SourceExists(string path) => TryGetExistingSourcePath(path) is not null;
+
+    public static string? TryGetExistingSourcePath(string path) => LocalPath.TryGetExistingFile(path);
+
     public Task<DocumentRecord> OpenAsync(
         string path, IProgress<IndexingProgress>? progress, CancellationToken cancellationToken)
     {
         string fullPath = Path.GetFullPath(path);
-        return Task.Run(async () => (await OpenCoreAsync(fullPath, progress, null, cancellationToken)
-            .ConfigureAwait(false)).Document, cancellationToken);
+        return Task.Run(async () =>
+        {
+            string localPath = ResolveSourcePath(fullPath);
+            return (await OpenCoreAsync(fullPath, localPath, progress, null, cancellationToken).ConfigureAwait(false)).Document;
+        }, cancellationToken);
     }
 
-    internal Task<OpenedDocument> OpenForIndexingAsync(string fullPath, IProgress<IndexingProgress> progress,
+    internal Task<OpenedDocument> OpenForIndexingAsync(string fullPath, string localPath, IProgress<IndexingProgress> progress,
         Func<Guid, bool> hasActiveBuild, CancellationToken cancellationToken) =>
-        OpenCoreAsync(fullPath, progress, hasActiveBuild, cancellationToken);
+        OpenCoreAsync(fullPath, localPath, progress, hasActiveBuild, cancellationToken);
 
     public async Task<DocumentRecord?> GetAsync(Guid documentId, CancellationToken cancellationToken)
     {
@@ -144,11 +152,17 @@ public sealed class DocumentLibrary(
     /// <param name="document">T11 passes the source record used for BuildAsync, before or after saving Ready.
     /// A Ready record produced by that build can also be used if it carries the original source fingerprint.</param>
     /// <param name="cancellationToken">Cancels the registry update.</param>
-    public async Task<bool> ValidateBuildSourceAsync(DocumentRecord document, CancellationToken cancellationToken)
+    public Task<bool> ValidateBuildSourceAsync(DocumentRecord document, CancellationToken cancellationToken) =>
+        ValidateBuildSourceAsync(document, null, cancellationToken);
+
+    internal async Task<bool> ValidateBuildSourceAsync(DocumentRecord document, string? expectedPath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
-        if (LuceneDocumentIndex.SourceMatches(document))
+        if (LocalPath.TryGetExistingFile(document.FilePath) is { } localPath &&
+            (expectedPath is null || localPath.Equals(expectedPath, OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) &&
+            LuceneDocumentIndex.SourceMatches(document, localPath))
         {
             return true;
         }
@@ -170,13 +184,13 @@ public sealed class DocumentLibrary(
         return false;
     }
 
-    private async Task<OpenedDocument> OpenCoreAsync(string path, IProgress<IndexingProgress>? progress,
+    private async Task<OpenedDocument> OpenCoreAsync(string path, string localPath, IProgress<IndexingProgress>? progress,
         Func<Guid, bool>? hasActiveBuild, CancellationToken cancellationToken)
     {
         await RestoreRegistryIfNeededAsync(cancellationToken).ConfigureAwait(false);
         while (true)
         {
-            var stamp = ReadSourceStamp(path);
+            var stamp = ReadSourceStamp(localPath);
             var known = await registry.FindByPathAsync(path, cancellationToken).ConfigureAwait(false);
             DocumentRecord? previous = known;
             DocumentRecord candidate;
@@ -187,7 +201,7 @@ public sealed class DocumentLibrary(
             }
             else
             {
-                var (hash, header) = await ReadSourceFingerprintAsync(path, stamp, progress, cancellationToken).ConfigureAwait(false);
+                var (hash, header) = await ReadSourceFingerprintAsync(localPath, stamp, progress, cancellationToken).ConfigureAwait(false);
                 previous ??= await FindMovedDocumentAsync(hash, cancellationToken).ConfigureAwait(false);
                 if (previous is not null && previous.ContentSha256 == hash &&
                     Path.GetExtension(previous.FilePath).Equals(Path.GetExtension(path), StringComparison.OrdinalIgnoreCase))
@@ -200,7 +214,7 @@ public sealed class DocumentLibrary(
                 }
                 else
                 {
-                    var format = DetectSourceFormat(path, header) ??
+                    var format = DetectSourceFormat(path, localPath, header) ??
                         throw new DocumentProcessingException(DocumentErrorCode.UnsupportedFormat,
                             $"The file format is not supported: '{path}'.");
                     candidate = previous is null
@@ -229,7 +243,7 @@ public sealed class DocumentLibrary(
                 return new OpenedDocument(candidate);
             }
 
-            if (ReadSourceStamp(path) != stamp)
+            if (ReadSourceStamp(localPath) != stamp)
             {
                 throw SourceChanged(path);
             }
@@ -241,7 +255,7 @@ public sealed class DocumentLibrary(
         }
     }
 
-    internal async Task<DocumentRecord?> RecordCancelledOpenAsync(string path, CancellationToken cancellationToken)
+    internal async Task<DocumentRecord?> RecordCancelledOpenAsync(string path, string localPath, CancellationToken cancellationToken)
     {
         var current = await registry.FindByPathAsync(path, cancellationToken).ConfigureAwait(false);
         if (current?.IndexState is IndexState.Ready or IndexState.Stale or IndexState.Building or IndexState.Cancelled)
@@ -258,12 +272,12 @@ public sealed class DocumentLibrary(
         {
             try
             {
-                var stamp = ReadStamp(path);
+                var stamp = ReadStamp(localPath);
                 var header = new byte[(int)Math.Min(stamp.Size, HeaderLength)];
-                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+                await using var stream = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
                     bufferSize: 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
-                if (formatDetector.Detect(path, header) is not { } format)
+                if (DetectSourceFormat(path, localPath, header) is not { } format)
                 {
                     return null;
                 }
@@ -272,7 +286,8 @@ public sealed class DocumentLibrary(
                 cancelled = new DocumentRecord(Guid.NewGuid(), path, Path.GetFileName(path), stamp.Size, stamp.LastWriteUtc,
                     "", format, new DocumentMetadata(), IndexState.Cancelled, 0, 0, null, null);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                DocumentProcessingException { Code: DocumentErrorCode.SourceUnavailable })
             {
                 return null;
             }
@@ -289,8 +304,9 @@ public sealed class DocumentLibrary(
         {
             try
             {
-                var stamp = ReadStamp(matching.FilePath);
-                var (existingHash, _) = await ReadFingerprintAsync(matching.FilePath, stamp, null, cancellationToken)
+                string localPath = LocalPath.Resolve(matching.FilePath);
+                var stamp = ReadStamp(localPath);
+                var (existingHash, _) = await ReadFingerprintAsync(localPath, stamp, null, cancellationToken)
                     .ConfigureAwait(false);
                 if (existingHash != hash)
                 {
@@ -468,11 +484,13 @@ public sealed class DocumentLibrary(
         }
     }
 
-    private FileFormat? DetectSourceFormat(string path, byte[] header)
+    private FileFormat? DetectSourceFormat(string path, string localPath, byte[] header)
     {
         try
         {
-            return formatDetector.Detect(path, header);
+            return formatDetector is DocumentFormatDetector detector
+                ? detector.Detect(path, localPath, header)
+                : formatDetector.Detect(localPath, header);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -481,7 +499,16 @@ public sealed class DocumentLibrary(
     }
 
     internal static DocumentProcessingException SourceUnavailable(string path, Exception exception) =>
-        new(DocumentErrorCode.SourceUnavailable, $"Could not read the source '{path}': {exception.Message}", exception);
+        new(DocumentErrorCode.SourceUnavailable, $"Could not read the source '{path}'.", exception);
+
+    internal static string ResolveSourcePath(string path)
+    {
+        try { return LocalPath.Resolve(path); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw SourceUnavailable(path, exception);
+        }
+    }
 
     private static DocumentProcessingException SourceChanged(string path) =>
         new(DocumentErrorCode.FileChangedDuringIndexing, $"The source file changed while checking its contents: '{path}'.");

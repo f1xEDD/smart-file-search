@@ -44,6 +44,7 @@ public sealed class DocumentIndexingService(
     {
         try
         {
+            path = LocalPath.Resolve(path);
             // Open for read permission and sharing checks without reading any content.
             using var source = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             long size = ReadSourceLength(path) ?? throw new FileNotFoundException();
@@ -166,14 +167,18 @@ public sealed class DocumentIndexingService(
         string? documentKey = null;
         try
         {
+            string localPath;
+            try { localPath = DocumentLibrary.ResolveSourcePath(path); }
+            catch (DocumentProcessingException exception) { return flight.Finish(Failed(null, [], exception)); }
+
             var elapsed = Stopwatch.StartNew();
             try
             {
-                flight.Start(GetLargeDocumentMessage(path));
+                flight.Start(GetLargeDocumentMessage(localPath));
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var opened = await library.OpenForIndexingAsync(path, flight, HasActiveBuild, cancellationToken)
+                    var opened = await library.OpenForIndexingAsync(path, localPath, flight, HasActiveBuild, cancellationToken)
                         .ConfigureAwait(false);
                     flight.Document = opened.Document;
                     string key = DocumentKey(paths.IndexesDirectory, opened.Document.DocumentId);
@@ -195,7 +200,7 @@ public sealed class DocumentIndexingService(
                         var current = await registry.GetAsync(opened.Document.DocumentId, cancellationToken).ConfigureAwait(false);
                         if (current == opened.Document)
                         {
-                            return flight.Finish(await BuildAsync(opened.Document, force, elapsed, flight, cancellationToken)
+                            return flight.Finish(await BuildAsync(opened.Document, localPath, force, elapsed, flight, cancellationToken)
                                 .ConfigureAwait(false));
                         }
 
@@ -228,7 +233,7 @@ public sealed class DocumentIndexingService(
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 var record = flight.Document ??
-                    await library.RecordCancelledOpenAsync(path, CancellationToken.None).ConfigureAwait(false);
+                    await library.RecordCancelledOpenAsync(path, localPath, CancellationToken.None).ConfigureAwait(false);
                 return flight.Finish(Cancelled(record));
             }
             catch (DocumentProcessingException exception)
@@ -268,7 +273,7 @@ public sealed class DocumentIndexingService(
         }
     }
 
-    private async Task<IndexingOutcome> BuildAsync(DocumentRecord document, bool force,
+    private async Task<IndexingOutcome> BuildAsync(DocumentRecord document, string localPath, bool force,
         Stopwatch elapsed, Flight flight, CancellationToken cancellationToken)
     {
         var building = document with { IndexState = IndexState.Building };
@@ -306,11 +311,13 @@ public sealed class DocumentIndexingService(
 
             flight.Report(new Progress(IndexingStage.Extracting, 0.08));
             extraction.Start();
-            await using var extracted = await ExtractAsync(document, flight, cancellationToken).ConfigureAwait(false);
+            await using var extracted = await ExtractAsync(document, localPath, flight, cancellationToken).ConfigureAwait(false);
             extraction.Stop();
             var source = building with { Metadata = extracted.Metadata };
-            IndexStats stats = await index.BuildAsync(source, ReadFragmentsAsync(extracted, cancellationToken), flight,
-                cancellationToken).ConfigureAwait(false);
+            var fragments = ReadFragmentsAsync(extracted, cancellationToken);
+            IndexStats stats = await (index is LuceneDocumentIndex lucene
+                ? lucene.BuildAsync(source, localPath, fragments, flight, cancellationToken)
+                : index.BuildAsync(source, fragments, flight, cancellationToken)).ConfigureAwait(false);
             // The writer checks cancellation immediately before publishing. After publication finish registering it.
             published = true;
             var ready = source with
@@ -329,7 +336,7 @@ public sealed class DocumentIndexingService(
                     $"The library record changed during indexing: '{document.FilePath}'.");
             }
 
-            if (!await library.ValidateBuildSourceAsync(ready, CancellationToken.None).ConfigureAwait(false))
+            if (!await library.ValidateBuildSourceAsync(ready, localPath, CancellationToken.None).ConfigureAwait(false))
             {
                 throw new DocumentProcessingException(DocumentErrorCode.FileChangedDuringIndexing,
                     $"The source changed during indexing: '{document.FilePath}'.");
@@ -351,10 +358,10 @@ public sealed class DocumentIndexingService(
         {
             var failure = exception.Code switch
             {
-                DocumentErrorCode.CorruptedDocument when !File.Exists(document.FilePath) ||
+                DocumentErrorCode.CorruptedDocument when !File.Exists(localPath) ||
                     (exception.InnerException is { } cause && HasSourceIoCause(cause)) =>
                     DocumentLibrary.SourceUnavailable(document.FilePath, exception),
-                DocumentErrorCode.CorruptedDocument when !LuceneDocumentIndex.SourceMatches(document) =>
+                DocumentErrorCode.CorruptedDocument when !LuceneDocumentIndex.SourceMatches(document, localPath) =>
                     new DocumentProcessingException(DocumentErrorCode.FileChangedDuringIndexing,
                         $"The source file changed during indexing: '{document.FilePath}'.", exception),
                 DocumentErrorCode.InsufficientDiskSpace when exception.RequiredBytes != requiredBytes =>
@@ -470,12 +477,12 @@ public sealed class DocumentIndexingService(
         }
     }
 
-    private async Task<ExtractedDocument> ExtractAsync(DocumentRecord document, IProgress<RawProgress> progress,
+    private async Task<ExtractedDocument> ExtractAsync(DocumentRecord document, string localPath, IProgress<RawProgress> progress,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await _extractors[document.Format].ExtractAsync(document.FilePath, progress, cancellationToken)
+            return await _extractors[document.Format].ExtractAsync(localPath, progress, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -591,7 +598,7 @@ public sealed class DocumentIndexingService(
             }
             catch (Exception exception)
             {
-                Trace.TraceWarning("An indexing cancellation callback failed: {0}", exception.Message);
+                Trace.TraceWarning("An indexing cancellation callback failed: {0}", exception.GetType().Name);
             }
             finally
             {

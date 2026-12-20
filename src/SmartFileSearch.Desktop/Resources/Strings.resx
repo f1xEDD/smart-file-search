@@ -69,7 +69,7 @@
   <data name="WarningEntry" xml:space="preserve"><value>{0}, entry {1:N0}</value></data>
   <data name="WarningDetails" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="WarningTerm" xml:space="preserve"><value>{0} ({1})</value></data>
-  <data name="ParseError" xml:space="preserve"><value>Invalid dictionary data</value></data>
+  <data name="ParseError" xml:space="preserve"><value>Could not load the dictionary</value></data>
   <data name="UnsupportedSchemaVersion" xml:space="preserve"><value>Unsupported dictionary version</value></data>
   <data name="EmptyTerm" xml:space="preserve"><value>Empty term</value></data>
   <data name="DuplicateTerm" xml:space="preserve"><value>Duplicate term</value></data>
@@ -263,4 +263,6 @@
   <data name="SearchContributionHigh" xml:space="preserve"><value>High</value></data>
   <data name="SearchContributionMedium" xml:space="preserve"><value>Medium</value></data>
   <data name="SearchContributionLow" xml:space="preserve"><value>Low</value></data>
+  <data name="SearchHeadingNotice" xml:space="preserve"><value>Query words found in the section heading</value></data>
+  <data name="SearchMatchInHeading" xml:space="preserve"><value>{0} (in heading)</value></data>
 </root>

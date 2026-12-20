@@ -1,6 +1,7 @@
 extern alias OpenXml;
 
 using System.IO.Compression;
+using System.IO.Packaging;
 using System.Runtime.CompilerServices;
 using System.Xml;
 using OpenXml::DocumentFormat.OpenXml;
@@ -16,8 +17,13 @@ namespace SmartFileSearch.DocumentProcessing.Docx;
 public sealed class DocxDocumentExtractor : IDocumentExtractor
 {
     private const long MaxPartSize = 1L << 30;
+    private const long MaxPackageSize = 2L << 30;
+    private const int MaxEntryCount = 10_000;
     private const long MinPartSizeForRatioCheck = 1L << 20;
     private const long MaxCompressionRatio = 100;
+    private const int MaxXmlDepth = 128;
+    private const int MaxMetadataPartCharacters = 16 * 1024 * 1024;
+    private const string CorePropertiesRelationship = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
 
     public DocumentFormat Format => DocumentFormat.Docx;
 
@@ -31,6 +37,7 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
         var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
             4096, FileOptions.Asynchronous);
         WordprocessingDocument? package = null;
+        Package? container = null;
         try
         {
             byte[] header = new byte[8];
@@ -44,30 +51,55 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
             }
 
             stream.Position = 0;
-            ValidateParts(stream, cancellationToken);
+            await ValidateArchiveAsync(stream, MaxPackageSize, cancellationToken).ConfigureAwait(false);
             stream.Position = 0;
-            package = WordprocessingDocument.Open(stream, false);
+            container = Package.Open(stream, FileMode.Open, FileAccess.Read);
+            package = WordprocessingDocument.Open(container);
             var main = package.MainDocumentPart ?? throw new InvalidDataException("Missing Word main part.");
-            var styles = new DocxParagraphStyles(main.StyleDefinitionsPart?.Styles);
-            var numbering = new DocxNumbering(main.NumberingDefinitionsPart?.Numbering);
+            await ValidateXmlPartAsync(main, (int)MaxPartSize, cancellationToken).ConfigureAwait(false);
+            var stylesPart = main.StyleDefinitionsPart;
+            var numberingPart = main.NumberingDefinitionsPart;
+            await ValidateXmlPartAsync(stylesPart, MaxMetadataPartCharacters, cancellationToken).ConfigureAwait(false);
+            await ValidateXmlPartAsync(numberingPart, MaxMetadataPartCharacters, cancellationToken).ConfigureAwait(false);
+            foreach (var relationship in container.GetRelationshipsByType(CorePropertiesRelationship))
+            {
+                if (relationship.TargetMode == TargetMode.Internal)
+                {
+                    var uri = PackUriHelper.ResolvePartUri(relationship.SourceUri, relationship.TargetUri);
+                    await using var core = container.GetPart(uri).GetStream(FileMode.Open, FileAccess.Read);
+                    await ReadXmlAsync(core, MaxMetadataPartCharacters, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            var styles = new DocxParagraphStyles(stylesPart?.Styles);
+            var numbering = new DocxNumbering(numberingPart?.Numbering);
             var properties = package.PackageProperties;
             var metadata = new DocumentMetadata(properties.Title, properties.Creator,
                 AsUtc(properties.Created), AsUtc(properties.Modified));
             long length = stream.Length;
             progress?.Report(new IndexingProgress(IndexingStage.Extracting, 0, length));
             var opened = package;
+            var openedContainer = container;
             return new ExtractedDocument(metadata,
                 token => ReadBlocksAsync(main, styles, numbering, path, length, progress, token),
                 disposeAsync: async () =>
                 {
                     try { opened.Dispose(); }
-                    finally { await stream.DisposeAsync().ConfigureAwait(false); }
+                    finally
+                    {
+                        try { openedContainer.Close(); }
+                        finally { await stream.DisposeAsync().ConfigureAwait(false); }
+                    }
                 });
         }
         catch (Exception exception)
         {
             try { package?.Dispose(); }
-            finally { await stream.DisposeAsync().ConfigureAwait(false); }
+            finally
+            {
+                try { container?.Close(); }
+                finally { await stream.DisposeAsync().ConfigureAwait(false); }
+            }
             if (IsInvalidPackage(exception)) throw Corrupted(path, exception);
             throw;
         }
@@ -103,9 +135,15 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
         catch (Exception exception) when (IsInvalidPackage(exception)) { throw Corrupted(path, exception); }
     }
 
-    private static void ValidateParts(Stream stream, CancellationToken cancellationToken)
+    internal static async Task ValidateArchiveAsync(Stream stream, long maxPackageSize, CancellationToken cancellationToken)
     {
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+        if (archive.Entries.Count > MaxEntryCount)
+        {
+            throw new InvalidDataException("The DOCX package exceeds the entry limit.");
+        }
+
+        long remaining = maxPackageSize;
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -113,7 +151,56 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
                 (entry.Length >= MinPartSizeForRatioCheck &&
                     entry.CompressedLength < (entry.Length + MaxCompressionRatio - 1) / MaxCompressionRatio))
             {
-                throw new InvalidDataException($"DOCX part exceeds the expansion limit: '{entry.FullName}'.");
+                throw new InvalidDataException("A DOCX part exceeds the expansion limit.");
+            }
+            if (entry.Length > remaining)
+            {
+                throw new InvalidDataException("The DOCX package exceeds the total expansion limit.");
+            }
+            remaining -= entry.Length;
+
+            // The packaging layer reads reachable relationships while opening the document.
+            if (entry.Length > MaxMetadataPartCharacters &&
+                entry.FullName.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("A DOCX relationship part exceeds the size limit.");
+            }
+        }
+
+        var manifest = archive.GetEntry("[Content_Types].xml") ?? throw new InvalidDataException("Missing DOCX content types.");
+        await using var contentTypes = manifest.Open();
+        await ReadXmlAsync(contentTypes, MaxMetadataPartCharacters, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task ValidateXmlPartAsync(OpenXmlPart? part, int characterLimit, CancellationToken cancellationToken)
+    {
+        if (part is null)
+        {
+            return;
+        }
+
+        await using var content = part.GetStream(FileMode.Open, FileAccess.Read);
+        await ReadXmlAsync(content, characterLimit, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task ReadXmlAsync(Stream part, int characterLimit,
+        CancellationToken cancellationToken)
+    {
+        var settings = new XmlReaderSettings
+        {
+            Async = true,
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = characterLimit,
+        };
+        // Validate package XML without resolving any relationships or loading a DOM.
+        using var reader = XmlReader.Create(part, settings);
+        while (await reader.ReadAsync().ConfigureAwait(false))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (reader.Depth > MaxXmlDepth)
+            {
+                throw new InvalidDataException("A DOCX XML part exceeds the nesting limit.");
             }
         }
     }
@@ -124,8 +211,13 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
         value is { } date ? new DateTimeOffset(DateTime.SpecifyKind(date, DateTimeKind.Utc)) : null;
 
     private static bool IsInvalidPackage(Exception exception) =>
-        exception is InvalidDataException or OpenXmlPackageException or XmlException or FormatException or ArgumentException;
+        exception is InvalidDataException or FileFormatException or OpenXmlPackageException or XmlException or FormatException
+            or ArgumentException or NotSupportedException ||
+        exception is InvalidOperationException &&
+        (exception.TargetSite?.DeclaringType?.Assembly == typeof(OpenXmlPart).Assembly ||
+         exception.TargetSite?.DeclaringType?.Assembly == typeof(WordprocessingDocument).Assembly ||
+         exception.TargetSite?.DeclaringType?.Assembly == typeof(Package).Assembly);
 
     private static DocumentProcessingException Corrupted(string path, Exception exception) =>
-        new(DocumentErrorCode.CorruptedDocument, $"Unreadable DOCX '{path}': {exception.Message}", exception);
+        new(DocumentErrorCode.CorruptedDocument, $"Unreadable DOCX '{path}'.", exception);
 }

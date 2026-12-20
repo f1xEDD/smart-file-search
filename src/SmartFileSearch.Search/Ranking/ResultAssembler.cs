@@ -225,6 +225,7 @@ internal static class ResultAssembler
                 var other = ReferenceEquals(Winner, _fragments[0]) ? _fragments[1] : _fragments[0];
                 concepts = [.. concepts.Concat(other.Concepts)
                     .OrderByDescending(concept => concept.MatchWeight).ThenBy(concept => concept.Match.Kind)
+                    .ThenBy(concept => concept.Match.InHeading)
                     .DistinctBy(concept => concept.Match.ConceptIndex).OrderBy(concept => concept.Match.ConceptIndex)];
                 coverage = concepts.Sum(concept => concept.Coverage);
                 // The group keeps the winner's score and reports the coverage of the union.

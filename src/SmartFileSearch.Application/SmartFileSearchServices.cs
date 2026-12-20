@@ -77,7 +77,8 @@ public static class SmartFileSearchServices
         return new FileThesaurusProvider(
             Path.Combine(AppContext.BaseDirectory, "dictionaries", "thesaurus", "demo-payments.json"),
             dictionaries.Exists
-                ? dictionaries.EnumerateFiles("*.json").OrderBy(file => file.Name, StringComparer.Ordinal)
+                ? dictionaries.EnumerateFiles("*.json")
+                    .OrderBy(file => file.Name, StringComparer.Ordinal)
                     .Select(file => (file.FullName, true))
                 : []);
     }

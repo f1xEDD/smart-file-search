@@ -124,7 +124,7 @@ internal sealed class SearchService : ISearchService, IDisposable
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Could not record search history: {0}", exception.Message);
+            Trace.TraceWarning("Could not record search history: {0}", exception.GetType().Name);
         }
     }
 
