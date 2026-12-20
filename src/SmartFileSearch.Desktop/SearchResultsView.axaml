@@ -96,6 +96,8 @@
                                             <TextBlock Text="{Binding Tier}" Classes="section" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding HeadingNotice}"
+                                               IsVisible="{Binding ShowHeadingNotice}" />
                                     <desktop:HighlightedText Classes="documentText contentWrap" Result="{Binding Result}"
                                                              MarkBrush="{DynamicResource Mark}" MarkInkBrush="{DynamicResource MarkInk}"
                                                              MaxLines="3" TextWrapping="WrapWithOverflow" TextTrimming="WordEllipsis" />

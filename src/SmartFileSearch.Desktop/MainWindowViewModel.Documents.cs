@@ -132,7 +132,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            Trace.TraceWarning("Index deletion failed: {0}", exception);
+            Trace.TraceWarning("Index deletion failed: {0}", exception.GetType().Name);
             ShowNotice("DeleteIndexFailed");
             return;
         }
@@ -223,7 +223,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Document operation failed: {0}", exception);
+            Trace.TraceWarning("Document operation failed: {0}", exception.GetType().Name);
             ShowNotice(nameof(DocumentErrorCode.IndexStorageFailed));
         }
         finally
@@ -234,7 +234,7 @@ public sealed partial class MainWindowViewModel
             }
             catch (Exception exception)
             {
-                Trace.TraceWarning("Document cancellation failed: {0}", exception);
+                Trace.TraceWarning("Document cancellation failed: {0}", exception.GetType().Name);
             }
 
             _cancelDocument = null;
@@ -309,7 +309,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Indexing failed: {0}", exception);
+            Trace.TraceWarning("Indexing failed: {0}", exception.GetType().Name);
             outcome = new(IndexingStatus.Failed, previous?.Document, [], DocumentErrorCode.IndexStorageFailed);
         }
         finally
@@ -377,7 +377,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Document list refresh failed: {0}", exception);
+            Trace.TraceWarning("Document list refresh failed: {0}", exception.GetType().Name);
         }
     }
 

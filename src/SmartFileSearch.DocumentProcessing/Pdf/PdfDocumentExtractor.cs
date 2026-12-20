@@ -93,7 +93,7 @@ public sealed class PdfDocumentExtractor : IDocumentExtractor
         ImmutableArray<ExtractionWarning>.Builder warnings, IProgress<IndexingProgress>? progress,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        PdfOutline outline = await Task.Run(() => new PdfOutline(pdf), cancellationToken).ConfigureAwait(false);
+        PdfOutline outline = await Task.Run(() => ReadPdf(() => new PdfOutline(pdf)), cancellationToken).ConfigureAwait(false);
         var headings = new PdfHeadings();
         var margins = new PdfRunningMargins();
         var scannedPages = ImmutableArray.CreateBuilder<int>();
@@ -247,7 +247,7 @@ public sealed class PdfDocumentExtractor : IDocumentExtractor
     {
         try
         {
-            return PdfDocument.Open(stream);
+            return PdfDocument.Open(stream, new ParsingOptions { MaxStackDepth = 128 });
         }
         catch (PdfDocumentEncryptedException exception)
         {

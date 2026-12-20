@@ -28,7 +28,7 @@ public static class SfsCli
             Description = "Local library directory (default: LocalApplicationData)."
         };
         root.Options.Add(dataDir);
-        var verbose = new Option<bool>("--verbose") { Recursive = true, Description = "Include exception details on errors." };
+        var verbose = new Option<bool>("--verbose") { Recursive = true, Description = "Include exception type and stack frames on errors." };
         root.Options.Add(verbose);
         string? sourcePath = null;
 
@@ -37,7 +37,8 @@ public static class SfsCli
         var index = new Command("index", "Index a PDF, DOCX, TXT or Markdown document, or reuse its current index.") { indexPath, force };
         Add(index, async (parse, token) =>
         {
-            string path = sourcePath = RequireFile(parse.GetValue(indexPath)!);
+            sourcePath = parse.GetValue(indexPath)!;
+            string path = RequireFile(sourcePath);
             using var library = await OpenLibraryAsync(parse, token).ConfigureAwait(false);
             var indexed = await library.Indexing.IndexAsync(path,
                 new IndexingRequest(parse.GetValue(force)) { RawProgress = new CliProgress(error) }, null, token)
@@ -77,10 +78,11 @@ public static class SfsCli
                 throw new CliUsageException("Enter a query.");
             }
 
-            Guid? documentId = !File.Exists(value) && Guid.TryParse(value, out Guid id) ? id : null;
+            Guid? documentId = Guid.TryParse(value, out Guid id) && !File.Exists(value) ? id : null;
             if (documentId is null)
             {
-                sourcePath = RequireFile(value);
+                sourcePath = value;
+                sourcePath = RequireFile(sourcePath);
             }
 
             using var library = await OpenLibraryAsync(parse, token).ConfigureAwait(false);
@@ -96,7 +98,7 @@ public static class SfsCli
             }
             else
             {
-                var indexed = await library.Indexing.IndexAsync(value,
+                var indexed = await library.Indexing.IndexAsync(sourcePath!,
                     new IndexingRequest { RawProgress = new CliProgress(error) }, null, token)
                     .ConfigureAwait(false);
                 document = indexed.ToResult().Document;
@@ -192,8 +194,8 @@ public static class SfsCli
         {
             string? baselinePath = parse.GetValue(baseline);
             EvaluationBaseline? previous = baselinePath is null ? null :
-                await EvaluationFiles.ReadAsync<EvaluationBaseline>(RequireFile(baselinePath), token).ConfigureAwait(false);
-            EvaluationReport report = await CorpusEvaluation.EvaluateAsync(RequireFile(parse.GetValue(corpus)!),
+                await EvaluationFiles.ReadAsync<EvaluationBaseline>(baselinePath, token).ConfigureAwait(false);
+            EvaluationReport report = await CorpusEvaluation.EvaluateAsync(parse.GetValue(corpus)!,
                 FixtureFont, new LineProgress(error), token).ConfigureAwait(false);
             var eval = new EvalOutput(1, report, previous, previous is null ? null : report.ToBaseline().CompareTo(previous));
             // JSON uses a fixed line ending for byte-for-byte comparisons across platforms.
@@ -239,6 +241,12 @@ public static class SfsCli
         var parsed = root.Parse(args);
         if (parsed.Errors.Count > 0)
         {
+            if (parsed.CommandResult.Command == search)
+            {
+                await error.WriteLineAsync("Invalid search arguments. Run sfs search --help for usage.").ConfigureAwait(false);
+                return 1;
+            }
+
             foreach (var diagnostic in parsed.Errors)
             {
                 await error.WriteLineAsync(diagnostic.Message).ConfigureAwait(false);
@@ -278,18 +286,34 @@ public static class SfsCli
                 DocumentProcessingException
                     { Code: DocumentErrorCode.InsufficientDiskSpace, RequiredBytes: long requiredBytes } =>
                     DiskSpaceMessage(requiredBytes),
+                DocumentProcessingException { Code: DocumentErrorCode.CorruptedDocument } =>
+                    DocumentMessage(DocumentErrorCode.CorruptedDocument, "The document is damaged or could not be read.",
+                        "Документ повреждён или не удалось его прочитать."),
                 DocumentProcessingException documentError => $"{documentError.Code}: {documentError.Message}",
-                _ when LocalSearchLibrary.IsDatabaseInUse(exception) => $"Storage busy: {exception.Message}",
-                _ => exception.Message
+                _ when LocalSearchLibrary.IsDatabaseInUse(exception) => "Storage busy.",
+                CliUsageException => exception.Message,
+                EvaluationDataException or CliStorageException => exception.Message,
+                _ => "The operation failed."
             };
             bool debug = parsed.GetValue(verbose) || Environment.GetEnvironmentVariable("SFS_DEBUG") == "1";
-            await error.WriteLineAsync(debug ? $"{message}{Environment.NewLine}{exception}" : message).ConfigureAwait(false);
+            Exception trace = exception is CliStorageException { InnerException: { } cause } ? cause : exception;
+            await error.WriteLineAsync(debug ? $"{message}{Environment.NewLine}{trace.GetType().FullName}{Environment.NewLine}{trace.StackTrace}" : message)
+                .ConfigureAwait(false);
             return exitCode;
         }
 
         async Task<LocalSearchLibrary> OpenLibraryAsync(ParseResult parse, CancellationToken token)
         {
-            var library = new LocalSearchLibrary(parse.GetValue(dataDir), indexVolumeSpace);
+            LocalSearchLibrary library;
+            try
+            {
+                library = new LocalSearchLibrary(parse.GetValue(dataDir), indexVolumeSpace);
+            }
+            catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+            {
+                // Construction validates the storage paths before opening the library or reading its contents.
+                throw new CliStorageException(exception);
+            }
             try
             {
                 await library.Documents.RecoverInterruptedBuildsAsync(token).ConfigureAwait(false);
@@ -340,10 +364,15 @@ public static class SfsCli
 
     private static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Json);
 
-    private static string RequireFile(string path) => File.Exists(path) ? path :
-        throw new CliUsageException($"File not found: '{path}'.");
+    private static string RequireFile(string path)
+    {
+        string local = DocumentLibrary.ResolveSourcePath(path);
+        return File.Exists(local) ? path : throw new CliUsageException($"File not found: '{path}'.");
+    }
 
     private sealed class CliUsageException(string message) : Exception(message);
+
+    private sealed class CliStorageException(Exception innerException) : Exception(innerException.Message, innerException);
 
     private sealed class LineProgress(TextWriter writer) : IProgress<string>
     {

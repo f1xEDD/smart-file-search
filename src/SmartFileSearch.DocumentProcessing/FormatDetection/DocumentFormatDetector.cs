@@ -9,7 +9,10 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
     private const int PdfHeaderLength = 1024;
     private const int TextSampleLength = 8 * 1024;
 
-    public DocumentFormat? Detect(string path, ReadOnlySpan<byte> header)
+    public DocumentFormat? Detect(string path, ReadOnlySpan<byte> header) => Detect(path, path, header);
+
+    /// <summary>Uses the library filename for format hints and opens the checked source if more bytes are needed.</summary>
+    public DocumentFormat? Detect(string path, string localPath, ReadOnlySpan<byte> header)
     {
         string extension = Path.GetExtension(path).ToLowerInvariant();
         DocumentFormat? textFormat = GetTextFormat(extension);
@@ -38,13 +41,13 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
 
         // The caller may have read only the minimum header. Extend the sample without reading the whole file.
         Span<byte> sample = stackalloc byte[sampleLength];
-        using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var source = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         int bytesRead = source.ReadAtLeast(sample, sampleLength, throwOnEndOfStream: false);
         return DetectSample(sample[..bytesRead], source);
 
         DocumentFormat? DetectSample(ReadOnlySpan<byte> actual, Stream? stream)
         {
-            bool hasNul = actual.Contains((byte)0);
+            bool hasNul = HasNonPaddingNul(actual);
             bool hasWideTextBom = HasWideTextBom(actual);
             if (hasWideTextBom || HasUtf8Bom(actual))
             {
@@ -59,7 +62,7 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
             if (HasZipSignature(actual))
             {
                 using FileStream? opened = stream is null
-                    ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)
+                    ? new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)
                     : null;
                 Stream archive = stream ?? opened!;
                 archive.Position = 0;
@@ -86,7 +89,7 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
         return !HasUtf8Bom(sample) && !HasWideTextBom(sample) && !HasZipSignature(sample) &&
             !HasCompoundFileSignature(sample) &&
             ContainsPdfMarker(sample, atStartOnly: GetTextFormat(Path.GetExtension(path).ToLowerInvariant()).HasValue &&
-                !sample.Contains((byte)0));
+                !HasNonPaddingNul(sample));
     }
 
     private static DocumentFormat? GetTextFormat(string extension) => extension switch
@@ -99,7 +102,20 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
     internal static bool IsTextCandidate(string path, ReadOnlySpan<byte> header, DocumentFormat format) =>
         GetTextFormat(Path.GetExtension(path).ToLowerInvariant()) == format &&
         !HasZipSignature(header) && !HasCompoundFileSignature(header) && !HasPdfSignature(path, header) &&
-        (HasWideTextBom(header) || !header[..Math.Min(header.Length, TextSampleLength)].Contains((byte)0));
+        (HasWideTextBom(header) || !HasNonPaddingNul(header[..Math.Min(header.Length, TextSampleLength)]));
+
+    private static bool HasNonPaddingNul(ReadOnlySpan<byte> sample)
+    {
+        int end = sample.Length;
+        while (end > 0 && sample[end - 1] is 0 or 0x1A)
+        {
+            end--;
+        }
+
+        // A full sample can end at an interior NUL. Keep the existing check for a single ambiguous byte.
+        return (end == 0 || (sample.Length == TextSampleLength && end == sample.Length - 1) ? sample : sample[..end])
+            .Contains((byte)0);
+    }
 
     private static bool HasUtf8Bom(ReadOnlySpan<byte> header) => header.StartsWith<byte>([0xEF, 0xBB, 0xBF]);
 

@@ -531,6 +531,34 @@ public sealed partial class SearchResultsTests
     }
 
     [Fact]
+    [Trait("AC", "AC-12")]
+    public async Task Preview_StoredWindowsUncSource_DisablesOpeningAndShowsUnavailable()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        using var data = new TestData();
+        var source = await CreateSourceAsync(data);
+        var item = source.Items[0];
+        source.Items = [item with { Document = item.Document with { FilePath = @"\\example.invalid\share\manual.txt" } }];
+        var search = new FakeSearch();
+        var launcher = new PreviewLauncher();
+        using var host = CreateHost(data, source, search, configure: services => services.AddSingleton<ISourceLauncher>(launcher));
+        await InWindowAsync(host, async (window, vm) =>
+        {
+            await ShowResultsAsync(vm, search, Success(NewResult("Document passage")));
+            vm.SelectedResult = vm.Results[0];
+            await vm.FinishPendingWorkAsync();
+
+            var view = ResultsView(window);
+            Assert.False(Find<Button>(view, "OpenSource").IsEffectivelyEnabled);
+            Assert.True(vm.ShowSourceMissing);
+            Press(window, Key.O, PhysicalKey.O, Modifier | RawInputModifiers.Shift);
+            await vm.FinishPendingWorkAsync();
+            Assert.Empty(launcher.Paths);
+        });
+    }
+
+    [Fact]
     public async Task Preview_OpenSourceButtonAndShortcut_OpenExistingFileAndDisableWhenMissing()
     {
         using var data = new TestData();

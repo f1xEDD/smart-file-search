@@ -24,6 +24,8 @@ public sealed partial class ResultRow : ObservableObject
     public bool ThirdBar => Result.RelevanceTier == RelevanceTier.High;
     public string Tier { get; private set; } = string.Empty;
     public string Location { get; private set; } = string.Empty;
+    public string? HeadingNotice { get; private set; }
+    public bool ShowHeadingNotice => HeadingNotice is not null;
     public LocalizedText Labels { get; private set; } = null!;
     public IReadOnlyList<ExplanationRow> Concepts { get; private set; } = [];
     public IReadOnlyList<string> Features { get; private set; } = [];
@@ -57,8 +59,11 @@ public sealed partial class ResultRow : ObservableObject
         Location = FormatLocation(Result.Location, Result.SectionPath, _format, text);
 
         var explanation = Result.Explanation;
+        HeadingNotice = Result.Highlights.IsEmpty && explanation.ConceptMatches.Any(match => match.InHeading)
+            ? text["SearchHeadingNotice"] : null;
         double maximum = explanation.ConceptMatches.IsEmpty ? 0 : explanation.ConceptMatches.Max(match => match.Contribution);
-        Concepts = explanation.ConceptMatches.Select(match => new ExplanationRow(match.Original, match.MatchedForm,
+        Concepts = explanation.ConceptMatches.Select(match => new ExplanationRow(match.Original,
+            match.InHeading ? text.Format("SearchMatchInHeading", match.MatchedForm) : match.MatchedForm,
             text["SearchMatch" + match.Kind], text[ContributionKey(match.Contribution, maximum)])).ToArray();
         var features = new List<string>();
         if (explanation.ProximityContribution > 0) features.Add(text["SearchFeatureProximity"]);
@@ -74,6 +79,8 @@ public sealed partial class ResultRow : ObservableObject
         OnPropertyChanged(nameof(Labels));
         OnPropertyChanged(nameof(Tier));
         OnPropertyChanged(nameof(Location));
+        OnPropertyChanged(nameof(HeadingNotice));
+        OnPropertyChanged(nameof(ShowHeadingNotice));
         OnPropertyChanged(nameof(Concepts));
         OnPropertyChanged(nameof(Features));
         OnPropertyChanged(nameof(ExplanationLabel));

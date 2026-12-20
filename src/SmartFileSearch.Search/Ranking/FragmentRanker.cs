@@ -94,7 +94,7 @@ internal sealed class FragmentRanker(SearchOptions options, ChunkingOptions? chu
                 double conceptCoverage = coverageWeightTotal == 0 ? 0 :
                     context.ConceptIdfWeights[i] * matchWeight / coverageWeightTotal;
                 var conceptMatch = new ConceptMatch(i, context.Query.Concepts[i].Original, source[range.Start..range.End],
-                    match.Expansion.Kind, conceptCoverage * weights.CoverageWeight);
+                    match.Expansion.Kind, conceptCoverage * weights.CoverageWeight) { InHeading = match.InHeading };
                 concepts.Add(new RankedConcept(conceptMatch, matchWeight, conceptCoverage));
             }
         }

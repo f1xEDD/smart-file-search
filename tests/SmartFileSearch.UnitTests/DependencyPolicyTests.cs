@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -84,6 +86,18 @@ public sealed partial class DependencyPolicyTests
                 .Select(reference => reference.Name!)
                 .Where(forbiddenAssemblies.Contains)
                 .Should().BeEmpty("{0} must run offline", assemblyName);
+
+            using var stream = File.OpenRead(assemblyPath);
+            using var pe = new PEReader(stream);
+            var metadata = pe.GetMetadataReader();
+            metadata.TypeReferences.Select(metadata.GetTypeReference)
+                .Select(reference => (Namespace: metadata.GetString(reference.Namespace), Name: metadata.GetString(reference.Name)))
+                .Where(type =>
+                    (type.Namespace.StartsWith("System.Net.", StringComparison.Ordinal) || type.Namespace == "System.Net") &&
+                    type != ("System.Net", "WebUtility") ||
+                    type.Namespace is "System.Diagnostics.Metrics" or "System.Diagnostics.Tracing" ||
+                    type.Namespace == "System.Diagnostics" && type.Name is "ActivitySource" or "Activity" or "DiagnosticListener")
+                .Should().BeEmpty("{0} must not use network or telemetry APIs", assemblyName);
         }
     }
 

@@ -11,4 +11,8 @@ public sealed record ConceptMatch(
     string Original,
     string MatchedForm,
     MatchKind Kind,
-    double Contribution);
+    double Contribution)
+{
+    /// <summary>Whether the explained match comes from the heading rather than the fragment body.</summary>
+    public bool InHeading { get; init; }
+}

@@ -222,7 +222,7 @@ public static class EvaluationPdf
     private static string[] Cells(string line, int count)
     {
         string[] cells = line.Split('|', StringSplitOptions.TrimEntries);
-        return cells.Length == count ? cells : throw new EvaluationDataException($"Expected {count} cells in '{line}'.");
+        return cells.Length == count ? cells : throw new EvaluationDataException($"Expected {count} cells in a PDF source row.");
     }
 
     private static void AddText(PdfPageBuilder page, PdfDocumentBuilder.AddedFont font, string value,

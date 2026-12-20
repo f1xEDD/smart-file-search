@@ -1,11 +1,14 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO.Compression;
+using System.Xml.Linq;
 using AwesomeAssertions;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Office2010.Word.DrawingShape;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using SmartFileSearch.Core.Errors;
+using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Extraction;
 using SmartFileSearch.Core.Options;
 using SmartFileSearch.DocumentProcessing.Docx;
@@ -571,7 +574,149 @@ public sealed class DocxDocumentExtractorTests
 
         var error = await Assert.ThrowsAsync<DocumentProcessingException>(() => ReadAsync(path));
         Assert.Equal(DocumentErrorCode.CorruptedDocument, error.Code);
-        Assert.Contains("exceeds the expansion limit: 'declared-large.xml'", error.Message, StringComparison.Ordinal);
+        Assert.Equal("A DOCX part exceeds the expansion limit.", Assert.IsType<InvalidDataException>(error.InnerException).Message);
+    }
+
+    [Theory]
+    [InlineData("[Content_Types].xml")]
+    [InlineData("word/document.xml")]
+    [InlineData("word/_rels/document.xml.rels")]
+    public async Task ReadBlocksAsync_PackagePartWithDtd_RejectsWithSafeMessage(string partName)
+    {
+        using var source = new ExtractionTestSource();
+        string path = source.FilePath(".docx");
+        Write(path, _ => new Body(Paragraph("Synthetic document.")));
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+        {
+            zip.GetEntry(partName)?.Delete();
+            using var part = new StreamWriter(zip.CreateEntry(partName).Open());
+            part.Write("<!DOCTYPE root [<!ENTITY note 'synthetic-private-marker'>]><root/>");
+        }
+
+        var error = await Assert.ThrowsAsync<DocumentProcessingException>(() => ReadAsync(path));
+        Assert.Equal(DocumentErrorCode.CorruptedDocument, error.Code);
+        Assert.IsAssignableFrom<System.Xml.XmlException>(error.InnerException);
+        Assert.DoesNotContain("synthetic-private-marker", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ValidateArchiveAsync_DeclaredTotalExceedsBudget_RejectsBeforeReadingManifest()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteEntry(zip, "[Content_Types].xml", "unfinished XML");
+            string orphan = new(' ', 1024);
+            for (int i = 0; i < 16; i++)
+            {
+                WriteEntry(zip, FormattableString.Invariant($"unused/{i}.xml"), orphan);
+            }
+        }
+
+        stream.Position = 0;
+        var elapsed = Stopwatch.StartNew();
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            DocxDocumentExtractor.ValidateArchiveAsync(stream, 8 * 1024, token));
+
+        Assert.Equal("The DOCX package exceeds the total expansion limit.", error.Message);
+        Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(10), $"Archive validation took {elapsed.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task ReadBlocksAsync_TooManyOrphanEntries_RejectsBeforeReadingManifest()
+    {
+        using var source = new ExtractionTestSource();
+        string path = source.FilePath(".docx");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            WriteEntry(zip, "[Content_Types].xml", "unfinished XML");
+            for (int i = 0; i < 10_000; i++)
+            {
+                zip.CreateEntry(FormattableString.Invariant($"unused/{i}.xml"));
+            }
+        }
+
+        var error = await Assert.ThrowsAsync<DocumentProcessingException>(() => ReadAsync(path));
+
+        Assert.Equal(DocumentErrorCode.CorruptedDocument, error.Code);
+        Assert.Equal("The DOCX package exceeds the entry limit.", Assert.IsType<InvalidDataException>(error.InnerException).Message);
+    }
+
+    [Fact]
+    public async Task ReadBlocksAsync_UnreferencedXmlParts_ReadsOnlyTheMainDocument()
+    {
+        using var source = new ExtractionTestSource();
+        string path = source.FilePath(".docx");
+        Write(path, _ => new Body(Paragraph("Synthetic document.")));
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+        {
+            var manifest = zip.GetEntry("[Content_Types].xml")!;
+            XDocument types;
+            using (var part = manifest.Open())
+            {
+                types = XDocument.Load(part);
+            }
+            types.Root!.Add(new XElement(types.Root.Name.Namespace + "Override",
+                new XAttribute("PartName", "/unused/notes.xml"), new XAttribute("ContentType", "application/xml")));
+            manifest.Delete();
+            using (var part = zip.CreateEntry("[Content_Types].xml").Open())
+            {
+                types.Save(part);
+            }
+            WriteEntry(zip, "unused/notes.xml", "unfinished XML");
+        }
+
+        Assert.Equal("Synthetic document.", Assert.Single(await ReadAsync(path)).Text);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_ProgressThrowsInvalidOperation_PropagatesTheUnexpectedError()
+    {
+        using var source = new ExtractionTestSource();
+        string path = source.FilePath(".docx");
+        Write(path, _ => new Body(Paragraph("Synthetic document.")));
+        var failure = new InvalidOperationException("Synthetic progress failure.");
+
+        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() => new DocxDocumentExtractor().ExtractAsync(
+            path, new FailingProgress(failure), TestContext.Current.CancellationToken));
+
+        Assert.Same(failure, actual);
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.True(exclusive.Length > 0);
+    }
+
+    private static void WriteEntry(ZipArchive zip, string name, string content)
+    {
+        using var writer = new StreamWriter(zip.CreateEntry(name, CompressionLevel.Optimal).Open());
+        writer.Write(content);
+    }
+
+    private sealed class FailingProgress(Exception failure) : IProgress<IndexingProgress>
+    {
+        public void Report(IndexingProgress value) => throw failure;
+    }
+
+    [Fact]
+    public async Task ReadBlocksAsync_ExternalTemplateAndHyperlink_ReturnsOnlyLocalDocumentText()
+    {
+        using var source = new ExtractionTestSource();
+        using var template = new ExtractionTestSource();
+        string path = source.FilePath(".docx");
+        string templatePath = template.FilePath(".docx");
+        Write(templatePath, _ => new Body(Paragraph("Text in external template.")));
+        var templateUri = new Uri(templatePath);
+        Write(path, main =>
+        {
+            var settings = main.AddNewPart<DocumentSettingsPart>();
+            var relationship = settings.AddExternalRelationship(
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate", templateUri);
+            settings.Settings = new Settings(new AttachedTemplate { Id = relationship.Id });
+            var hyperlink = main.AddHyperlinkRelationship(templateUri, isExternal: true);
+            return new Body(new Paragraph(new Hyperlink(new Run(new WordText("Visible text."))) { Id = hyperlink.Id }));
+        });
+
+        Assert.Equal("Visible text.", Assert.Single(await ReadAsync(path)).Text);
     }
 
     [Fact]

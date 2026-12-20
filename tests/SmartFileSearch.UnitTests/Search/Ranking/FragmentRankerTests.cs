@@ -183,6 +183,29 @@ public sealed class FragmentRankerTests
     }
 
     [Fact]
+    public void Rank_MergedHeadingWinnerWithBodyMatch_ExplainsBodyAndKeepsWinnerScore()
+    {
+        var first = Candidate(0, "Generic note. ", next: 1);
+        first = first with { Fragment = first.Fragment with { HeadingText = "Calibration" } };
+        var next = Candidate(1, "calibration procedure.", first.Fragment.Text.Length, bm25: 0.3);
+        var query = new SearchQuery("calibration");
+        var unmerged = Rank([Exact("calibration")],
+            [first with { Fragment = first.Fragment with { NextId = null } }, next], Bm25Only(), query);
+        unmerged[0].FragmentIds.Should().Equal(0);
+        unmerged[0].Explanation.ConceptMatches.Should().ContainSingle().Which.InHeading.Should().BeTrue();
+
+        var merged = Rank([Exact("calibration")], [first, next], Bm25Only(), query).Should().ContainSingle().Which;
+
+        merged.FragmentIds.Should().Equal(0, 1);
+        merged.Score.Should().Be(unmerged[0].Score);
+        var match = merged.Explanation.ConceptMatches.Should().ContainSingle().Which;
+        match.InHeading.Should().BeFalse();
+        match.MatchedForm.Should().Be("calibration");
+        var highlight = merged.Highlights.Should().ContainSingle().Which;
+        merged.Text[highlight.Start..highlight.End].Should().Be("calibration");
+    }
+
+    [Fact]
     public void Rank_BestRelativeScoreAndCoverage_AssignsThreeTiers()
     {
         var results = Rank([Exact("alpha"), Exact("beta"), Exact("gamma")],
@@ -227,6 +250,30 @@ public sealed class FragmentRankerTests
         result.Text[result.SnippetRange.Start..result.SnippetRange.End].Should().Be("Alpha. Beta. Gamma.");
         var highlight = result.Highlights.Should().ContainSingle().Which;
         result.Text[highlight.Start..highlight.End].Should().Be("Alpha. Beta. Gamma");
+    }
+
+    [Theory]
+    [Trait("AC", "AC-18")]
+    [InlineData("Synthetic procedure.", true)]
+    [InlineData("Synthetic calibration procedure.", false)]
+    public void Rank_TermInSectionHeading_ExplainsSourceAndHighlightsOnlyBody(string body, bool headingOnly)
+    {
+        var candidate = Candidate(0, body);
+        candidate = candidate with { Fragment = candidate.Fragment with { HeadingText = "Calibration" } };
+        var result = Rank([Exact("calibration")], [candidate]).Should().ContainSingle().Which;
+
+        var match = result.Explanation.ConceptMatches.Should().ContainSingle().Which;
+        match.InHeading.Should().Be(headingOnly);
+        if (headingOnly)
+        {
+            match.MatchedForm.Should().Be("Calibration");
+            result.Highlights.Should().BeEmpty();
+        }
+        else
+        {
+            var highlight = result.Highlights.Should().ContainSingle().Which;
+            result.Text[highlight.Start..highlight.End].Should().Be("calibration");
+        }
     }
 
     private static SearchOptions Bm25Only() => new()

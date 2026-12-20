@@ -344,8 +344,18 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
     private string GetIndexPath(Guid documentId) => Path.Combine(IndexesDirectory, documentId.ToString("D"));
 
     // A failed rollback can leave the last published commit in the backup directory.
-    private static string GetReadableIndexPath(string path) =>
-        !Directory.Exists(path) && Directory.Exists(path + PreviousSuffix) ? path + PreviousSuffix : path;
+    private static string GetReadableIndexPath(string path)
+    {
+        RejectLink(new DirectoryInfo(path));
+        if (Directory.Exists(path))
+        {
+            return path;
+        }
+
+        string previous = path + PreviousSuffix;
+        RejectLink(new DirectoryInfo(previous));
+        return Directory.Exists(previous) ? previous : path;
+    }
 
     private FileStream AcquireWriterLock(Guid documentId) =>
         TryAcquireLock(documentId, "write") ?? throw new DocumentProcessingException(DocumentErrorCode.IndexLocked,
@@ -369,8 +379,11 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
         // Keep a stable lock file across releases and index directory renames.
         // FileShare.None acquires an exclusive lock on Unix as well as on Windows.
         string lockDirectory = Path.Combine(IndexesDirectory, ".locks");
+        RejectLink(new DirectoryInfo(IndexesDirectory));
+        RejectLink(new DirectoryInfo(lockDirectory));
         Directory.CreateDirectory(lockDirectory);
         string lockPath = Path.Combine(lockDirectory, $"{documentId:D}.{operation}.lock");
+        RejectLink(new FileInfo(lockPath));
         try
         {
             return File.Open(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
@@ -383,9 +396,22 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
 
     private static void DeleteDirectory(string path)
     {
-        if (Directory.Exists(path))
+        var directory = new DirectoryInfo(path);
+        if (directory.LinkTarget is not null)
         {
-            Directory.Delete(path, recursive: true);
+            directory.Delete();
+        }
+        else if (directory.Exists)
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static void RejectLink(FileSystemInfo path)
+    {
+        if (path.LinkTarget is not null)
+        {
+            throw new IOException($"The index storage entry is a symbolic link: '{path.FullName}'.");
         }
     }
 }

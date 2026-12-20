@@ -45,16 +45,11 @@ public sealed class TxtDocumentExtractor : IDocumentExtractor
         long progressInterval = Math.Max(1, (totalBytes - 1) / 100 + 1);
         long lastReported = 0;
         int count;
+        TextSource.ControlRun controlRun = default;
         do
         {
-            try
-            {
-                count = await reader.ReadAsync(input.AsMemory(), cancellationToken).ConfigureAwait(false);
-            }
-            catch (DecoderFallbackException exception)
-            {
-                throw TextSource.InvalidEncoding(path, exception);
-            }
+            (count, controlRun) = await TextSource.ReadAsync(reader, input, path, controlRun, cancellationToken)
+                .ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
             // At EOF, finish the last line and flush the current paragraph.

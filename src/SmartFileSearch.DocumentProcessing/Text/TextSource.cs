@@ -7,6 +7,7 @@ namespace SmartFileSearch.DocumentProcessing.Text;
 internal static class TextSource
 {
     private const int BufferSize = 16 * 1024;
+    internal const int BinaryControlRunLength = 32;
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
     public static async Task<StreamReader> OpenAsync(string path, IProgress<IndexingProgress>? progress,
@@ -73,6 +74,46 @@ internal static class TextSource
 
     public static DocumentProcessingException InvalidEncoding(string path, DecoderFallbackException exception) =>
         new(DocumentErrorCode.CorruptedDocument, $"Invalid byte sequence in '{path}'.", exception);
+
+    public static async ValueTask<(int Count, ControlRun Run)> ReadAsync(StreamReader reader, Memory<char> buffer,
+        string path, ControlRun run, CancellationToken cancellationToken)
+    {
+        int count;
+        try
+        {
+            count = await reader.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DecoderFallbackException exception)
+        {
+            throw InvalidEncoding(path, exception);
+        }
+
+        int controls = run.Controls;
+        int padding = run.Padding;
+        foreach (char character in buffer.Span[..count])
+        {
+            if (character is '\0' or '\u001A')
+            {
+                padding = Math.Min(padding + 1, BinaryControlRunLength);
+                continue;
+            }
+
+            bool isControl = char.IsControl(character) && character is not ('\t' or '\n' or '\r');
+            // A following character proves the pending padding was inside the text.
+            if (controls + padding + (isControl ? 1 : 0) >= BinaryControlRunLength)
+            {
+                throw new DocumentProcessingException(DocumentErrorCode.CorruptedDocument,
+                    $"The file contains binary data: '{path}'.");
+            }
+
+            controls = isControl ? controls + padding + 1 : 0;
+            padding = 0;
+        }
+
+        return (count, new ControlRun(controls, padding));
+    }
+
+    internal readonly record struct ControlRun(int Controls, int Padding);
 
     public static DocumentProcessingException Empty(string path) =>
         new(DocumentErrorCode.EmptyDocument, $"The document has no text: '{path}'.");

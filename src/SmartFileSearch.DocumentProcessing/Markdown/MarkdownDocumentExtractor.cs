@@ -32,18 +32,34 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
         CancellationToken cancellationToken)
     {
         using var reader = await TextSource.OpenAsync(path, progress, cancellationToken).ConfigureAwait(false);
-        string source;
-        try
+        var source = new StringBuilder();
+        char[] input = new char[16 * 1024];
+        TextSource.ControlRun controlRun = default;
+        int count;
+        do
         {
-            source = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (DecoderFallbackException exception)
+            (count, controlRun) = await TextSource.ReadAsync(reader, input, path, controlRun, cancellationToken)
+                .ConfigureAwait(false);
+            int textCount = count;
+            if (controlRun.Padding >= TextSource.BinaryControlRunLength)
+            {
+                // This run either ends the document or makes the next read fail.
+                while (textCount > 0 && input[textCount - 1] is '\0' or '\u001A')
+                {
+                    textCount--;
+                }
+            }
+            source.Append(input, 0, textCount);
+        } while (count != 0);
+
+        while (source.Length > 0 && source[^1] is '\0' or '\u001A')
         {
-            throw TextSource.InvalidEncoding(path, exception);
+            source.Length--;
         }
 
         progress?.Report(new IndexingProgress(IndexingStage.Extracting, reader.BaseStream.Length, reader.BaseStream.Length));
-        return new ExtractedDocument(new DocumentMetadata(), token => ReadBlocksAsync(source, path, token));
+        string markdown = source.ToString();
+        return new ExtractedDocument(new DocumentMetadata(), token => ReadBlocksAsync(markdown, path, token));
     }
 
     private static async IAsyncEnumerable<ExtractedBlock> ReadBlocksAsync(string source, string path,

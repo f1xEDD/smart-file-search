@@ -303,7 +303,7 @@ public sealed partial class MainWindowViewModel
                 var response = await search.SearchAsync(documentId, query, recordHistory: false, token)
                     .ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                return (response, File.Exists(item.Document.FilePath),
+                return (response, DocumentLibrary.SourceExists(item.Document.FilePath),
                     ResultRow.CreateRows(response.Response, item.Document.Format, text));
             }, token);
             if (!ReferenceEquals(_activeSearch, cancellation))
@@ -358,7 +358,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Search failed: {0}", exception);
+            Trace.TraceWarning("Search failed: {0}", exception.GetType().Name);
             if (ReferenceEquals(_activeSearch, cancellation))
             {
                 ClearSearchResponse();

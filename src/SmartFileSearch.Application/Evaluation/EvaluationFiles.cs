@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Search;
+using SmartFileSearch.Infrastructure.Storage;
 using SmartFileSearch.Search.Evaluation;
 
 using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
@@ -32,8 +33,8 @@ public sealed record EvaluationFiles(string Directory, CorpusDocument[] Document
 
     public static async Task<EvaluationFiles> LoadAsync(string manifestPath, CancellationToken cancellationToken)
     {
-        string directory = Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
         var manifest = await ReadAsync<CorpusManifest>(manifestPath, cancellationToken).ConfigureAwait(false);
+        string directory = Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
         var queries = await ReadAsync<EvaluationQuery[]>(Path.Combine(directory, "queries.json"), cancellationToken)
             .ConfigureAwait(false);
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -54,7 +55,11 @@ public sealed record EvaluationFiles(string Directory, CorpusDocument[] Document
         foreach (EvaluationQuery query in queries)
         {
             var anchors = new HashSet<(string, string)>();
-            if (query is null || string.IsNullOrWhiteSpace(query.Id) || !queryIds.Add(query.Id) ||
+            if (query is not null && !string.IsNullOrWhiteSpace(query.Id) && !queryIds.Add(query.Id))
+            {
+                throw new EvaluationDataException($"Duplicate query ID: '{query.Id}'.");
+            }
+            if (query is null || string.IsNullOrWhiteSpace(query.Id) ||
                 string.IsNullOrWhiteSpace(query.Class) || string.IsNullOrWhiteSpace(query.Text) ||
                 !ids.Contains(query.Doc) || query.Judgments is null || query.Judgments.Any(item => item is null || item.Doc != query.Doc ||
                     string.IsNullOrWhiteSpace(item.Anchor) || item.Grade is < 0 or > 3 || !anchors.Add((item.Doc, AnchorScoring.NormalizeAnchor(item.Anchor)))) ||
@@ -69,11 +74,7 @@ public sealed record EvaluationFiles(string Directory, CorpusDocument[] Document
 
     public static async Task<T> ReadAsync<T>(string path, CancellationToken cancellationToken) where T : class
     {
-        if (!File.Exists(path))
-        {
-            throw new EvaluationDataException($"Evaluation input file not found: '{path}'.");
-        }
-
+        path = RequireLocalInputFile(path);
         await using var stream = File.OpenRead(path);
         try
         {
@@ -82,7 +83,22 @@ public sealed record EvaluationFiles(string Directory, CorpusDocument[] Document
         }
         catch (JsonException exception)
         {
-            throw new EvaluationDataException($"Invalid JSON in '{path}': {exception.Message}", exception);
+            throw new EvaluationDataException($"Invalid JSON in '{path}'.", exception);
         }
+    }
+
+    internal static string RequireLocalInputFile(string path, string? baseDirectory = null)
+    {
+        string local;
+        try
+        {
+            local = LocalPath.Resolve(baseDirectory is null ? path : Path.GetFullPath(path, baseDirectory));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            throw new EvaluationDataException($"Invalid evaluation input path '{path}': {exception.Message}", exception);
+        }
+
+        return File.Exists(local) ? local : throw new EvaluationDataException($"Evaluation input file not found: '{local}'.");
     }
 }

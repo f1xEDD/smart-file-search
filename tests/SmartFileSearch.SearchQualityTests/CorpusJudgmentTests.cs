@@ -47,10 +47,10 @@ public sealed class CorpusJudgmentTests
     }
 
     [Theory]
-    [InlineData("upper hinge", "lower bolts", "contains both")]
+    [InlineData("upper hinge", "lower bolts", "contains multiple judgment anchors")]
     [InlineData("only written here", null, "was not found in any indexed fragment")]
     [Trait("AC", "AC-17")]
-    public async Task EvaluateAsync_InvalidIndexedAnchors_ReportsQueryAndAnchor(string anchor, string? other, string diagnostic)
+    public async Task EvaluateAsync_InvalidIndexedAnchors_ReportsQueryIdAndRedactsAnchor(string anchor, string? other, string diagnostic)
     {
         using var corpus = new Fixture();
         var token = TestContext.Current.CancellationToken;
@@ -62,11 +62,11 @@ public sealed class CorpusJudgmentTests
             CorpusEvaluation.EvaluateAsync(corpus.Manifest, FontPath, null, token));
 
         Assert.Contains("invalid-anchor", error.Message, StringComparison.Ordinal);
-        Assert.Contains(anchor, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(anchor, error.Message, StringComparison.Ordinal);
         Assert.Contains(diagnostic, error.Message, StringComparison.Ordinal);
         if (other is not null)
         {
-            Assert.Contains(other, error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(other, error.Message, StringComparison.Ordinal);
         }
     }
 
@@ -93,8 +93,8 @@ public sealed class CorpusJudgmentTests
 
         Assert.Contains("neighbors", error.Message, StringComparison.Ordinal);
         Assert.Contains("merged fragments", error.Message, StringComparison.Ordinal);
-        Assert.Contains("reference gauge", error.Message, StringComparison.Ordinal);
-        Assert.Contains("display dial", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("reference gauge", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("display dial", error.Message, StringComparison.Ordinal);
         Assert.Contains(guidance, error.Message, StringComparison.Ordinal);
     }
 

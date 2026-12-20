@@ -32,7 +32,8 @@ internal sealed record HitOutput(int[] FragmentIds, string Text, string Snippet,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? LineStart,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? LineEnd,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ParagraphIndex,
-    double Score, string RelevanceTier, string? Explanation)
+    double Score, string RelevanceTier, string? Explanation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ConceptMatchOutput[]? ConceptMatches)
 {
     public static HitOutput Create(SearchResult hit, bool explain, bool russian) => new(
         [.. hit.FragmentIds], hit.Text, hit.Text[hit.SnippetRange.Start..hit.SnippetRange.End],
@@ -41,7 +42,9 @@ internal sealed record HitOutput(int[] FragmentIds, string Text, string Snippet,
         hit.Location.CharStart, hit.Location.CharEnd, hit.Location.PageStart, hit.Location.PageEnd,
         [.. hit.SectionPath.Headings], hit.Location.LineStart, hit.Location.LineEnd, hit.Location.ParagraphIndex,
         hit.Score, hit.RelevanceTier.ToString(),
-        explain ? Explain(hit.Explanation, russian) : null);
+        explain ? Explain(hit.Explanation, russian) : null,
+        explain ? [.. hit.Explanation.ConceptMatches.Select(match => new ConceptMatchOutput(match.ConceptIndex,
+            match.Original, match.MatchedForm, match.Kind.ToString(), match.Contribution, match.InHeading))] : null);
 
     public string Format(int rank, bool russian)
     {
@@ -83,3 +86,6 @@ internal sealed record HitOutput(int[] FragmentIds, string Text, string Snippet,
 }
 
 internal sealed record RangeOutput(int Start, int End);
+
+internal sealed record ConceptMatchOutput(int ConceptIndex, string Original, string MatchedForm, string Kind,
+    double Contribution, bool InHeading);
