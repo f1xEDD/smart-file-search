@@ -32,6 +32,7 @@
 - **2026-12-20: T18 ЗАКРЫТ** — фронт MVP завершён. Следующее: Gate G4 — визуальная приёмка (Lead по скриншотам, пользователь — живое приложение `dotnet run --project src/SmartFileSearch.Desktop -c Release`); замечания пользователя — отдельной правкой. Затем T19, T20, T13 последним (приоритет пользователя). Не проверено: ручной запуск на macOS.
 - **2026-12-20: PR #17 слит без CI по решению пользователя** — минуты GitHub Actions закончились (задания не стартовали, billing). Проверка только локальная на Windows (931 тест, eval совпадает). Долг: когда минуты вернутся — один ручной прогон CI (`workflow_dispatch`/rerun) на main для Ubuntu и macOS.
 - **2026-12-20: Gate G4 ПРОЙДЕН** — Lead проверил скриншоты G4 (обе темы, RU/EN, 1280/960), пользователь проверил живое приложение на своём документе: «Все ок, замечаний нет». Следующее: T19 (оптимизация, аудит безопасности, финальный прогон качества), T20 (релиз), T13 — последним; каждый этап только по разрешению пользователя.
+- **2026-12-20: T19 (проверка NFR, совпадение в заголовке, исследование весов, аудит безопасности, финальное качество) начат по разрешению пользователя.** ADR §85–§89, пакет `docs/handoff/T19-task.md`, ветка `feature/t19-hardening`. Изменение весов ранжирования — только после отчёта и отдельного решения.
 
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
@@ -62,7 +63,8 @@
 | T16 | принят (ACCEPT WITH MINOR FIXES, correction 1 применена, ADR §63–71); 858 tests (Desktop 41), Release 0 warnings, eval байт-в-байт с main; CI разделён на шаги (Unit+Integration → Desktop → SearchQuality, ADR §71); PR #15 слит | merged | |
 | T17 | принят (ACCEPT WITH MINOR FIXES, correction 1 применена, ADR §72–§77); 892 tests (Desktop 73), Release 0 warnings, eval байт-в-байт с main; подсветка при совпадении только в заголовке — открытый вопрос (Search, вне T17) | feature/t17-search-results | ADR §72–§77 |
 | T18 | принят (ACCEPT WITH MINOR FIXES, correction 1 применена, ADR §78–§84); 931 tests (Desktop 108), Release 0 warnings, eval байт-в-байт с main; 72 PNG для G4 в artifacts/g4-screenshots (не коммитятся) | feature/t18-preview | ADR §78–§84 |
-| T13, T19–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
+| T19 | in progress (Codex) | feature/t19-hardening | ADR §85–§89 |
+| T13, T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
 
