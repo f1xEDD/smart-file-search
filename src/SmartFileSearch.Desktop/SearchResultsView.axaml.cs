@@ -17,6 +17,14 @@ public sealed partial class SearchResultsView : UserControl
 
     internal ListBox ResultsList => ResultList;
 
+    internal void AlignPreviewToTop() => Dispatcher.UIThread.Post(() =>
+    {
+        if (MainPassage.IsEffectivelyVisible && MainPassage.TranslatePoint(default, PreviewContent) is { } position)
+        {
+            PreviewScroll.Offset = new Vector(PreviewScroll.Offset.X, position.Y - MainPassage.Margin.Top);
+        }
+    }, DispatcherPriority.Loaded);
+
     private void OnExplanationClick(object? sender, RoutedEventArgs args)
     {
         if (sender is Button { DataContext: ResultRow row })

@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:desktop="using:SmartFileSearch.Desktop"
         xmlns:settings="using:SmartFileSearch.Application.Settings"
-        xmlns:history="using:SmartFileSearch.Core.History"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         x:Class="SmartFileSearch.Desktop.MainWindow"
         x:DataType="desktop:MainWindowViewModel"
@@ -135,16 +134,20 @@
                             <TextBlock Classes="section muted" Text="{Binding Text[RecentSearches]}" />
                             <TextBlock Classes="muted" Text="{Binding Text[NoRecentSearches]}" IsVisible="{Binding NoRecentQueries}" />
                             <ScrollViewer MaxHeight="132" HorizontalScrollBarVisibility="Disabled">
-                                <ItemsControl ItemsSource="{Binding RecentQueries}">
+                                <ItemsControl ItemsSource="{Binding RecentQueryRows}">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="history:QueryHistoryItem">
+                                        <DataTemplate x:DataType="desktop:RecentQueryRow">
                                             <Button Classes="shellButton" Margin="0,2" HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Command="{Binding $parent[Window].((desktop:MainWindowViewModel)DataContext).UseRecentQueryCommand}"
-                                                    CommandParameter="{Binding}"
+                                                    CommandParameter="{Binding Item}"
                                                     IsEnabled="{Binding $parent[Window].((desktop:MainWindowViewModel)DataContext).CanSearch}"
-                                                    ToolTip.Tip="{Binding Query}">
-                                                <TextBlock Classes="ellipsize" Text="{Binding Query}" />
+                                                    ToolTip.Tip="{Binding DocumentName}">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">
+                                                    <TextBlock Classes="ellipsize" Text="{Binding Item.Query}" />
+                                                    <TextBlock Grid.Column="1" Classes="muted" Text="{Binding ExactLabel}" FontSize="11"
+                                                               IsVisible="{Binding ExactLabel, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                </Grid>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

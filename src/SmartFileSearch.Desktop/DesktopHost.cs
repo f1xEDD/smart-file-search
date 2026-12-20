@@ -19,6 +19,7 @@ public static class DesktopHost
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IFolderLauncher, FolderLauncher>();
         builder.Services.AddSingleton<IDocumentFilePicker, DocumentFilePicker>();
+        builder.Services.AddSingleton<ISourceLauncher, SourceLauncher>();
         builder.Services.AddSingleton<MainWindowViewModel>();
         configureServices?.Invoke(builder.Services);
         return builder.Build();

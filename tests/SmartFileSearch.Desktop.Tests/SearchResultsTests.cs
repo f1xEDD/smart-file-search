@@ -252,7 +252,13 @@ public sealed partial class SearchResultsTests(HeadlessFixture fixture, ITestOut
             vm.SelectedDocument = vm.VisibleDocuments.Single(row => row.Name == "second.txt");
             var sidebar = Find<StackPanel>(window, "RecentSearches");
             var recent = await Dispatcher.UIThread.InvokeAsync(() => sidebar.GetVisualDescendants().OfType<Button>()
-                .Single(button => button.DataContext is QueryHistoryItem { Query: "typed phrase" }), DispatcherPriority.Background);
+                .Single(button => button.DataContext is RecentQueryRow { Item.Query: "typed phrase" }), DispatcherPriority.Background);
+            var smart = sidebar.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.DataContext is RecentQueryRow { Item.Query: "first phrase" });
+            Assert.Equal("first.txt", ToolTip.GetTip(recent));
+            Assert.Equal("first.txt", ToolTip.GetTip(smart));
+            Assert.Contains(recent.GetVisualDescendants().OfType<TextBlock>(), tag => tag.IsVisible && tag.Text == "Exact");
+            Assert.DoesNotContain(smart.GetVisualDescendants().OfType<TextBlock>(), tag => tag.IsVisible && tag.Text == "Exact");
             Click(window, recent);
             await vm.FinishPendingWorkAsync();
             Assert.Equal("typed phrase", vm.QueryText);
@@ -598,10 +604,12 @@ public sealed partial class SearchResultsTests(HeadlessFixture fixture, ITestOut
         await fixture.RunInWindowAsync(host, test, cancellationToken: Token);
     }
 
-    private static IHost CreateHost(TestData data, TestDocumentService source, FakeSearch search, TimeProvider? clock = null) =>
+    private static IHost CreateHost(TestData data, TestDocumentService source, FakeSearch search, TimeProvider? clock = null,
+        Action<IServiceCollection>? configure = null) =>
         DesktopHost.Build(new(data.Path), services =>
         {
             services.AddSingleton<IDocumentService>(source);
+            services.AddSingleton<IFragmentService>(new PreviewReader());
             services.AddSingleton<ISearchService>(provider =>
             {
                 search.History = provider.GetRequiredService<IQueryHistory>();
@@ -611,6 +619,7 @@ public sealed partial class SearchResultsTests(HeadlessFixture fixture, ITestOut
             {
                 services.AddSingleton(clock);
             }
+            configure?.Invoke(services);
         });
 
     private static async Task<TestDocumentService> CreateSourceAsync(TestData data, params string[] names)
