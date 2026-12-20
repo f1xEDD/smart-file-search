@@ -28,6 +28,7 @@
 - **2026-12-13: T16 ЗАКРЫТ** — PR #15 слит. CI: UI-тесты и замеры скорости — отдельными шагами (ADR §71). Пауза Codex на 80 % снята пользователем. Черновик T17 (ADR §72–77 после перенумерации) — в scratchpad сессии; T17 — только по разрешению.
 - **2026-12-17: T17 (поиск и результаты в UI) начат по разрешению пользователя.** ADR §72–§77, пакет `docs/handoff/T17-task.md`, ветка `feature/t17-search-results`; исполнитель Codex, ревью opus.
 - **2026-12-20: T17 ЗАКРЫТ** — принят после correction 1; STATE обновлён в ветке до слияния, чтобы не тратить отдельный CI-прогон на main (лимит GitHub Actions на исходе). Следующее: T13, T18–T20 — только по разрешению пользователя. Открытые вопросы: подсветка совпадения в заголовке, веса понятий (T19), словарь предметной области.
+- **2026-12-20: T18 (предпросмотр, соседи, копирование, исходник, материалы G4) начат по разрешению пользователя.** Приоритет пользователя: сначала закончить фронт, T13 — последним. ADR §78–§84, пакет `docs/handoff/T18-task.md`, ветка `feature/t18-preview`. Ночной CI отключён (экономия минут Actions).
 
 
 - worktree-изоляция и PR-watch работают. `pull_request_merge` не видит remote — merge через `gh pr merge`.
@@ -57,7 +58,8 @@
 | T15 | принят (ACCEPT WITH MINOR FIXES, correction 2 применена, ADR §54–62); 835 tests (Desktop 21), Release 0 warnings, eval байт-в-байт с main; PR #14 слит (main ab70770). Стекло проверено только на Windows 11 (Mica); macOS/Linux — при G4 | merged | |
 | T16 | принят (ACCEPT WITH MINOR FIXES, correction 1 применена, ADR §63–71); 858 tests (Desktop 41), Release 0 warnings, eval байт-в-байт с main; CI разделён на шаги (Unit+Integration → Desktop → SearchQuality, ADR §71); PR #15 слит | merged | |
 | T17 | принят (ACCEPT WITH MINOR FIXES, correction 1 применена, ADR §72–§77); 892 tests (Desktop 73), Release 0 warnings, eval байт-в-байт с main; подсветка при совпадении только в заголовке — открытый вопрос (Search, вне T17) | feature/t17-search-results | ADR §72–§77 |
-| T13, T18–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
+| T18 | in progress (Codex) | feature/t18-preview | ADR §78–§84 |
+| T13, T19–T20 | not started — каждый этап только по отдельному разрешению пользователя | — | |
 
 ## Правила, которые нельзя терять
 
