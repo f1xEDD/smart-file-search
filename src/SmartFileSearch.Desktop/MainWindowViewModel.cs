@@ -92,6 +92,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public string FiftyLabel => 50.ToString(Text.Culture);
     public bool ShowHistory => IsReady && HistoryEnabled;
     public IReadOnlyList<QueryHistoryItem> RecentQueries => _recentQueries;
+    public IReadOnlyList<RecentQueryRow> RecentQueryRows => _recentQueries.Select(item => new RecentQueryRow(item,
+        item.Mode == SearchMode.Exact ? Text["Exact"] : null,
+        _documents.FirstOrDefault(document => document.Document.DocumentId == item.DocumentId)?.Document.FileName
+            ?? Text["SearchDocumentMissing"])).ToArray();
     public bool NoRecentQueries => _recentQueries.IsEmpty;
     public bool NoDictionaries => Dictionaries.Count == 0;
     public IReadOnlyList<SettingsRow> Dictionaries { get; private set; } = [];
@@ -267,6 +271,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OpenDictionariesCommand.Cancel();
         RequestDocumentCancellation();
         CancelSearch();
+        CancelPreview();
+        CopyPreviewCommand.Cancel();
+        OpenSourceCommand.Cancel();
     }
 
     public async Task FinishPendingWorkAsync()
@@ -278,10 +285,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _documentWork,
             _searchWork,
             _historyWork,
+            CopyPreviewCommand.ExecutionTask ?? Task.CompletedTask,
+            OpenSourceCommand.ExecutionTask ?? Task.CompletedTask,
             _pendingSave);
 
-        // A successful search can queue a history write before it completes.
-        await _historyWork;
+        // A search can update the result selection before it completes.
+        await Task.WhenAll(_historyWork, _previewWork);
     }
 
     partial void OnFilterChanged(string value) => RefreshDocuments();
@@ -436,6 +445,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         RefreshDocumentPage();
         OnPropertyChanged(nameof(NoVisibleDocuments));
         OnPropertyChanged(nameof(EmptyDocumentsText));
+        OnPropertyChanged(nameof(RecentQueryRows));
     }
 
     private void OnPageNavigated()
@@ -459,3 +469,5 @@ public sealed partial class MainWindowViewModel : ObservableObject
 }
 
 public sealed record SettingsRow(string Label, string Detail);
+
+public sealed record RecentQueryRow(QueryHistoryItem Item, string? ExactLabel, string DocumentName);

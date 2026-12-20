@@ -60,7 +60,7 @@ public sealed partial class MainWindowViewModel
     public string SearchModeNote => Text[SearchSmart ? "SmartModeNote" : "ExactModeNote"];
     public bool ShowSourceMissing => OpenDocument?.Item is { SourceExists: false };
     public bool ShowPreviewPrompt => SelectedResult is null;
-    public bool HasResults => Results.Count > 0;
+    public bool HasResults => Results.Count > 0 && _searchOutcome?.Status != SearchStatus.IndexNotReady;
     public string? ResultsSummary => _searchOutcome?.Response is { } response && HasResults
         ? Text.Format(ResultsCountKey(Results.Count), Results.Count, response.Diagnostics.Total.TotalMilliseconds)
         : null;
@@ -145,6 +145,8 @@ public sealed partial class MainWindowViewModel
                 RecordQuery(documentId, query);
             }
         }
+
+        SetPreview(null);
     }
 
     [RelayCommand]
@@ -405,6 +407,7 @@ public sealed partial class MainWindowViewModel
     {
         _recentQueries = [.. history.Take(8)];
         OnPropertyChanged(nameof(RecentQueries));
+        OnPropertyChanged(nameof(RecentQueryRows));
         OnPropertyChanged(nameof(NoRecentQueries));
     }
 
@@ -419,6 +422,7 @@ public sealed partial class MainWindowViewModel
     {
         if (_searchDocumentId != _openDocumentId)
         {
+            _sourceOpenErrorDocument = null;
             _searchDocumentId = _openDocumentId;
             _mode = _settings.DefaultMode;
             _sensitivity = _settings.DefaultSensitivity;
@@ -453,6 +457,7 @@ public sealed partial class MainWindowViewModel
             row.Localize(Text);
         }
 
+        NotifyPreviewPresentation();
         NotifySearchOptions();
         NotifySearchPresentation();
     }
@@ -478,6 +483,9 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowDocumentDetails));
         OnPropertyChanged(nameof(ShowSearchPrompt));
         OnPropertyChanged(nameof(ShowSourceMissing));
+        OnPropertyChanged(nameof(ShowSourceOpenError));
+        OnPropertyChanged(nameof(OpenSourceToolTip));
+        OpenSourceCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasResults));
         OnPropertyChanged(nameof(ResultsSummary));
         OnPropertyChanged(nameof(SearchNotices));

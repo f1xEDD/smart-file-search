@@ -36,6 +36,9 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="FontSize" Value="12" />
         </Style>
+        <Style Selector="TextBlock.documentText.muted">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        </Style>
         <Style Selector="Border.searchBanner">
             <Setter Property="Background" Value="{DynamicResource GroupedBg}" />
             <Setter Property="CornerRadius" Value="8" />
@@ -150,17 +153,68 @@
                 </ScrollViewer>
             </Grid>
             <Border x:Name="PreviewColumn" Grid.Column="1" BorderBrush="{DynamicResource Hair}" BorderThickness="1,0,0,0">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="22,14" Spacing="10" AutomationProperties.Name="{Binding Text[SearchPreview]}">
-                        <TextBlock Classes="section" Text="{Binding Text[SearchPreview]}" />
-                        <TextBlock Classes="muted contentWrap" Text="{Binding Text[SearchPreviewPrompt]}"
-                                   IsVisible="{Binding ShowPreviewPrompt}" />
-                        <TextBlock Classes="muted contentWrap" Text="{Binding SelectedResult.Location, FallbackValue={x:Null}}" />
-                        <desktop:HighlightedText x:Name="PreviewText" Classes="documentText contentWrap"
-                                                 Result="{Binding SelectedResult.Result, FallbackValue={x:Null}}"
-                                                 MarkBrush="{DynamicResource Mark}" MarkInkBrush="{DynamicResource MarkInk}" />
+                <Grid RowDefinitions="Auto,*" AutomationProperties.Name="{Binding Text[SearchPreview]}">
+                    <StackPanel Margin="22,8" Spacing="5">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="section" Text="{Binding Text[SearchPreview]}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
+                                        IsVisible="{Binding !ShowPreviewPrompt}">
+                                <Button x:Name="PreviousFragment" Classes="shellButton" Content="‹"
+                                        Command="{Binding StepPreviousCommand}" ToolTip.Tip="{Binding Text[PreviewPrevious]}"
+                                        AutomationProperties.Name="{Binding Text[PreviewPrevious]}" />
+                                <Button x:Name="NextFragment" Classes="shellButton" Content="›"
+                                        Command="{Binding StepNextCommand}" ToolTip.Tip="{Binding Text[PreviewNext]}"
+                                        AutomationProperties.Name="{Binding Text[PreviewNext]}" />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel ItemSpacing="8" LineSpacing="4" IsVisible="{Binding !ShowPreviewPrompt}">
+                            <Button x:Name="CopyPreview" Classes="shellButton" Content="{Binding Text[PreviewCopy]}"
+                                    Command="{Binding CopyPreviewCommand}" />
+                            <TextBlock x:Name="CopiedConfirmation" Classes="muted" VerticalAlignment="Center"
+                                       Text="{Binding Text[PreviewCopied]}" IsVisible="{Binding PreviewCopied}" />
+                            <Border x:Name="OpenSourceTarget" Background="Transparent" ToolTip.Tip="{Binding OpenSourceToolTip}">
+                                <Button x:Name="OpenSource" Classes="shellButton" Content="{Binding Text[PreviewOpenSource]}"
+                                        Command="{Binding OpenSourceCommand}" />
+                            </Border>
+                            <Button x:Name="BackToResult" Classes="shellButton" Content="{Binding Text[PreviewBack]}"
+                                    IsVisible="{Binding CanReturnToResult}" Command="{Binding BackToResultCommand}" />
+                        </WrapPanel>
                     </StackPanel>
-                </ScrollViewer>
+                    <ScrollViewer x:Name="PreviewScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="PreviewContent" Margin="22,0" Spacing="12">
+                            <TextBlock Classes="muted contentWrap" Margin="0,6,0,14" Text="{Binding Text[SearchPreviewPrompt]}"
+                                       IsVisible="{Binding ShowPreviewPrompt}" />
+                            <StackPanel x:Name="PreviousPassage" Spacing="4" Margin="0,6,0,0"
+                                        IsVisible="{Binding PreviousPreview, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Classes="section muted contentWrap"
+                                           Text="{Binding PreviousPreview.Location, FallbackValue={x:Null}}" />
+                                <TextBlock Classes="documentText muted contentWrap"
+                                           Text="{Binding PreviousPreview.Text, FallbackValue={x:Null}}" />
+                            </StackPanel>
+                            <!-- Keep enough scroll extent to align even a short final passage to the top. -->
+                            <StackPanel MinHeight="{Binding #PreviewScroll.Viewport.Height}" Spacing="12"
+                                        IsVisible="{Binding !ShowPreviewPrompt}">
+                                <StackPanel x:Name="MainPassage" Spacing="4" Margin="0,6,0,0">
+                                    <TextBlock Classes="section contentWrap" Text="{Binding PreviewLocation}" />
+                                    <desktop:HighlightedText x:Name="PreviewText" Classes="documentText contentWrap"
+                                                             IsVisible="{Binding !CanReturnToResult}"
+                                                             Result="{Binding SelectedResult.Result, FallbackValue={x:Null}}"
+                                                             MarkBrush="{DynamicResource Mark}" MarkInkBrush="{DynamicResource MarkInk}" />
+                                    <TextBlock x:Name="SteppedText" Classes="documentText contentWrap"
+                                               IsVisible="{Binding CanReturnToResult}"
+                                               Text="{Binding SteppedPreview.Text, FallbackValue={x:Null}}" />
+                                </StackPanel>
+                                <StackPanel x:Name="NextPassage" Spacing="4" Margin="0,0,0,14"
+                                            IsVisible="{Binding NextPreview, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock Classes="section muted contentWrap"
+                                               Text="{Binding NextPreview.Location, FallbackValue={x:Null}}" />
+                                    <TextBlock Classes="documentText muted contentWrap"
+                                               Text="{Binding NextPreview.Text, FallbackValue={x:Null}}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
             </Border>
         </Grid>
     </Grid>

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using System.Windows.Input;
 
 namespace SmartFileSearch.Desktop;
 
@@ -23,7 +24,7 @@ public sealed partial class MainWindow : Window
 
     internal void Connect(MainWindowViewModel viewModel)
     {
-        viewModel.AttachPickerOwner(this);
+        viewModel.AttachWindow(this);
         var modifier = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.OemComma, modifier), Command = viewModel.OpenSettingsCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.O, modifier), Command = viewModel.ChooseFileCommand });
@@ -59,6 +60,11 @@ public sealed partial class MainWindow : Window
             if (args.PropertyName == nameof(viewModel.SelectedResult) && viewModel.SelectedResult is { } result)
             {
                 results.KeepResultVisible(result);
+            }
+
+            if (args.PropertyName == nameof(viewModel.PreviewLocation))
+            {
+                results.AlignPreviewToTop();
             }
 
             if (args.PropertyName == nameof(viewModel.HasDocumentConfirmation))
@@ -102,6 +108,24 @@ public sealed partial class MainWindow : Window
                 viewModel.EscapeCommand.Execute(null);
                 args.Handled = true;
             }
+            else if (args.KeyModifiers == KeyModifiers.Alt && FocusManager?.GetFocusedElement() is not TextBox)
+            {
+                args.Handled = ExecuteShortcut(args.Key switch
+                {
+                    Key.Left => viewModel.StepPreviousCommand,
+                    Key.Right => viewModel.StepNextCommand,
+                    _ => null
+                });
+            }
+            else if (args.KeyModifiers == (modifier | KeyModifiers.Shift))
+            {
+                args.Handled = ExecuteShortcut(args.Key switch
+                {
+                    Key.C => viewModel.CopyPreviewCommand,
+                    Key.O => viewModel.OpenSourceCommand,
+                    _ => null
+                });
+            }
             else if (args.KeyModifiers == modifier)
             {
                 switch (args.Key)
@@ -131,6 +155,17 @@ public sealed partial class MainWindow : Window
                 viewModel.MoveResult(args.Key == Key.Down ? 1 : -1);
                 args.Handled = true;
             }
+        }
+
+        static bool ExecuteShortcut(ICommand? command)
+        {
+            if (command?.CanExecute(null) != true)
+            {
+                return false;
+            }
+
+            command.Execute(null);
+            return true;
         }
 
         void OnDragOver(object? sender, DragEventArgs args)

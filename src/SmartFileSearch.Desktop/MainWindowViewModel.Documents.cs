@@ -25,7 +25,7 @@ public sealed partial class MainWindowViewModel
     private CancellationToken _documentToken;
     private Task _documentWork = Task.CompletedTask;
     private Task _documentCancelTask = Task.CompletedTask;
-    private TopLevel? _pickerOwner;
+    private TopLevel? _windowOwner;
     private DocumentRow? _indexingRow;
     private LatestProgress? _latestProgress;
     private long _indexingStarted;
@@ -60,20 +60,25 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty]
     public partial bool IsDraggingFiles { get; internal set; }
 
-    internal void AttachPickerOwner(TopLevel owner) => _pickerOwner = owner;
+    internal void AttachWindow(TopLevel owner)
+    {
+        _windowOwner = owner;
+        OpenSourceCommand.NotifyCanExecuteChanged();
+        CopyPreviewCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand(CanExecute = nameof(IsReady), AllowConcurrentExecutions = true)]
     private Task ChooseFileAsync() => HasDocumentConfirmation ? Task.CompletedTask : StartDocumentWork(ChooseAndOpenAsync);
 
     private async Task ChooseAndOpenAsync(CancellationToken cancellationToken)
     {
-        if (_pickerOwner is null)
+        if (_windowOwner is null)
         {
             return;
         }
 
         var picker = _services.GetRequiredService<IDocumentFilePicker>();
-        string? path = await picker.PickAsync(_pickerOwner, Text, cancellationToken);
+        string? path = await picker.PickAsync(_windowOwner, Text, cancellationToken);
         if (path is not null)
         {
             await OpenPathAsync(path, force: false, cancellationToken);

@@ -19,8 +19,12 @@
         </Style>
     </UserControl.Styles>
 
-    <Panel>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !ShowSearchResults}">
+    <Grid RowDefinitions="Auto,*">
+    <Border IsVisible="{Binding ShowSourceOpenError}" Margin="22,10,22,0" Padding="12,8"
+            Background="{DynamicResource GroupedBg}" CornerRadius="8">
+        <TextBlock x:Name="SourceOpenError" Classes="warning contentWrap" Text="{Binding Text[PreviewSourceOpenFailed]}" />
+    </Border>
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !ShowSearchResults}">
         <StackPanel MaxWidth="720" Margin="32,38" Spacing="22">
             <Border x:Name="DocumentNotice" IsVisible="{Binding HasDocumentNotice}" Background="{DynamicResource GroupedBg}"
                     CornerRadius="12" Padding="18">
@@ -125,6 +129,6 @@
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
-    <desktop:SearchResultsView x:Name="SearchResults" IsVisible="{Binding ShowSearchResults}" />
-    </Panel>
+    <desktop:SearchResultsView Grid.Row="1" x:Name="SearchResults" IsVisible="{Binding ShowSearchResults}" />
+    </Grid>
 </UserControl>

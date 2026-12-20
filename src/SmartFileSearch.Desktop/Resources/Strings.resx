@@ -159,6 +159,15 @@
   <data name="StaleBanner" xml:space="preserve"><value>The document has changed.</value></data>
   <data name="UnfinishedIndexingBanner" xml:space="preserve"><value>Indexing did not finish</value></data>
   <data name="SourceMissingBanner" xml:space="preserve"><value>The source file is unavailable.</value></data>
+  <data name="PreviewPrevious" xml:space="preserve"><value>Previous fragment</value></data>
+  <data name="PreviewNext" xml:space="preserve"><value>Next fragment</value></data>
+  <data name="PreviewBack" xml:space="preserve"><value>Back to result</value></data>
+  <data name="PreviewCopy" xml:space="preserve"><value>Copy</value></data>
+  <data name="PreviewCopied" xml:space="preserve"><value>Copied</value></data>
+  <data name="PreviewCopyFailed" xml:space="preserve"><value>Couldn’t copy the fragment to the clipboard.</value></data>
+  <data name="PreviewOpenSource" xml:space="preserve"><value>Open source</value></data>
+  <data name="PreviewSourceUnavailable" xml:space="preserve"><value>Source unavailable</value></data>
+  <data name="PreviewSourceOpenFailed" xml:space="preserve"><value>Couldn’t open the source file in the system app.</value></data>
   <data name="DropSeveralTitle" xml:space="preserve"><value>Drop one file</value></data>
   <data name="DropSeveralText" xml:space="preserve"><value>Open one document at a time.</value></data>
   <data name="AlreadyIndexingTitle" xml:space="preserve"><value>A document is already being indexed</value></data>

@@ -159,6 +159,15 @@
   <data name="StaleBanner" xml:space="preserve"><value>Документ изменился.</value></data>
   <data name="UnfinishedIndexingBanner" xml:space="preserve"><value>Индексация не завершена</value></data>
   <data name="SourceMissingBanner" xml:space="preserve"><value>Исходник недоступен.</value></data>
+  <data name="PreviewPrevious" xml:space="preserve"><value>Предыдущий фрагмент</value></data>
+  <data name="PreviewNext" xml:space="preserve"><value>Следующий фрагмент</value></data>
+  <data name="PreviewBack" xml:space="preserve"><value>Вернуться к результату</value></data>
+  <data name="PreviewCopy" xml:space="preserve"><value>Копировать</value></data>
+  <data name="PreviewCopied" xml:space="preserve"><value>Скопировано</value></data>
+  <data name="PreviewCopyFailed" xml:space="preserve"><value>Не удалось скопировать фрагмент в буфер обмена.</value></data>
+  <data name="PreviewOpenSource" xml:space="preserve"><value>Открыть исходник</value></data>
+  <data name="PreviewSourceUnavailable" xml:space="preserve"><value>Исходник недоступен</value></data>
+  <data name="PreviewSourceOpenFailed" xml:space="preserve"><value>Не удалось открыть исходный файл в системном приложении.</value></data>
   <data name="DropSeveralTitle" xml:space="preserve"><value>Перетащите один файл</value></data>
   <data name="DropSeveralText" xml:space="preserve"><value>Открывайте по одному документу.</value></data>
   <data name="AlreadyIndexingTitle" xml:space="preserve"><value>Документ уже индексируется</value></data>

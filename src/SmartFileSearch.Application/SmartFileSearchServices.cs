@@ -65,6 +65,7 @@ public static class SmartFileSearchServices
         services.AddSingleton<DocumentIndexingService>();
         services.AddSingleton<IIndexingService>(provider => provider.GetRequiredService<DocumentIndexingService>());
         services.AddSingleton<ISearchService, SearchService>();
+        services.AddSingleton<IFragmentService, FragmentService>();
         services.AddSingleton<IDocumentService, DocumentService>();
         services.AddSingleton<IAppInitializer, AppInitializer>();
         return services;

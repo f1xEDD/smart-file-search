@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using SmartFileSearch.Core.Extraction;
 using SmartFileSearch.Core.Search;
 using SmartFileSearch.Desktop.Resources;
 using FileFormat = SmartFileSearch.Core.Documents.DocumentFormat;
@@ -53,7 +54,7 @@ public sealed partial class ResultRow : ObservableObject
     {
         Labels = text;
         Tier = text["SearchTier" + Result.RelevanceTier];
-        Location = FormatLocation(Result, _format, text);
+        Location = FormatLocation(Result.Location, Result.SectionPath, _format, text);
 
         var explanation = Result.Explanation;
         double maximum = explanation.ConceptMatches.IsEmpty ? 0 : explanation.ConceptMatches.Max(match => match.Contribution);
@@ -83,10 +84,9 @@ public sealed partial class ResultRow : ObservableObject
             : contribution >= maximum * (2d / 3d) ? "SearchContributionHigh"
             : contribution >= maximum / 3d ? "SearchContributionMedium" : "SearchContributionLow";
 
-    private static string FormatLocation(SearchResult result, FileFormat format, LocalizedText text)
+    internal static string FormatLocation(SourceLocation location, SectionPath sectionPath, FileFormat format, LocalizedText text)
     {
-        var location = result.Location;
-        var headings = result.SectionPath.Headings;
+        var headings = sectionPath.Headings;
         string? heading = headings.IsEmpty ? null : format switch
         {
             FileFormat.Docx => string.Join(" › ", headings),
