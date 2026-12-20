@@ -19,7 +19,8 @@
         </Style>
     </UserControl.Styles>
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Panel>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !ShowSearchResults}">
         <StackPanel MaxWidth="720" Margin="32,38" Spacing="22">
             <Border x:Name="DocumentNotice" IsVisible="{Binding HasDocumentNotice}" Background="{DynamicResource GroupedBg}"
                     CornerRadius="12" Padding="18">
@@ -80,7 +81,7 @@
                 </StackPanel>
             </StackPanel>
 
-            <StackPanel x:Name="DocumentCard" IsVisible="{Binding ShowCard}" Spacing="16">
+            <StackPanel x:Name="DocumentCard" IsVisible="{Binding ShowDocumentDetails}" Spacing="16">
                 <Grid ColumnDefinitions="44,*" ColumnSpacing="14">
                     <Border Classes="avatar" Classes.pdf="{Binding OpenDocument.IsPdf, FallbackValue=False}"
                             Classes.docx="{Binding OpenDocument.IsDocx, FallbackValue=False}"
@@ -93,6 +94,7 @@
                                ToolTip.Tip="{Binding OpenDocument.Name}" VerticalAlignment="Center" />
                 </Grid>
                 <TextBlock Text="{Binding Card.Path}" Classes="mono muted ellipsize" ToolTip.Tip="{Binding Card.Path}" />
+                <TextBlock Text="{Binding Text[SearchPrompt]}" Classes="muted contentWrap" IsVisible="{Binding ShowSearchPrompt}" />
                 <Border Background="{DynamicResource GroupedBg}" CornerRadius="10" Padding="14"
                         IsVisible="{Binding Card.Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <StackPanel Spacing="8">
@@ -123,4 +125,6 @@
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
+    <desktop:SearchResultsView x:Name="SearchResults" IsVisible="{Binding ShowSearchResults}" />
+    </Panel>
 </UserControl>

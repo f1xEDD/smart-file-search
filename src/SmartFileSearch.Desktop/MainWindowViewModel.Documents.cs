@@ -158,7 +158,7 @@ public sealed partial class MainWindowViewModel
     [RelayCommand(CanExecute = nameof(CanCancelIndexing))]
     private void CancelIndexing() => RequestDocumentCancellation();
 
-    private bool CanEscape() => HasDocumentConfirmation || ShowSettings || CanCancelIndexing;
+    private bool CanEscape() => HasDocumentConfirmation || ShowSettings || CanCancelIndexing || CanClearQuery;
 
     [RelayCommand(CanExecute = nameof(CanEscape))]
     private void Escape()
@@ -174,6 +174,10 @@ public sealed partial class MainWindowViewModel
         else if (CanCancelIndexing)
         {
             CancelIndexing();
+        }
+        else if (CanClearQuery)
+        {
+            ClearQuery();
         }
     }
 
@@ -479,6 +483,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(OpenDocument));
         Card = OpenDocument?.Item is { } item ? CreateCard(item) : null;
         OnPropertyChanged(nameof(ShowCard));
+        RefreshSearchDocument();
         NotifyDocumentCommands();
     }
 
@@ -500,7 +505,7 @@ public sealed partial class MainWindowViewModel
 
         details.Add(new(Text["DocumentState"], Text[document.IndexState == IndexState.Ready ? "StateReady" :
             document.IndexState == IndexState.None ? "NotIndexed" : document.IndexState.ToString()]));
-        string? stateWarning = !item.SourceExists ? Text["SourceMissingBanner"] : document.IndexState switch
+        string? stateWarning = document.IndexState switch
         {
             IndexState.Stale => Text["StaleBanner"],
             IndexState.Failed when !_failedOpens.ContainsKey(document.DocumentId) => Text["UnfinishedIndexingBanner"],
@@ -508,9 +513,10 @@ public sealed partial class MainWindowViewModel
         };
         string? extractionWarning = _warnings.TryGetValue(document.DocumentId, out var stored) && stored.Hash == document.ContentSha256
             ? DocumentPresentation.FormatWarnings(stored.Warnings, Text) : null;
-        string? warning = stateWarning is not null && extractionWarning is not null
-            ? stateWarning + Environment.NewLine + extractionWarning : stateWarning ?? extractionWarning;
-        return new(document.FilePath, details, warning, item.SourceExists && document.IndexState != IndexState.Building,
+        var warnings = new[] { stateWarning, item.SourceExists ? null : Text["SourceMissingBanner"], extractionWarning }.OfType<string>();
+        string warning = string.Join(Environment.NewLine, warnings);
+        return new(document.FilePath, details, warning.Length == 0 ? null : warning,
+            item.SourceExists && document.IndexState != IndexState.Building,
             item.SourceExists && document.IndexState is IndexState.Stale or IndexState.Failed && stateWarning is not null);
 
         void AddMetadata(string key, string? value)

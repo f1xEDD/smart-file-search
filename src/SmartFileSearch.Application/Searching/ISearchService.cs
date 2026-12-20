@@ -12,7 +12,13 @@ public interface ISearchService
 {
     /// <summary>Searches a ready index. A corrupt index is marked Stale and returned as IndexNotReady,
     /// both when corruption is detected and on subsequent calls. Temporary index access failures return IndexUnavailable.</summary>
-    Task<SearchOutcome> SearchAsync(Guid documentId, SearchQuery query, CancellationToken cancellationToken);
+    Task<SearchOutcome> SearchAsync(Guid documentId, SearchQuery query, bool recordHistory,
+        CancellationToken cancellationToken);
+
+    Task<SearchOutcome> SearchAsync(Guid documentId, SearchQuery query, CancellationToken cancellationToken) =>
+        SearchAsync(documentId, query, recordHistory: true, cancellationToken);
+
+    Task RecordHistoryAsync(Guid documentId, SearchQuery query, CancellationToken cancellationToken);
 }
 
 public enum SearchStatus { Succeeded, DocumentNotFound, IndexNotReady, IndexUnavailable, Cancelled }
@@ -41,12 +47,13 @@ internal sealed class SearchService : ISearchService, IDisposable
 
     public void Dispose() => _settings.Changed -= OnSettingsChanged;
 
-    public async Task<SearchOutcome> SearchAsync(Guid documentId, SearchQuery query, CancellationToken cancellationToken)
+    public async Task<SearchOutcome> SearchAsync(Guid documentId, SearchQuery query, bool recordHistory,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         try
         {
-            return await Task.Run(() => SearchCoreAsync(documentId, query, cancellationToken), cancellationToken)
+            return await Task.Run(() => SearchCoreAsync(documentId, query, recordHistory, cancellationToken), cancellationToken)
                 .WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -55,7 +62,8 @@ internal sealed class SearchService : ISearchService, IDisposable
         }
     }
 
-    private async Task<SearchOutcome> SearchCoreAsync(Guid documentId, SearchQuery query, CancellationToken cancellationToken)
+    private async Task<SearchOutcome> SearchCoreAsync(Guid documentId, SearchQuery query, bool recordHistory,
+        CancellationToken cancellationToken)
     {
         var document = await _library.GetAsync(documentId, cancellationToken).ConfigureAwait(false);
         if (document is null)
@@ -85,28 +93,39 @@ internal sealed class SearchService : ISearchService, IDisposable
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var outcome = new SearchOutcome(SearchStatus.Succeeded, response, document);
-        if (!string.IsNullOrWhiteSpace(query.Text))
+        if (recordHistory)
         {
-            try
-            {
-                if ((await GetSettingsAsync(cancellationToken).ConfigureAwait(false)).HistoryEnabled)
-                {
-                    await _history.AddAsync(new QueryHistoryItem(query.Text, query.Mode, documentId, DateTimeOffset.UtcNow),
-                        cancellationToken).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                Trace.TraceWarning("Could not record search history: {0}", exception.Message);
-            }
+            await RecordHistoryAsync(documentId, query, cancellationToken).ConfigureAwait(false);
         }
 
-        return outcome;
+        return new SearchOutcome(SearchStatus.Succeeded, response, document);
+    }
+
+    public async Task RecordHistoryAsync(Guid documentId, SearchQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (string.IsNullOrWhiteSpace(query.Text))
+        {
+            return;
+        }
+
+        try
+        {
+            if ((await GetSettingsAsync(cancellationToken).ConfigureAwait(false)).HistoryEnabled)
+            {
+                // The history store coalesces consecutive duplicates in the write transaction.
+                await _history.AddAsync(new QueryHistoryItem(query.Text, query.Mode, documentId, DateTimeOffset.UtcNow),
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            Trace.TraceWarning("Could not record search history: {0}", exception.Message);
+        }
     }
 
     private async Task<AppSettings> GetSettingsAsync(CancellationToken cancellationToken)

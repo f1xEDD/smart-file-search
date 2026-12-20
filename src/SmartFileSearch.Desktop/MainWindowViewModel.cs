@@ -21,7 +21,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IFolderLauncher _folderLauncher;
     private readonly TimeProvider _clock;
     private ImmutableArray<DocumentListItem> _documents = [];
-    private ImmutableArray<string> _recentQueries = [];
+    private ImmutableArray<QueryHistoryItem> _recentQueries = [];
     private DictionaryReport? _dictionaryReport;
     private AppSettings _settings = new();
     private Guid? _openDocumentId;
@@ -91,7 +91,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public string TwentyLabel => 20.ToString(Text.Culture);
     public string FiftyLabel => 50.ToString(Text.Culture);
     public bool ShowHistory => IsReady && HistoryEnabled;
-    public IReadOnlyList<string> RecentQueries => _recentQueries;
+    public IReadOnlyList<QueryHistoryItem> RecentQueries => _recentQueries;
     public bool NoRecentQueries => _recentQueries.IsEmpty;
     public bool NoDictionaries => Dictionaries.Count == 0;
     public IReadOnlyList<SettingsRow> Dictionaries { get; private set; } = [];
@@ -154,14 +154,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 return (settings, documents, history, dictionaries);
             }, cancellationToken);
             _documents = data.documents;
-            _recentQueries = [.. data.history.Take(8).Select(item => item.Query)];
+            SetRecentQueries(data.history);
             _dictionaryReport = data.dictionaries;
             _settings = data.settings;
             RefreshSettings();
             IsReady = true;
             OnPropertyChanged(nameof(NoVisibleDocuments));
-            OnPropertyChanged(nameof(RecentQueries));
-            OnPropertyChanged(nameof(NoRecentQueries));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -248,12 +246,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         ConfirmingClear = false;
+        await _historyWork;
         await RunOperationAsync(async token =>
         {
             await Task.Run(() => _services.GetRequiredService<IQueryHistory>().ClearAsync(token), token);
-            _recentQueries = [];
-            OnPropertyChanged(nameof(RecentQueries));
-            OnPropertyChanged(nameof(NoRecentQueries));
+            SetRecentQueries([]);
+            _recordedQuery = null;
         }, "ClearFailed", cancellationToken);
     }
 
@@ -268,14 +266,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ClearHistoryCommand.Cancel();
         OpenDictionariesCommand.Cancel();
         RequestDocumentCancellation();
+        CancelSearch();
     }
 
-    public Task FinishPendingWorkAsync() => Task.WhenAll(
-        InitializeCommand.ExecutionTask ?? Task.CompletedTask,
-        ClearHistoryCommand.ExecutionTask ?? Task.CompletedTask,
-        OpenDictionariesCommand.ExecutionTask ?? Task.CompletedTask,
-        _documentWork,
-        _pendingSave);
+    public async Task FinishPendingWorkAsync()
+    {
+        await Task.WhenAll(
+            InitializeCommand.ExecutionTask ?? Task.CompletedTask,
+            ClearHistoryCommand.ExecutionTask ?? Task.CompletedTask,
+            OpenDictionariesCommand.ExecutionTask ?? Task.CompletedTask,
+            _documentWork,
+            _searchWork,
+            _historyWork,
+            _pendingSave);
+
+        // A successful search can queue a history write before it completes.
+        await _historyWork;
+    }
 
     partial void OnFilterChanged(string value) => RefreshDocuments();
 
@@ -332,6 +339,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             RefreshDocumentNotice();
             RefreshConfirmation();
             RefreshIndexingDisplay();
+            LocalizeSearchResults();
             OnPropertyChanged(nameof(IsRussian));
             OnPropertyChanged(nameof(IsEnglish));
             OnPropertyChanged(nameof(TenLabel));
@@ -446,7 +454,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedDocument));
         OnPropertyChanged(nameof(ShowProgress));
         OnPropertyChanged(nameof(ShowCard));
-        EscapeCommand.NotifyCanExecuteChanged();
+        NotifySearchPresentation();
     }
 }
 

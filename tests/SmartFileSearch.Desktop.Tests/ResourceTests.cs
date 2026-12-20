@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Resources;
 using Avalonia.Media;
 using Avalonia.Styling;
+using SmartFileSearch.Application.Settings;
 using SmartFileSearch.Desktop.Resources;
 using Xunit;
 
@@ -29,6 +30,12 @@ public sealed class ResourceTests(HeadlessFixture fixture)
                 manager.GetResourceSet(culture, createIfNotExists: true, tryParents: false), exactMatch: false)
             .Cast<DictionaryEntry>().ToDictionary(item => (string)item.Key, item => Assert.IsType<string>(item.Value));
     }
+
+    [Theory]
+    [InlineData(AppLanguage.En, "Search results")]
+    [InlineData(AppLanguage.Ru, "Результаты поиска")]
+    public void ReadResources_SearchResultsList_HasLocalizedAccessibleName(AppLanguage language, string expected) =>
+        Assert.Equal(expected, new LocalizedText(language)["SearchResultsList"]);
 
     [Fact]
     public Task CheckContrast_TextAndBackgroundTokens_ReachWcagAAInBothThemes() => fixture.Session.Dispatch(() =>
@@ -65,6 +72,11 @@ public sealed class ResourceTests(HeadlessFixture fixture)
             Check(theme, "Danger", "GroupedBg", grouped);
             Check(theme, "Danger", "SelSide on Content", Composite(Get("SelSide", theme), content));
             Check(theme, "MarkInk", "Mark on Content", Composite(Get("Mark", theme), content));
+            Check(theme, "MarkInk", "Mark on selected result", Composite(Get("Mark", theme), grouped));
+            var hoveredResult = Composite(Get("SelSide", theme), content);
+            Check(theme, "MarkInk", "Mark on hovered result", Composite(Get("Mark", theme), hoveredResult));
+            Check(theme, "Ink2", "Hovered result", hoveredResult);
+            Check(theme, "Muted", "Hovered result", hoveredResult);
             foreach (var fill in WhiteTextFills)
             {
                 Check(theme, "White", fill, Get(fill, theme));
@@ -83,6 +95,8 @@ public sealed class ResourceTests(HeadlessFixture fixture)
             Check(theme, "Ring", "Side over Desk", Composite(Get("Side", theme), Get("Desk", theme)), 3);
             Check(theme, "Ring", "SideSolid", Get("SideSolid", theme), 3);
             Check(theme, "Ring", "GroupedBg", Get("GroupedBg", theme), 3);
+            Check(theme, "Accent", "Relevance bars on Content", Get("Content", theme), 3);
+            Check(theme, "Accent", "Relevance bars on GroupedBg", Get("GroupedBg", theme), 3);
             Check(theme, "White", "AccentFill", Get("AccentFill", theme), 3);
         }
     }, TestContext.Current.CancellationToken);

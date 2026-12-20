@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:desktop="using:SmartFileSearch.Desktop"
         xmlns:settings="using:SmartFileSearch.Application.Settings"
+        xmlns:history="using:SmartFileSearch.Core.History"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         x:Class="SmartFileSearch.Desktop.MainWindow"
         x:DataType="desktop:MainWindowViewModel"
@@ -136,8 +137,15 @@
                             <ScrollViewer MaxHeight="132" HorizontalScrollBarVisibility="Disabled">
                                 <ItemsControl ItemsSource="{Binding RecentQueries}">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Classes="ellipsize" Text="{Binding}" ToolTip.Tip="{Binding}" Margin="0,3" />
+                                        <DataTemplate x:DataType="history:QueryHistoryItem">
+                                            <Button Classes="shellButton" Margin="0,2" HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Command="{Binding $parent[Window].((desktop:MainWindowViewModel)DataContext).UseRecentQueryCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    IsEnabled="{Binding $parent[Window].((desktop:MainWindowViewModel)DataContext).CanSearch}"
+                                                    ToolTip.Tip="{Binding Query}">
+                                                <TextBlock Classes="ellipsize" Text="{Binding Query}" />
+                                            </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -167,14 +175,11 @@
 
                 <Grid Grid.Column="1" RowDefinitions="Auto,*">
                     <Border x:Name="Toolbar" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="53" Margin="22,0">
-                            <TextBlock x:Name="ToolbarTitle" Classes="ellipsize" Text="{Binding ToolbarTitle}" VerticalAlignment="Center"
-                                       FontSize="16" FontWeight="SemiBold" />
-                            <Border Grid.Column="1" Width="200" MinHeight="32" VerticalAlignment="Center"
-                                    CornerRadius="8" Background="{DynamicResource Field}" IsVisible="{Binding ShowCard}">
-                                <TextBlock Classes="muted" Text="{Binding Text[DocumentSearch]}" VerticalAlignment="Center" Margin="10,0" />
-                            </Border>
-                        </Grid>
+                        <StackPanel>
+                            <TextBlock x:Name="ToolbarTitle" Classes="ellipsize" Text="{Binding ToolbarTitle}"
+                                       FontSize="16" FontWeight="SemiBold" Margin="22,16" />
+                            <desktop:SearchToolbar x:Name="DocumentSearchToolbar" IsVisible="{Binding ShowDocument}" />
+                        </StackPanel>
                     </Border>
                     <Border Grid.Row="1" Background="{DynamicResource Content}">
                         <Grid RowDefinitions="Auto,*">

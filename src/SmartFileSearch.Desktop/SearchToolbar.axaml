@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:desktop="using:SmartFileSearch.Desktop"
+             xmlns:search="using:SmartFileSearch.Core.Search"
+             x:Class="SmartFileSearch.Desktop.SearchToolbar"
+             x:DataType="desktop:MainWindowViewModel">
+    <StackPanel Margin="22,0,22,12" Spacing="8" IsEnabled="{Binding CanSearch}">
+        <Panel>
+            <TextBox x:Name="SearchField" Classes="shellField" Text="{Binding QueryText, Mode=TwoWay}"
+                     Padding="10,6,40,6" PlaceholderText="{Binding Text[DocumentSearch]}"
+                     AutomationProperties.Name="{Binding Text[DocumentSearch]}" />
+            <Button x:Name="ClearSearch" Classes="shellButton" Content="×" FontSize="18" Width="30" Height="28" Padding="0"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="4"
+                    IsVisible="{Binding CanClearQuery}" Command="{Binding ClearQueryCommand}" Click="OnClearClick"
+                    ToolTip.Tip="{Binding Text[SearchClear]}" AutomationProperties.Name="{Binding Text[SearchClear]}" />
+        </Panel>
+        <WrapPanel ItemSpacing="14" LineSpacing="6">
+            <Border Classes="segment">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="SmartMode" Classes="segment" GroupName="SearchMode" Content="{Binding Text[Smart]}"
+                                 IsChecked="{Binding SearchSmart, Mode=OneWay}" Command="{Binding ChangeSearchModeCommand}"
+                                 CommandParameter="{x:Static search:SearchMode.Smart}" />
+                    <RadioButton x:Name="ExactMode" Classes="segment" GroupName="SearchMode" Content="{Binding Text[Exact]}"
+                                 IsChecked="{Binding SearchExact, Mode=OneWay}" Command="{Binding ChangeSearchModeCommand}"
+                                 CommandParameter="{x:Static search:SearchMode.Exact}" />
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="7">
+                <TextBlock Classes="muted" Text="{Binding Text[Sensitivity]}" VerticalAlignment="Center" />
+                <Border Classes="segment">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Classes="segment" GroupName="SearchSensitivity" Content="{Binding Text[Low]}"
+                                     IsChecked="{Binding SearchLow, Mode=OneWay}" Command="{Binding ChangeSearchSensitivityCommand}"
+                                     CommandParameter="{x:Static search:SearchSensitivity.Low}" />
+                        <RadioButton Classes="segment" GroupName="SearchSensitivity" Content="{Binding Text[Medium]}"
+                                     IsChecked="{Binding SearchMedium, Mode=OneWay}" Command="{Binding ChangeSearchSensitivityCommand}"
+                                     CommandParameter="{x:Static search:SearchSensitivity.Medium}" />
+                        <RadioButton Classes="segment" GroupName="SearchSensitivity" Content="{Binding Text[High]}"
+                                     IsChecked="{Binding SearchHigh, Mode=OneWay}" Command="{Binding ChangeSearchSensitivityCommand}"
+                                     CommandParameter="{x:Static search:SearchSensitivity.High}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="7">
+                <TextBlock Classes="muted" Text="{Binding Text[Results]}" VerticalAlignment="Center" />
+                <Border Classes="segment">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Classes="segment" GroupName="SearchCount" Content="{Binding TenLabel}"
+                                     IsChecked="{Binding SearchTen, Mode=OneWay}" Command="{Binding ChangeSearchCountCommand}" CommandParameter="10"
+                                     AutomationProperties.Name="{Binding Text[SearchTenLabel]}" />
+                        <RadioButton Classes="segment" GroupName="SearchCount" Content="{Binding TwentyLabel}"
+                                     IsChecked="{Binding SearchTwenty, Mode=OneWay}" Command="{Binding ChangeSearchCountCommand}" CommandParameter="20"
+                                     AutomationProperties.Name="{Binding Text[SearchTwentyLabel]}" />
+                        <RadioButton Classes="segment" GroupName="SearchCount" Content="{Binding FiftyLabel}"
+                                     IsChecked="{Binding SearchFifty, Mode=OneWay}" Command="{Binding ChangeSearchCountCommand}" CommandParameter="50"
+                                     AutomationProperties.Name="{Binding Text[SearchFiftyLabel]}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </WrapPanel>
+        <TextBlock Text="{Binding SearchModeNote}" Classes="muted contentWrap" />
+    </StackPanel>
+</UserControl>

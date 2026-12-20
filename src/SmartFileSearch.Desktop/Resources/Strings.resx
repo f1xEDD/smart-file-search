@@ -190,4 +190,68 @@
   <data name="SourceUnavailableText" xml:space="preserve"><value>The file may have moved or be in use. Check its location and access permissions, or choose another file.</value></data>
   <data name="IndexStorageFailedTitle" xml:space="preserve"><value>Couldn’t save the index</value></data>
   <data name="IndexStorageFailedText" xml:space="preserve"><value>Check that the data location is writable, then try again.</value></data>
+  <data name="SmartModeNote" xml:space="preserve"><value>Synonyms, typos and word forms</value></data>
+  <data name="ExactModeNote" xml:space="preserve"><value>All words required, word forms only</value></data>
+  <data name="SearchClear" xml:space="preserve"><value>Clear query</value></data>
+  <data name="SearchTenLabel" xml:space="preserve"><value>10 results</value></data>
+  <data name="SearchTwentyLabel" xml:space="preserve"><value>20 results</value></data>
+  <data name="SearchFiftyLabel" xml:space="preserve"><value>50 results</value></data>
+  <data name="Searching" xml:space="preserve"><value>Searching…</value></data>
+  <data name="SearchPrompt" xml:space="preserve"><value>Enter a query…</value></data>
+  <data name="SearchPromptDetail" xml:space="preserve"><value>Try a word or phrase from the document.</value></data>
+  <data name="SearchTruncated" xml:space="preserve"><value>Query shortened to {0} concepts</value></data>
+  <data name="SearchTypo" xml:space="preserve"><value>Spelling correction considered</value></data>
+  <data name="SearchSyntax" xml:space="preserve"><value>Check query syntax. Use paired quotes for phrases and a minus sign directly before a word to exclude it.</value></data>
+  <data name="SearchRecreateIndex" xml:space="preserve"><value>The index needs to be rebuilt</value></data>
+  <data name="SearchRecreateIndexDetail" xml:space="preserve"><value>Reindex this document to resume searching.</value></data>
+  <data name="SearchRecreateIndexSourceMissingDetail" xml:space="preserve"><value>The source file is unavailable. Rebuild the index when the file is available again.</value></data>
+  <data name="SearchUnavailable" xml:space="preserve"><value>The index is temporarily unavailable</value></data>
+  <data name="SearchUnavailableDetail" xml:space="preserve"><value>Try searching again in a moment.</value></data>
+  <data name="SearchDocumentMissing" xml:space="preserve"><value>The document is no longer in the library.</value></data>
+  <data name="SearchDocumentMissingDetail" xml:space="preserve"><value>The document list has been refreshed.</value></data>
+  <data name="SearchCancelled" xml:space="preserve"><value>Search cancelled</value></data>
+  <data name="SearchHistoryFailed" xml:space="preserve"><value>Couldn’t refresh recent searches.</value></data>
+  <data name="SearchNoResults" xml:space="preserve"><value>No relevant fragments found</value></data>
+  <data name="SearchNoResultsDetail" xml:space="preserve"><value>Check spelling, change mode or lower sensitivity.</value></data>
+  <data name="SearchNoResultsLowDetail" xml:space="preserve"><value>Check spelling or change search mode.</value></data>
+  <data name="SearchLowerSensitivity" xml:space="preserve"><value>Lower sensitivity</value></data>
+  <data name="SearchResultOne" xml:space="preserve"><value>{0:N0} fragment · {1:N0} ms</value></data>
+  <data name="SearchResultFew" xml:space="preserve"><value>{0:N0} fragments · {1:N0} ms</value></data>
+  <data name="SearchResultMany" xml:space="preserve"><value>{0:N0} fragments · {1:N0} ms</value></data>
+  <data name="SearchResultsList" xml:space="preserve"><value>Search results</value></data>
+  <data name="SearchTierHigh" xml:space="preserve"><value>High</value></data>
+  <data name="SearchTierMedium" xml:space="preserve"><value>Medium</value></data>
+  <data name="SearchTierLow" xml:space="preserve"><value>Low</value></data>
+  <data name="SearchPage" xml:space="preserve"><value>p. {0:N0}</value></data>
+  <data name="SearchPages" xml:space="preserve"><value>pp. {0:N0}–{1:N0}</value></data>
+  <data name="SearchParagraph" xml:space="preserve"><value>para. {0:N0}</value></data>
+  <data name="SearchLine" xml:space="preserve"><value>line {0:N0}</value></data>
+  <data name="SearchLines" xml:space="preserve"><value>lines {0:N0}–{1:N0}</value></data>
+  <data name="SearchLocationPair" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="SearchLocationUnavailable" xml:space="preserve"><value>Location unavailable</value></data>
+  <data name="SearchExplain" xml:space="preserve"><value>Why it matched</value></data>
+  <data name="SearchCollapseExplanation" xml:space="preserve"><value>Hide explanation</value></data>
+  <data name="SearchExplainQuery" xml:space="preserve"><value>Query</value></data>
+  <data name="SearchExplainText" xml:space="preserve"><value>In text</value></data>
+  <data name="SearchExplainKind" xml:space="preserve"><value>Match type</value></data>
+  <data name="SearchExplainContribution" xml:space="preserve"><value>Contribution</value></data>
+  <data name="SearchMatchExact" xml:space="preserve"><value>Exact</value></data>
+  <data name="SearchMatchMorphological" xml:space="preserve"><value>Word form</value></data>
+  <data name="SearchMatchPhrase" xml:space="preserve"><value>Phrase</value></data>
+  <data name="SearchMatchSynonym" xml:space="preserve"><value>Synonym</value></data>
+  <data name="SearchMatchAbbreviation" xml:space="preserve"><value>Abbreviation</value></data>
+  <data name="SearchMatchTranslation" xml:space="preserve"><value>Translation</value></data>
+  <data name="SearchMatchRelated" xml:space="preserve"><value>Related term</value></data>
+  <data name="SearchMatchTypo" xml:space="preserve"><value>Typo</value></data>
+  <data name="SearchMatchPartial" xml:space="preserve"><value>Partial</value></data>
+  <data name="SearchFeatureProximity" xml:space="preserve"><value>Matches are close together</value></data>
+  <data name="SearchFeatureHeading" xml:space="preserve"><value>Matched a heading</value></data>
+  <data name="SearchFeaturePhrase" xml:space="preserve"><value>Matched a phrase</value></data>
+  <data name="SearchFeatureNegation" xml:space="preserve"><value>Negation considered</value></data>
+  <data name="SearchFeatureTypo" xml:space="preserve"><value>Typo considered</value></data>
+  <data name="SearchPreview" xml:space="preserve"><value>Fragment preview</value></data>
+  <data name="SearchPreviewPrompt" xml:space="preserve"><value>Select a result to see the full fragment and its matches.</value></data>
+  <data name="SearchContributionHigh" xml:space="preserve"><value>High</value></data>
+  <data name="SearchContributionMedium" xml:space="preserve"><value>Medium</value></data>
+  <data name="SearchContributionLow" xml:space="preserve"><value>Low</value></data>
 </root>

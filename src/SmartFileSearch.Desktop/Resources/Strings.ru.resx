@@ -190,4 +190,68 @@
   <data name="SourceUnavailableText" xml:space="preserve"><value>Возможно, файл перемещён или занят. Проверьте его расположение и права доступа или выберите другой файл.</value></data>
   <data name="IndexStorageFailedTitle" xml:space="preserve"><value>Не удалось сохранить индекс</value></data>
   <data name="IndexStorageFailedText" xml:space="preserve"><value>Проверьте доступ на запись в папку данных и повторите попытку.</value></data>
+  <data name="SmartModeNote" xml:space="preserve"><value>Синонимы, опечатки и формы слов</value></data>
+  <data name="ExactModeNote" xml:space="preserve"><value>Все слова обязательны, учитываются только формы слов</value></data>
+  <data name="SearchClear" xml:space="preserve"><value>Очистить запрос</value></data>
+  <data name="SearchTenLabel" xml:space="preserve"><value>10 результатов</value></data>
+  <data name="SearchTwentyLabel" xml:space="preserve"><value>20 результатов</value></data>
+  <data name="SearchFiftyLabel" xml:space="preserve"><value>50 результатов</value></data>
+  <data name="Searching" xml:space="preserve"><value>Поиск…</value></data>
+  <data name="SearchPrompt" xml:space="preserve"><value>Введите запрос…</value></data>
+  <data name="SearchPromptDetail" xml:space="preserve"><value>Попробуйте слово или фразу из документа.</value></data>
+  <data name="SearchTruncated" xml:space="preserve"><value>Запрос сокращён до {0} понятий</value></data>
+  <data name="SearchTypo" xml:space="preserve"><value>Учтена опечатка</value></data>
+  <data name="SearchSyntax" xml:space="preserve"><value>Проверьте синтаксис запроса. Для фразы используйте парные кавычки, для исключения слова — минус прямо перед ним.</value></data>
+  <data name="SearchRecreateIndex" xml:space="preserve"><value>Индекс нужно пересоздать</value></data>
+  <data name="SearchRecreateIndexDetail" xml:space="preserve"><value>Переиндексируйте документ, чтобы возобновить поиск.</value></data>
+  <data name="SearchRecreateIndexSourceMissingDetail" xml:space="preserve"><value>Исходный файл недоступен. Пересоздайте индекс, когда файл снова будет доступен.</value></data>
+  <data name="SearchUnavailable" xml:space="preserve"><value>Индекс временно недоступен</value></data>
+  <data name="SearchUnavailableDetail" xml:space="preserve"><value>Повторите поиск через несколько секунд.</value></data>
+  <data name="SearchDocumentMissing" xml:space="preserve"><value>Документа больше нет в библиотеке.</value></data>
+  <data name="SearchDocumentMissingDetail" xml:space="preserve"><value>Список документов обновлён.</value></data>
+  <data name="SearchCancelled" xml:space="preserve"><value>Поиск отменён</value></data>
+  <data name="SearchHistoryFailed" xml:space="preserve"><value>Не удалось обновить недавние запросы.</value></data>
+  <data name="SearchNoResults" xml:space="preserve"><value>Подходящих фрагментов не найдено</value></data>
+  <data name="SearchNoResultsDetail" xml:space="preserve"><value>Проверьте написание, смените режим или снизьте чувствительность.</value></data>
+  <data name="SearchNoResultsLowDetail" xml:space="preserve"><value>Проверьте написание или смените режим поиска.</value></data>
+  <data name="SearchLowerSensitivity" xml:space="preserve"><value>Снизить чувствительность</value></data>
+  <data name="SearchResultOne" xml:space="preserve"><value>{0:N0} фрагмент · {1:N0} мс</value></data>
+  <data name="SearchResultFew" xml:space="preserve"><value>{0:N0} фрагмента · {1:N0} мс</value></data>
+  <data name="SearchResultMany" xml:space="preserve"><value>{0:N0} фрагментов · {1:N0} мс</value></data>
+  <data name="SearchResultsList" xml:space="preserve"><value>Результаты поиска</value></data>
+  <data name="SearchTierHigh" xml:space="preserve"><value>Высокая</value></data>
+  <data name="SearchTierMedium" xml:space="preserve"><value>Средняя</value></data>
+  <data name="SearchTierLow" xml:space="preserve"><value>Низкая</value></data>
+  <data name="SearchPage" xml:space="preserve"><value>стр. {0:N0}</value></data>
+  <data name="SearchPages" xml:space="preserve"><value>стр. {0:N0}–{1:N0}</value></data>
+  <data name="SearchParagraph" xml:space="preserve"><value>абз. {0:N0}</value></data>
+  <data name="SearchLine" xml:space="preserve"><value>строка {0:N0}</value></data>
+  <data name="SearchLines" xml:space="preserve"><value>строки {0:N0}–{1:N0}</value></data>
+  <data name="SearchLocationPair" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="SearchLocationUnavailable" xml:space="preserve"><value>Локация недоступна</value></data>
+  <data name="SearchExplain" xml:space="preserve"><value>Почему найдено</value></data>
+  <data name="SearchCollapseExplanation" xml:space="preserve"><value>Скрыть объяснение</value></data>
+  <data name="SearchExplainQuery" xml:space="preserve"><value>Запрос</value></data>
+  <data name="SearchExplainText" xml:space="preserve"><value>В тексте</value></data>
+  <data name="SearchExplainKind" xml:space="preserve"><value>Тип совпадения</value></data>
+  <data name="SearchExplainContribution" xml:space="preserve"><value>Вклад</value></data>
+  <data name="SearchMatchExact" xml:space="preserve"><value>Точное</value></data>
+  <data name="SearchMatchMorphological" xml:space="preserve"><value>Форма слова</value></data>
+  <data name="SearchMatchPhrase" xml:space="preserve"><value>Фраза</value></data>
+  <data name="SearchMatchSynonym" xml:space="preserve"><value>Синоним</value></data>
+  <data name="SearchMatchAbbreviation" xml:space="preserve"><value>Сокращение</value></data>
+  <data name="SearchMatchTranslation" xml:space="preserve"><value>Перевод</value></data>
+  <data name="SearchMatchRelated" xml:space="preserve"><value>Связанное слово</value></data>
+  <data name="SearchMatchTypo" xml:space="preserve"><value>Опечатка</value></data>
+  <data name="SearchMatchPartial" xml:space="preserve"><value>Частичное</value></data>
+  <data name="SearchFeatureProximity" xml:space="preserve"><value>Совпадения расположены рядом</value></data>
+  <data name="SearchFeatureHeading" xml:space="preserve"><value>Совпадение в заголовке</value></data>
+  <data name="SearchFeaturePhrase" xml:space="preserve"><value>Совпадение фразы</value></data>
+  <data name="SearchFeatureNegation" xml:space="preserve"><value>Учтено отрицание</value></data>
+  <data name="SearchFeatureTypo" xml:space="preserve"><value>Учтена опечатка</value></data>
+  <data name="SearchPreview" xml:space="preserve"><value>Предпросмотр фрагмента</value></data>
+  <data name="SearchPreviewPrompt" xml:space="preserve"><value>Выберите результат, чтобы увидеть полный фрагмент и совпадения.</value></data>
+  <data name="SearchContributionHigh" xml:space="preserve"><value>Высокий</value></data>
+  <data name="SearchContributionMedium" xml:space="preserve"><value>Средний</value></data>
+  <data name="SearchContributionLow" xml:space="preserve"><value>Низкий</value></data>
 </root>

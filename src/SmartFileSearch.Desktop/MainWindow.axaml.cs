@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
@@ -27,6 +28,9 @@ public sealed partial class MainWindow : Window
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.OemComma, modifier), Command = viewModel.OpenSettingsCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.O, modifier), Command = viewModel.ChooseFileCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Escape), Command = viewModel.EscapeCommand });
+        var searchToolbar = this.FindControl<SearchToolbar>("DocumentSearchToolbar")!;
+        var results = this.FindControl<DocumentView>("DocumentPage")!.ResultsView;
+        AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
 
         AddHandler(DragDrop.DragEnterEvent, OnDragOver);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -50,6 +54,11 @@ public sealed partial class MainWindow : Window
             {
                 // The selection model resets when the indexing row is replaced by its registry row.
                 Dispatcher.UIThread.Post(() => documentList.SetCurrentValue(ListBox.SelectedItemProperty, viewModel.SelectedDocument));
+            }
+
+            if (args.PropertyName == nameof(viewModel.SelectedResult) && viewModel.SelectedResult is { } result)
+            {
+                results.KeepResultVisible(result);
             }
 
             if (args.PropertyName == nameof(viewModel.HasDocumentConfirmation))
@@ -79,6 +88,50 @@ public sealed partial class MainWindow : Window
                 }
             }
         };
+
+        void OnSearchKeyDown(object? sender, KeyEventArgs args)
+        {
+            if (!viewModel.ShowDocument || viewModel.HasDocumentConfirmation)
+            {
+                return;
+            }
+
+            if (args.Key == Key.Escape && args.KeyModifiers == KeyModifiers.None &&
+                viewModel.EscapeCommand.CanExecute(null))
+            {
+                viewModel.EscapeCommand.Execute(null);
+                args.Handled = true;
+            }
+            else if (args.KeyModifiers == modifier)
+            {
+                switch (args.Key)
+                {
+                    case Key.F when viewModel.CanSearch:
+                        args.Handled = searchToolbar.FocusSearch();
+                        break;
+                    case Key.M when viewModel.CanSearch:
+                        viewModel.ToggleSearchMode();
+                        args.Handled = true;
+                        break;
+                    case Key.E when viewModel.SelectedResult is { } result:
+                        viewModel.ToggleExplanationCommand.Execute(result);
+                        results.KeepResultVisible(result);
+                        args.Handled = true;
+                        break;
+                }
+            }
+            else if (args.KeyModifiers == KeyModifiers.None && searchToolbar.HasSearchFocus && args.Key == Key.Enter)
+            {
+                viewModel.SubmitQuery();
+                args.Handled = true;
+            }
+            else if (args.KeyModifiers == KeyModifiers.None && args.Key is Key.Down or Key.Up && viewModel.HasResults &&
+                     (searchToolbar.HasSearchFocus || results.ResultsList.IsKeyboardFocusWithin))
+            {
+                viewModel.MoveResult(args.Key == Key.Down ? 1 : -1);
+                args.Handled = true;
+            }
+        }
 
         void OnDragOver(object? sender, DragEventArgs args)
         {
