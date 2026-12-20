@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,8 +27,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageVersion Include="LLamaSharp" Version="[1.1.2]" />
+    <PackageVersion Include="LLamaSharp.Backend.Cpu" Version="[1.1.2]" />
+    <PackageVersion Include="LLamaSharp.Backend.Vulkan" Version="[1.1.2]" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="[10.0.16]" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="[11.0.1]" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="[10.0.16]" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="[11.0.1]" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="[10.0.16]" />
     <PackageVersion Include="System.CommandLine" Version="[2.0.16]" />
   </ItemGroup>

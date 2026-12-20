@@ -5,6 +5,7 @@ using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application;
 using SmartFileSearch.Application.Library;
 using SmartFileSearch.Application.Settings;
@@ -164,6 +165,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             RefreshSettings();
             IsReady = true;
             OnPropertyChanged(nameof(NoVisibleDocuments));
+            await RefreshAnswerModelAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -184,8 +186,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (IsReady && !_settingsOpen && !HasDocumentConfirmation)
         {
+            CancelAnswer();
             _settingsOpen = true;
             OnPageNavigated();
+            TrackAnswerWork(RefreshAnswerModelAsync(CancellationToken.None, allowRetry: true));
         }
     }
 
@@ -271,6 +275,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OpenDictionariesCommand.Cancel();
         RequestDocumentCancellation();
         CancelSearch();
+        CancelAnswer();
         CancelPreview();
         CopyPreviewCommand.Cancel();
         OpenSourceCommand.Cancel();
@@ -284,6 +289,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             OpenDictionariesCommand.ExecutionTask ?? Task.CompletedTask,
             _documentWork,
             _searchWork,
+            _answerWork,
             _historyWork,
             CopyPreviewCommand.ExecutionTask ?? Task.CompletedTask,
             OpenSourceCommand.ExecutionTask ?? Task.CompletedTask,
@@ -302,9 +308,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        bool disableAnswers = _settings.AnswersEnabled && !settings.AnswersEnabled;
         _settings = settings;
         RefreshSettings();
         _pendingSave = SaveAfterAsync(_pendingSave, settings);
+        if (disableAnswers && _services.GetService<IAnswerService>() is { } answers)
+        {
+            TrackAnswerWork(RunOperationAsync(answers.UnloadAsync, "AnswerFailed", CancellationToken.None));
+        }
     }
 
     private async Task SaveAfterAsync(Task previousSave, AppSettings settings)
@@ -377,6 +388,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsFifty));
         OnPropertyChanged(nameof(HistoryEnabled));
         OnPropertyChanged(nameof(ShowHistory));
+        if (!AnswersEnabled)
+        {
+            CancelAnswer();
+        }
+        NotifyAnswerPresentation();
     }
 
     private void RefreshLocalizedSettings()

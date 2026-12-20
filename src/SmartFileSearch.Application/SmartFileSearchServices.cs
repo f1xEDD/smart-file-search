@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using SmartFileSearch.Answers;
+using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Indexing;
 using SmartFileSearch.Application.Library;
 using SmartFileSearch.Application.Searching;
@@ -23,6 +25,7 @@ using SmartFileSearch.Search.Thesaurus;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("sfs")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("SmartFileSearch.IntegrationTests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("SmartFileSearch.UnitTests")]
 
 namespace SmartFileSearch.Application;
 
@@ -32,6 +35,10 @@ public sealed record SmartFileSearchOptions
         DataDirectory = new StoragePaths(dataDirectory).DataDirectory;
 
     public string DataDirectory { get; init; }
+    public string? AnswerModelPath { get; init; }
+    public bool AnswerCpuOnly { get; init; }
+    public long AnswerModelMinimumBytes { get; init; } = 1L << 30;
+    public long AnswerModelMaximumBytes { get; init; } = 8L << 30;
 }
 
 public static class SmartFileSearchServices
@@ -66,6 +73,14 @@ public static class SmartFileSearchServices
         services.AddSingleton<IIndexingService>(provider => provider.GetRequiredService<DocumentIndexingService>());
         services.AddSingleton<ISearchService, SearchService>();
         services.AddSingleton<IFragmentService, FragmentService>();
+        services.AddSingleton<IAnswerGenerator>(_ => new LlamaAnswerGenerator(
+            new AnswerModelOptions(options.AnswerModelPath ??
+                Path.Combine(AppContext.BaseDirectory, "models", AnswerModelOptions.DefaultFileName), options.AnswerCpuOnly,
+                options.AnswerModelMinimumBytes, options.AnswerModelMaximumBytes),
+            LocalPath.Resolve, TimeProvider.System));
+        services.AddSingleton<IAnswerService>(provider => new AnswerService(provider.GetRequiredService<ISearchService>(),
+            provider.GetRequiredService<IFragmentService>(), provider.GetRequiredService<ISettingsStore>(),
+            provider.GetRequiredService<IAnswerGenerator>(), TimeProvider.System));
         services.AddSingleton<IDocumentService, DocumentService>();
         services.AddSingleton<IAppInitializer, AppInitializer>();
         return services;

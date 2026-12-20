@@ -57,7 +57,7 @@ internal static class CandidateQuery
     }
 
     public static ImmutableArray<double> GetIdfWeights(
-        IndexReader reader, ParsedQuery query, bool allowUnexpandedMorphology, CancellationToken cancellationToken)
+        IndexReader reader, ParsedQuery query, SearchMode mode, bool allowUnexpandedMorphology, CancellationToken cancellationToken)
     {
         int documentCount = Math.Max(1, reader.NumDocs);
         var weights = ImmutableArray.CreateBuilder<double>(query.Concepts.Length);
@@ -83,7 +83,7 @@ internal static class CandidateQuery
                 .Select(term => Idf(documentCount, Math.Clamp(reader.DocFreq(term), 1, documentCount)))
                 .DefaultIfEmpty(Idf(documentCount, 1))
                 .Max();
-            weights.Add(weight);
+            weights.Add(mode == SearchMode.Smart ? Math.Max(weight, 0.5) : weight);
         }
 
         return weights.MoveToImmutable();

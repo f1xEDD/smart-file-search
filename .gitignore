@@ -13,4 +13,5 @@ artifacts/
 .idea/
 BenchmarkDotNet.Artifacts/
 local-corpus/
+models/
 *.building/

@@ -7,6 +7,9 @@ AwesomeAssertions
 BenchmarkDotNet
 CommunityToolkit.Mvvm
 DocumentFormat.OpenXml
+LLamaSharp
+LLamaSharp.Backend.Cpu
+LLamaSharp.Backend.Vulkan
 Lucene.Net
 Lucene.Net.Analysis.Common
 Lucene.Net.Highlighter
@@ -16,7 +19,9 @@ Lucene.Net.Suggest
 Markdig
 Microsoft.Data.Sqlite
 Microsoft.Extensions.DependencyInjection
+Microsoft.Extensions.DependencyInjection.Abstractions
 Microsoft.Extensions.Hosting
+Microsoft.Extensions.Logging.Abstractions
 Microsoft.Extensions.Options
 Microsoft.NET.Test.Sdk
 PdfPig

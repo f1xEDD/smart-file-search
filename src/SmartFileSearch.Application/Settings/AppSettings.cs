@@ -12,7 +12,9 @@ public sealed record AppSettings(
     SearchMode DefaultMode = SearchMode.Smart,
     SearchSensitivity DefaultSensitivity = SearchSensitivity.Medium,
     int MaxResults = 20,
-    bool HistoryEnabled = true);
+    bool HistoryEnabled = true,
+    bool AnswersEnabled = true,
+    int AnswerMaxThreads = 0);
 
 public interface ISettingsStore
 {

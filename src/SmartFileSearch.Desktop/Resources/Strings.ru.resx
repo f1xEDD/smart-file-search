@@ -265,4 +265,19 @@
   <data name="SearchContributionLow" xml:space="preserve"><value>Низкий</value></data>
   <data name="SearchHeadingNotice" xml:space="preserve"><value>Слова запроса найдены в заголовке раздела</value></data>
   <data name="SearchMatchInHeading" xml:space="preserve"><value>{0} (в заголовке)</value></data>
+  <data name="AnswerTitle" xml:space="preserve"><value>Ответ</value></data>
+  <data name="AnswerRequest" xml:space="preserve"><value>Получить ответ</value></data>
+  <data name="AnswersEnabled" xml:space="preserve"><value>Ответы на вопросы</value></data>
+  <data name="AnswerMaxThreads" xml:space="preserve"><value>Не более N потоков</value></data>
+  <data name="AnswerThreadHint" xml:space="preserve"><value>0 — автоматический лимит, {0}.</value></data>
+  <data name="AnswerModelReady" xml:space="preserve"><value>Модель ответов доступна</value></data>
+  <data name="AnswerModelMissing" xml:space="preserve"><value>Модель ответов не установлена</value></data>
+  <data name="AnswerModelFailed" xml:space="preserve"><value>Не удалось загрузить модель ответов</value></data>
+  <data name="AnswerGenerating" xml:space="preserve"><value>Генерация…</value></data>
+  <data name="AnswerNoAnswer" xml:space="preserve"><value>В документе ответа не найдено</value></data>
+  <data name="AnswerSearchedFragments" xml:space="preserve"><value>Проверенные фрагменты</value></data>
+  <data name="AnswerRephrase" xml:space="preserve"><value>Попробуйте переформулировать вопрос</value></data>
+  <data name="AnswerUnverified" xml:space="preserve"><value>Ответ не подтверждён ссылками — проверьте фрагменты ниже</value></data>
+  <data name="AnswerFailed" xml:space="preserve"><value>Не удалось получить ответ</value></data>
+  <data name="AnswerQuestionTooLong" xml:space="preserve"><value>Вопрос слишком длинный для модели ответов</value></data>
 </root>

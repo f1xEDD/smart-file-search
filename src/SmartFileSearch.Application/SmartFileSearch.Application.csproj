@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../SmartFileSearch.Answers/SmartFileSearch.Answers.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="SmartFileSearch.UnitTests" />
   </ItemGroup>
 

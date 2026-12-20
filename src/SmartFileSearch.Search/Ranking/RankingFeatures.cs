@@ -98,6 +98,51 @@ internal sealed class RankingFeatures(MatchEvidence evidence, int negationWindow
 
     private static bool IsOwnForm(MatchKind kind) => kind is MatchKind.Exact or MatchKind.Morphological or MatchKind.Phrase;
 
+    public double AdjacentConcepts(RankingContext context, CancellationToken cancellationToken)
+    {
+        if (context.Query.Concepts.Length < 2)
+        {
+            return 0;
+        }
+
+        const int window = 3;
+        const double headingBonus = 1;
+        const double bodyBonus = 0.13;
+        var eligible = _evidence.Occurrences.Where(occurrence =>
+        {
+            var concept = context.Query.Concepts[occurrence.Match.ConceptIndex];
+            return concept.Kind == ConceptKind.Term && !concept.IsNegated && IsOwnForm(occurrence.Match.Expansion.Kind);
+        }).ToArray();
+        var byStart = eligible.ToLookup(occurrence =>
+            (occurrence.Match.ConceptIndex, occurrence.Match.TokenPosition, occurrence.Match.InHeading));
+        double bonus = 0;
+        foreach (var right in eligible)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int pair = right.Match.ConceptIndex - 1;
+            if (pair < 0)
+            {
+                continue;
+            }
+
+            for (int start = right.Match.TokenPosition - 1; start >= right.EndPosition - window + 1; start--)
+            {
+                if (byStart[(pair, start, right.Match.InHeading)].Any(left => left.EndPosition < right.Match.TokenPosition))
+                {
+                    if (right.Match.InHeading)
+                    {
+                        return headingBonus;
+                    }
+
+                    bonus = bodyBonus;
+                    break;
+                }
+            }
+        }
+
+        return bonus;
+    }
+
     private double Proximity(CancellationToken cancellationToken)
     {
         var body = _evidence.Occurrences.Where(occurrence => !occurrence.Match.InHeading);

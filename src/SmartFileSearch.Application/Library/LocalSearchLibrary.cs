@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
+using SmartFileSearch.Answers;
+using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Indexing;
 using SmartFileSearch.Core.Fragments;
 using SmartFileSearch.Core.History;
@@ -17,9 +19,14 @@ public sealed class LocalSearchLibrary : IDisposable
 
     public LocalSearchLibrary(string? dataDirectory = null) : this(dataDirectory, null) { }
 
-    internal LocalSearchLibrary(string? dataDirectory, IIndexVolumeSpace? indexVolumeSpace)
+    internal LocalSearchLibrary(string? dataDirectory, IIndexVolumeSpace? indexVolumeSpace,
+        string? answerModelPath = null, bool answerCpuOnly = false)
     {
-        var services = new ServiceCollection().AddSmartFileSearch(new SmartFileSearchOptions(dataDirectory));
+        var services = new ServiceCollection().AddSmartFileSearch(new SmartFileSearchOptions(dataDirectory)
+        {
+            AnswerModelPath = answerModelPath,
+            AnswerCpuOnly = answerCpuOnly
+        });
         if (indexVolumeSpace is not null)
         {
             services.AddSingleton(indexVolumeSpace);
@@ -30,6 +37,8 @@ public sealed class LocalSearchLibrary : IDisposable
     public DocumentLibrary Documents => _services.GetRequiredService<DocumentLibrary>();
     public DocumentIndexingService Indexer => _services.GetRequiredService<DocumentIndexingService>();
     public ISearchEngine Search => _services.GetRequiredService<ISearchEngine>();
+    public IAnswerService Answers => _services.GetRequiredService<IAnswerService>();
+    internal IAnswerGenerator AnswerGenerator => _services.GetRequiredService<IAnswerGenerator>();
     internal IIndexingService Indexing => _services.GetRequiredService<IIndexingService>();
     internal IDocumentService DocumentService => _services.GetRequiredService<IDocumentService>();
     internal IQueryHistory History => _services.GetRequiredService<IQueryHistory>();

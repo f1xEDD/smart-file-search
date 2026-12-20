@@ -315,9 +315,8 @@ public sealed class DocumentIndexingService(
             extraction.Stop();
             var source = building with { Metadata = extracted.Metadata };
             var fragments = ReadFragmentsAsync(extracted, cancellationToken);
-            IndexStats stats = await (index is LuceneDocumentIndex lucene
-                ? lucene.BuildAsync(source, localPath, fragments, flight, cancellationToken)
-                : index.BuildAsync(source, fragments, flight, cancellationToken)).ConfigureAwait(false);
+            IndexStats stats = await index.BuildAsync(source, localPath, fragments, flight, cancellationToken)
+                .ConfigureAwait(false);
             // The writer checks cancellation immediately before publishing. After publication finish registering it.
             published = true;
             var ready = source with

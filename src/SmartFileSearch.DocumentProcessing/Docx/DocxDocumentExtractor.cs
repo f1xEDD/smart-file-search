@@ -23,6 +23,7 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
     private const long MaxCompressionRatio = 100;
     private const int MaxXmlDepth = 128;
     private const int MaxMetadataPartCharacters = 16 * 1024 * 1024;
+    internal const long MaxRelationshipBytes = 64L * 1024 * 1024;
     private const string CorePropertiesRelationship = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
 
     public DocumentFormat Format => DocumentFormat.Docx;
@@ -144,6 +145,7 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
         }
 
         long remaining = maxPackageSize;
+        long relationshipBytes = 0;
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -160,10 +162,17 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
             remaining -= entry.Length;
 
             // The packaging layer reads reachable relationships while opening the document.
-            if (entry.Length > MaxMetadataPartCharacters &&
-                entry.FullName.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
+            if (entry.FullName.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("A DOCX relationship part exceeds the size limit.");
+                if (entry.Length > MaxMetadataPartCharacters)
+                {
+                    throw new InvalidDataException("A DOCX relationship part exceeds the size limit.");
+                }
+                relationshipBytes += entry.Length;
+                if (relationshipBytes > MaxRelationshipBytes)
+                {
+                    throw new InvalidDataException("DOCX relationship parts exceed the total size limit.");
+                }
             }
         }
 

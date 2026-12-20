@@ -15,6 +15,8 @@
                     ToolTip.Tip="{Binding Text[SearchClear]}" AutomationProperties.Name="{Binding Text[SearchClear]}" />
         </Panel>
         <WrapPanel ItemSpacing="14" LineSpacing="6">
+            <Button x:Name="RequestAnswerButton" Classes="shellButton" Content="{Binding Text[AnswerRequest]}"
+                    IsVisible="{Binding CanAskAnswer}" Command="{Binding RequestAnswerCommand}" />
             <Border Classes="segment">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="SmartMode" Classes="segment" GroupName="SearchMode" Content="{Binding Text[Smart]}"

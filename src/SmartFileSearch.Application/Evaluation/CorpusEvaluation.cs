@@ -97,7 +97,7 @@ public static class CorpusEvaluation
         return new EvaluationReport(Summarize(results), classes, [.. results], [.. documents], formats);
     }
 
-    private static async Task<string> PrepareSourceAsync(CorpusDocument doc, string directory, string workspace,
+    internal static async Task<string> PrepareSourceAsync(CorpusDocument doc, string directory, string workspace,
         int ordinal, string fontPath, CancellationToken cancellationToken)
     {
         string source = EvaluationFiles.RequireLocalInputFile(doc.Source, directory);

@@ -13,4 +13,8 @@ public interface IDocumentIndexWriter
         IAsyncEnumerable<Fragment> fragments,
         IProgress<IndexingProgress>? progress,
         CancellationToken cancellationToken);
+
+    internal Task<IndexStats> BuildAsync(DocumentRecord document, string localPath, IAsyncEnumerable<Fragment> fragments,
+        IProgress<IndexingProgress>? progress, CancellationToken cancellationToken) =>
+        BuildAsync(document with { FilePath = localPath }, fragments, progress, cancellationToken);
 }
