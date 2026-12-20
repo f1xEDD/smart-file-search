@@ -534,12 +534,15 @@ public sealed partial class SearchResultsTests
     [Trait("AC", "AC-12")]
     public async Task Preview_StoredWindowsUncSource_DisablesOpeningAndShowsUnavailable()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows UNC path required.");
 
         using var data = new TestData();
         var source = await CreateSourceAsync(data);
         var item = source.Items[0];
-        source.Items = [item with { Document = item.Document with { FilePath = @"\\example.invalid\share\manual.txt" } }];
+        string local = item.Document.FilePath;
+        string unc = $@"\\localhost\{local[0]}$\{local[3..]}";
+        Assert.SkipUnless(File.Exists(unc), "The loopback admin share for the synthetic file is unavailable.");
+        source.Items = [item with { Document = item.Document with { FilePath = unc } }];
         var search = new FakeSearch();
         var launcher = new PreviewLauncher();
         using var host = CreateHost(data, source, search, configure: services => services.AddSingleton<ISourceLauncher>(launcher));

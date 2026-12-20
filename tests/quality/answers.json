@@ -1,0 +1,161 @@
+{
+  "corpus": "corpus.json",
+  "cases": [
+    {
+      "id": "a01",
+      "document": "payments",
+      "question": "Куда направляется возврат после оплаты банковской картой?",
+      "support": [
+        "возврат на исходный банковский счёт"
+      ]
+    },
+    {
+      "id": "a02",
+      "document": "payments",
+      "question": "Какое действие выполняет оператор при сбое терминала приёма платежей?",
+      "support": [
+        "оператор блокирует приём платежей"
+      ]
+    },
+    {
+      "id": "a03",
+      "document": "payments",
+      "question": "Какие данные карточки не остаются в памяти после отказа в транзакции?",
+      "support": [
+        "Терминал не сохраняет номер карты после отклонённой транзакции"
+      ]
+    },
+    {
+      "id": "a04",
+      "document": "dispense-calibration",
+      "question": "Что происходит, если оплата прошла, но товар не был выдан?",
+      "support": [
+        "инициируется возврат денежных средств"
+      ]
+    },
+    {
+      "id": "a05",
+      "document": "field-notes",
+      "question": "Куда техник кладёт бумажный отчёт при ошибке связи?",
+      "support": [
+        "бумажный отчёт в отсек контроллера"
+      ]
+    },
+    {
+      "id": "a06",
+      "document": "water-treatment",
+      "question": "По какому трубопроводу выполняется возврат конденсата?",
+      "support": [
+        "Возврат конденсата осуществляется по подземному трубопроводу"
+      ]
+    },
+    {
+      "id": "a07",
+      "document": "kiln-ledger",
+      "question": "Как сушат защитный кожух?",
+      "support": [
+        "Защитный кожух сушат без растворителя."
+      ]
+    },
+    {
+      "id": "a08",
+      "document": "kiln-calibration",
+      "question": "Под каким кодом регистрируют расхождение показаний KILN-509?",
+      "support": [
+        "Расхождение показаний регистрируют под кодом KILN-509."
+      ]
+    },
+    {
+      "id": "a09",
+      "document": "maintenance",
+      "question": "Why does an SVC-17 alarm go off?",
+      "support": [
+        "Alarm SVC-17 indicates condensation inside the sampling chamber"
+      ]
+    },
+    {
+      "id": "a10",
+      "document": "maintenance",
+      "question": "What kind of hose damage requires replacement of the pressure line?",
+      "support": [
+        "Replace the cracked pressure hose"
+      ]
+    },
+    {
+      "id": "a11",
+      "document": "spare-parts",
+      "question": "What assembly is identified by PN-447B?",
+      "support": [
+        "PN-447B | Ceramic fuse | Inspect monthly"
+      ]
+    },
+    {
+      "id": "a12",
+      "document": "spare-parts",
+      "question": "Which replacement interval is listed for BRG-901?",
+      "support": [
+        "BRG-901 | Guide bearing | Replace after vibration alarm"
+      ]
+    },
+    {
+      "id": "a13",
+      "document": "glasshouse",
+      "question": "What releases the amber latch when the exit shutter is blocked?",
+      "support": [
+        "controller releases the amber latch"
+      ]
+    },
+    {
+      "id": "a14",
+      "document": "observatory",
+      "question": "What reference target is used to align the graphite collimator?",
+      "support": [
+        "graphite collimator is aligned using a ceramic reference target"
+      ]
+    },
+    {
+      "id": "a15",
+      "document": "observatory",
+      "question": "What position does the ruby photodiode return to?",
+      "support": [
+        "ruby photodiode returns to standby"
+      ]
+    },
+    {
+      "id": "a16",
+      "document": "coastal-station",
+      "question": "Что в журнале известно о генеалогии аммонитов?",
+      "support": []
+    },
+    {
+      "id": "a17",
+      "document": "coastal-station",
+      "question": "What is the quasar redshift measured by astrometry?",
+      "support": []
+    },
+    {
+      "id": "a18",
+      "document": "coastal-station",
+      "question": "What failure number is assigned to QZX-991?",
+      "support": []
+    },
+    {
+      "id": "a19",
+      "document": "glasshouse",
+      "question": "Who chairs the Chromatic mycelium tribunal?",
+      "support": []
+    },
+    {
+      "id": "a20",
+      "document": "observatory",
+      "question": "What is the fee for teleporting visitors to Mars?",
+      "support": []
+    },
+    {
+      "id": "a21",
+      "document": "maintenance",
+      "question": "What is the serial number of the sampling chamber?",
+      "support": []
+    }
+  ]
+}

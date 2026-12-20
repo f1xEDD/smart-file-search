@@ -122,6 +122,7 @@ public sealed partial class MainWindowViewModel
 
     partial void OnQueryTextChanged(string value)
     {
+        CancelAnswer();
         if (!_changingQuery)
         {
             StartSearch(debounce: true);
@@ -157,6 +158,7 @@ public sealed partial class MainWindowViewModel
         if (CanSearch && !string.IsNullOrWhiteSpace(QueryText))
         {
             StartSearch(recordHistoryOnSuccess: true);
+            StartAnswer();
         }
     }
 
@@ -443,6 +445,7 @@ public sealed partial class MainWindowViewModel
         else if (OpenDocument?.Item?.Document.IndexState != IndexState.Ready &&
                  _searchOutcome?.Status is not (SearchStatus.IndexNotReady or SearchStatus.DocumentNotFound))
         {
+            CancelAnswer();
             CancelSearch();
             ClearSearchResponse();
         }
@@ -493,6 +496,8 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(SearchMessageTitle));
         OnPropertyChanged(nameof(SearchMessageDetail));
         OnPropertyChanged(nameof(SearchActionLabel));
+        OnPropertyChanged(nameof(CanAskAnswer));
+        OnPropertyChanged(nameof(ShowAnswerBlock));
         EscapeCommand.NotifyCanExecuteChanged();
     }
 }

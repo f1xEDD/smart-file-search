@@ -265,4 +265,19 @@
   <data name="SearchContributionLow" xml:space="preserve"><value>Low</value></data>
   <data name="SearchHeadingNotice" xml:space="preserve"><value>Query words found in the section heading</value></data>
   <data name="SearchMatchInHeading" xml:space="preserve"><value>{0} (in heading)</value></data>
+  <data name="AnswerTitle" xml:space="preserve"><value>Answer</value></data>
+  <data name="AnswerRequest" xml:space="preserve"><value>Get answer</value></data>
+  <data name="AnswersEnabled" xml:space="preserve"><value>Answers to questions</value></data>
+  <data name="AnswerMaxThreads" xml:space="preserve"><value>Maximum threads</value></data>
+  <data name="AnswerThreadHint" xml:space="preserve"><value>0 uses the automatic limit of {0}.</value></data>
+  <data name="AnswerModelReady" xml:space="preserve"><value>Answer model is available</value></data>
+  <data name="AnswerModelMissing" xml:space="preserve"><value>Answer model is not installed</value></data>
+  <data name="AnswerModelFailed" xml:space="preserve"><value>Could not load the answer model</value></data>
+  <data name="AnswerGenerating" xml:space="preserve"><value>Generating…</value></data>
+  <data name="AnswerNoAnswer" xml:space="preserve"><value>No answer found in the document</value></data>
+  <data name="AnswerSearchedFragments" xml:space="preserve"><value>Searched excerpts</value></data>
+  <data name="AnswerRephrase" xml:space="preserve"><value>Try rephrasing the question</value></data>
+  <data name="AnswerUnverified" xml:space="preserve"><value>The answer has no verified citations. Check the excerpts below.</value></data>
+  <data name="AnswerFailed" xml:space="preserve"><value>Could not generate an answer</value></data>
+  <data name="AnswerQuestionTooLong" xml:space="preserve"><value>The question is too long for the answer model</value></data>
 </root>

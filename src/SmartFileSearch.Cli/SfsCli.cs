@@ -1,8 +1,10 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Text.Json;
+using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Evaluation;
 using SmartFileSearch.Application.Library;
+using SmartFileSearch.Core.Answers;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Search;
@@ -204,6 +206,95 @@ public static class SfsCli
             return 0;
         });
 
+        var askFile = new Argument<string>("file");
+        var question = new Argument<string>("question");
+        var answerModel = new Option<string?>("--model") { Description = "Path to a local GGUF model." };
+        var askJson = JsonOption();
+        var ask = new Command("ask", "Answer a question about a local document.") { askFile, question, answerModel, askJson };
+        Add(ask, async (parse, token) =>
+        {
+            string text = parse.GetValue(question)!;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                throw new CliUsageException("Enter a question.");
+            }
+
+            sourcePath = RequireFile(parse.GetValue(askFile)!);
+            using var library = await OpenLibraryAsync(parse, token, parse.GetValue(answerModel)).ConfigureAwait(false);
+            var indexed = await library.Indexing.IndexAsync(sourcePath,
+                new IndexingRequest { RawProgress = new CliProgress(error) }, null, token).ConfigureAwait(false);
+            bool json = parse.GetValue(askJson);
+            AnswerResult? result = null;
+            await foreach (var update in library.Answers.AskAsync(indexed.ToResult().Document.DocumentId, text, token)
+                .ConfigureAwait(false))
+            {
+                if (update.Result is { } final)
+                {
+                    result = final;
+                }
+                else if (!json && update.Text is { } chunk)
+                {
+                    await output.WriteAsync(chunk).ConfigureAwait(false);
+                    await output.FlushAsync(token).ConfigureAwait(false);
+                }
+            }
+
+            if (result is null)
+            {
+                await error.WriteLineAsync("The answer could not be generated.").ConfigureAwait(false);
+                return 2;
+            }
+
+            if (json)
+            {
+                await output.WriteLineAsync(Serialize(new
+                {
+                    SchemaVersion = 1, result.Text, Outcome = result.Outcome.ToString(),
+                    result.NoAnswer, result.Unverified, ModelStatus = result.ModelStatus.ToString(),
+                    Backend = result.Backend?.ToString(), result.InvalidCitationCount, result.Timings,
+                    Citations = result.Citations.Select(citation => new { citation.Number, citation.FragmentIds })
+                })).ConfigureAwait(false);
+            }
+            else if (result.Outcome == AnswerOutcome.Completed)
+            {
+                await output.WriteLineAsync().ConfigureAwait(false);
+                if (result.Unverified)
+                {
+                    await error.WriteLineAsync("The answer has no verified citations.").ConfigureAwait(false);
+                }
+            }
+            else if (result.NoAnswer)
+            {
+                await output.WriteLineAsync(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
+                    ? "В документе ответа не найдено" : "No answer found in the document").ConfigureAwait(false);
+            }
+            else
+            {
+                await error.WriteLineAsync($"Answer status: {result.Outcome} ({result.ModelStatus}).").ConfigureAwait(false);
+            }
+
+            return result.Outcome is AnswerOutcome.Completed or AnswerOutcome.NoAnswer ? 0 : 2;
+        });
+
+        var answerSet = new Argument<string>("set.json");
+        var evaluationModel = new Option<string>("--model") { Required = true, Description = "Path to a local GGUF model." };
+        var evaluationBackend = new Option<string?>("--backend") { Description = "Measure one backend (cpu or vulkan)." };
+        evaluationBackend.AcceptOnlyFromAmong("cpu", "vulkan");
+        var answerEval = new Command("answer-eval", "Measure answer quality and resource usage on a local corpus.")
+            { answerSet, evaluationModel, evaluationBackend };
+        Add(answerEval, async (parse, token) =>
+        {
+            var report = await AnswerEvaluation.RunAsync(parse.GetValue(answerSet)!, parse.GetValue(evaluationModel)!,
+                FixtureFont, parse.GetValue(evaluationBackend) switch
+                {
+                    "cpu" => AnswerBackend.Cpu,
+                    "vulkan" => AnswerBackend.Vulkan,
+                    _ => null
+                }, new LineProgress(error), token).ConfigureAwait(false);
+            await output.WriteAsync(Serialize(report) + "\n").ConfigureAwait(false);
+            return 0;
+        });
+
         var benchPath = new Argument<string?>("file")
         {
             Arity = ArgumentArity.ZeroOrOne,
@@ -241,9 +332,12 @@ public static class SfsCli
         var parsed = root.Parse(args);
         if (parsed.Errors.Count > 0)
         {
-            if (parsed.CommandResult.Command == search)
+            if (parsed.CommandResult.Command == search || parsed.CommandResult.Command == ask ||
+                parsed.CommandResult.Command == answerEval || args.FirstOrDefault() is "ask" or "answer-eval")
             {
-                await error.WriteLineAsync("Invalid search arguments. Run sfs search --help for usage.").ConfigureAwait(false);
+                string name = parsed.CommandResult.Command == search ? "search" :
+                    parsed.CommandResult.Command == answerEval || args.FirstOrDefault() == "answer-eval" ? "answer-eval" : "ask";
+                await error.WriteLineAsync($"Invalid {name} arguments. Run sfs {name} --help for usage.").ConfigureAwait(false);
                 return 1;
             }
 
@@ -302,12 +396,12 @@ public static class SfsCli
             return exitCode;
         }
 
-        async Task<LocalSearchLibrary> OpenLibraryAsync(ParseResult parse, CancellationToken token)
+        async Task<LocalSearchLibrary> OpenLibraryAsync(ParseResult parse, CancellationToken token, string? modelPath = null)
         {
             LocalSearchLibrary library;
             try
             {
-                library = new LocalSearchLibrary(parse.GetValue(dataDir), indexVolumeSpace);
+                library = new LocalSearchLibrary(parse.GetValue(dataDir), indexVolumeSpace, modelPath);
             }
             catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
             {

@@ -99,7 +99,8 @@ public static class LocalPath
     }
 
     private static bool IsVolumeGuidRoot(string root) =>
-        root.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase) &&
+        (root.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase) ||
+            root.StartsWith(@"\\.\Volume{", StringComparison.OrdinalIgnoreCase)) &&
         Guid.TryParseExact(root.AsSpan(10).TrimEnd('\\'), "B", out _);
 
     private static bool IsNumberedDevice(string name, string prefix) =>

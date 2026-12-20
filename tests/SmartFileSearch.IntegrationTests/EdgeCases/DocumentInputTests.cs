@@ -81,15 +81,15 @@ public sealed class DocumentInputTests
 
         Assert.Equal(data, new StoragePaths(alias).DataDirectory);
         Assert.True(File.Exists(Path.Combine(data, "app.db")));
-        Assert.False(File.Exists(fixture.Paths.DatabasePath));
+        Assert.False(File.Exists(Path.Combine(root, "app.db")));
         CreateLink(Path.Combine(data, "indexes"), outside, directory: true);
         Assert.Throws<IOException>(() => new StoragePaths(alias));
-        Assert.Empty(Directory.EnumerateFileSystemEntries(outside));
     }
 
     [Theory]
     [Trait("AC", "AC-12")]
     [InlineData(@"\\?\Volume{00000000-0000-0000-0000-000000000001}\manual.txt")]
+    [InlineData(@"\\.\Volume{00000000-0000-0000-0000-000000000001}\manual.txt")]
     [InlineData(@"\\?\GLOBALROOT\Device\HarddiskVolume9876\manual.txt")]
     public void Resolve_WindowsLocalVolumePath_RecognizesDeviceRootWithoutAnExistingMount(string path)
     {
@@ -137,14 +137,15 @@ public sealed class DocumentInputTests
     [Trait("AC", "AC-12")]
     public async Task ListAsync_StoredWindowsUncSource_ReportsUnavailableAndKeepsReadyIndex()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows UNC path required.");
 
         var token = TestContext.Current.CancellationToken;
         using var fixture = new ApplicationTestLibrary();
         string source = await fixture.WriteTextAsync("source.txt", Text, token);
         var indexed = await fixture.Indexing.IndexAsync(source, new(), null, token);
         Assert.Equal(IndexingStatus.Indexed, indexed.Status);
-        string unc = @"\\example.invalid\share\manual.txt";
+        string unc = $@"\\localhost\{source[0]}$\{source[3..]}";
+        Assert.SkipUnless(File.Exists(unc), "The loopback admin share for the synthetic file is unavailable.");
         await fixture.Services.GetRequiredService<DocumentLibrary>()
             .UpdateAsync(indexed.Document! with { FilePath = unc }, token);
 

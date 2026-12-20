@@ -3,7 +3,6 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
-using SmartFileSearch.DocumentProcessing.FormatDetection;
 using SmartFileSearch.Infrastructure.Storage;
 using SmartFileSearch.Search.Indexing;
 
@@ -488,9 +487,7 @@ public sealed class DocumentLibrary(
     {
         try
         {
-            return formatDetector is DocumentFormatDetector detector
-                ? detector.Detect(path, localPath, header)
-                : formatDetector.Detect(localPath, header);
+            return formatDetector.Detect(path, localPath, header);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -163,7 +163,7 @@ public sealed partial class MainWindowViewModel
     [RelayCommand(CanExecute = nameof(CanCancelIndexing))]
     private void CancelIndexing() => RequestDocumentCancellation();
 
-    private bool CanEscape() => HasDocumentConfirmation || ShowSettings || CanCancelIndexing || CanClearQuery;
+    private bool CanEscape() => HasDocumentConfirmation || ShowSettings || CanCancelIndexing || GeneratingAnswer || CanClearQuery;
 
     [RelayCommand(CanExecute = nameof(CanEscape))]
     private void Escape()
@@ -179,6 +179,10 @@ public sealed partial class MainWindowViewModel
         else if (CanCancelIndexing)
         {
             CancelIndexing();
+        }
+        else if (GeneratingAnswer)
+        {
+            CancelAnswer();
         }
         else if (CanClearQuery)
         {

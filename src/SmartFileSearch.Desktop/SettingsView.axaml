@@ -109,6 +109,30 @@
                 </StackPanel>
             </Border>
 
+            <TextBlock Classes="section muted" Margin="0,10,0,0" Text="{Binding Text[AnswerTitle]}" />
+            <Border Classes="settingsGroup">
+                <StackPanel>
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[AnswersEnabled]}" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="ToggleAnswers" Grid.Column="1" IsChecked="{Binding AnswersEnabled, Mode=TwoWay}"
+                                      OffContent="" OnContent="" AutomationProperties.Name="{Binding Text[AnswersEnabled]}" />
+                    </Grid>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Text[AnswerMaxThreads]}" />
+                            <TextBlock Classes="muted contentWrap" Text="{Binding AnswerThreadHint}" />
+                        </StackPanel>
+                        <NumericUpDown x:Name="MaxAnswerThreads" Grid.Column="1" Minimum="0" Maximum="256"
+                                       Increment="1" FormatString="0" Width="96" Value="{Binding AnswerMaxThreads, Mode=TwoWay}"
+                                       AutomationProperties.Name="{Binding Text[AnswerMaxThreads]}" />
+                    </Grid>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <TextBlock x:Name="AnswerModelStatus" Classes="muted contentWrap" Margin="14,9"
+                               Text="{Binding AnswerModelMessage}" />
+                </StackPanel>
+            </Border>
+
             <TextBlock Classes="section muted" Margin="0,10,0,0" Text="{Binding Text[Dictionaries]}" />
             <Border Classes="settingsGroup">
                 <StackPanel>

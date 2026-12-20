@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/SmartFileSearch.Answers/SmartFileSearch.Answers.csproj" />
     <Project Path="src/SmartFileSearch.Core/SmartFileSearch.Core.csproj" />
     <Project Path="src/SmartFileSearch.DocumentProcessing/SmartFileSearch.DocumentProcessing.csproj" />
     <Project Path="src/SmartFileSearch.Search/SmartFileSearch.Search.csproj" />

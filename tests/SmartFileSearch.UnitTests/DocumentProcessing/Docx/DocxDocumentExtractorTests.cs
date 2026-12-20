@@ -624,6 +624,35 @@ public sealed class DocxDocumentExtractorTests
     }
 
     [Fact]
+    [Trait("AC", "AC-12")]
+    public async Task ValidateArchiveAsync_MultipleRelationshipParts_RejectsAggregateOver64MiB()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var stream = new FileStream(Path.Combine(Path.GetTempPath(), $"sfs-rels-{Guid.NewGuid():N}.zip"),
+            FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.DeleteOnClose);
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteEntry(zip, "[Content_Types].xml", "<Types/>");
+            var block = new byte[1024 * 1024];
+            for (int part = 0; part < 4; part++)
+            {
+                using var relationships = zip.CreateEntry($"word/_rels/part{part}.xml.rels", CompressionLevel.NoCompression).Open();
+                for (int mib = 0; mib < 16; mib++)
+                {
+                    await relationships.WriteAsync(block, token);
+                }
+            }
+            using var extra = zip.CreateEntry("word/_rels/extra.xml.RELS").Open();
+            extra.WriteByte(0);
+        }
+
+        stream.Position = 0;
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            DocxDocumentExtractor.ValidateArchiveAsync(stream, 128L * 1024 * 1024, token));
+        Assert.Contains("relationship parts exceed the total", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ReadBlocksAsync_TooManyOrphanEntries_RejectsBeforeReadingManifest()
     {
         using var source = new ExtractionTestSource();

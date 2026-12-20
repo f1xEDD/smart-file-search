@@ -63,19 +63,23 @@ internal sealed class FragmentRanker(SearchOptions options, ChunkingOptions? chu
             double coverage = features[RankingFeatureKind.Coverage].Evaluate(context, cancellationToken);
             return coverage >= threshold && context.Matches.Any(match =>
                 match.Expansion.Kind is not (MatchKind.Related or MatchKind.Partial))
-                ? Score(context, evidence, features, coverage, coverageWeightTotal, cancellationToken)
+                ? Score(context, evidence, features, coverage, coverageWeightTotal, query.Mode, cancellationToken)
                 : null;
         }
     }
 
     private RankedFragment Score(RankingContext context, MatchEvidence evidence, RankingFeatures features, double coverage,
-        double coverageWeightTotal, CancellationToken cancellationToken)
+        double coverageWeightTotal, SearchMode mode, CancellationToken cancellationToken)
     {
         RankingOptions weights = options.Ranking;
         double bm25 = Weighted(RankingFeatureKind.Bm25, weights.Bm25Weight);
         double coverageContribution = coverage * weights.CoverageWeight;
         double phrase = Weighted(RankingFeatureKind.Phrase, weights.PhraseWeight);
         double proximity = Weighted(RankingFeatureKind.Proximity, weights.ProximityWeight);
+        if (mode == SearchMode.Smart)
+        {
+            proximity += weights.ProximityWeight * 3.8 * features.AdjacentConcepts(context, cancellationToken);
+        }
         double heading = Weighted(RankingFeatureKind.Heading, weights.HeadingWeight);
         double negation = Weighted(RankingFeatureKind.Negation, weights.NegationBonusWeight);
         double typoPenalty = Weighted(RankingFeatureKind.TypoPenalty, weights.TypoPenaltyWeight);

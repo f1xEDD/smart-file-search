@@ -13,6 +13,40 @@ namespace SmartFileSearch.IntegrationTests.Search;
 
 public sealed class SearchEngineTests
 {
+    [Theory]
+    [Trait("AC", "AC-06")]
+    [InlineData("Как создать карточку нарушения?", "Создание карточки нарушения", "Создание задачи мониторинга",
+        "Карточка запроса", "Нарушение отражается в журнале.", "Создать карточку запроса можно в меню регистрации. После проверки закрывается нарушение.")]
+    [InlineData("How to create a violation card?", "Creating a violation card", "Creating a monitoring task",
+        "Request card", "The violation is recorded in the log.", "Create the request card from the registration menu. After validation, close the violation.")]
+    public async Task SearchAsync_FrequentConceptAndCompetingCardSections_RanksTargetHeadingFirst(
+        string query, string target, string monitoring, string requestCard, string ordinaryNote, string requestExample)
+    {
+        using var fixture = new IndexTestLibrary();
+        using var provider = DemoProvider();
+        var token = TestContext.Current.CancellationToken;
+        string[] headings = [monitoring, requestCard, .. Enumerable.Range(1, 25).Select(number => $"§ {number}"), target];
+        string[] bodies = [ordinaryNote, requestExample, .. Enumerable.Repeat(ordinaryNote, 25), ordinaryNote];
+        var document = await fixture.OpenTextAsync(string.Join('\n', bodies), token);
+        await fixture.PublishAsync(document, WithHeadings(), token);
+
+        var response = await new SearchEngine(fixture.Index, provider).SearchAsync(document.DocumentId,
+            new SearchQuery(query, Sensitivity: SearchSensitivity.Medium), token);
+
+        response.Results[0].FragmentIds.Should().Contain(headings.Length - 1, "the heading's concepts must outweigh competing mentions");
+        response.Results[0].Explanation.ProximityContribution.Should().BeGreaterThan(0);
+        response.Results.Should().Contain(result => result.SectionPath.Headings.Contains(requestCard));
+
+        async IAsyncEnumerable<Fragment> WithHeadings()
+        {
+            await foreach (var fragment in IndexTestLibrary.Fragments(document.DocumentId, bodies).WithCancellation(token))
+            {
+                string heading = headings[fragment.FragmentId];
+                yield return fragment with { SectionPath = new([heading]), HeadingText = heading };
+            }
+        }
+    }
+
     [Fact]
     [Trait("AC", "AC-06")]
     public async Task SearchAsync_NaturalQuestionWithDemoDictionary_RanksAnswerInTopThree()

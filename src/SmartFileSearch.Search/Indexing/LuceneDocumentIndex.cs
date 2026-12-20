@@ -54,7 +54,7 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
         SearchMode mode, int maxCandidates, SearchOptions? options, CancellationToken cancellationToken)
     {
         LuceneQuery luceneQuery = CandidateQuery.Build(query, mode, options, cancellationToken);
-        var weights = CandidateQuery.GetIdfWeights(snapshot.Reader, query, options is null, cancellationToken);
+        var weights = CandidateQuery.GetIdfWeights(snapshot.Reader, query, mode, options is null, cancellationToken);
         return new IndexCandidates(Find(snapshot, documentId, luceneQuery, maxCandidates, cancellationToken), weights);
     }
 

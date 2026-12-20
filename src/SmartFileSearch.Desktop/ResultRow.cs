@@ -52,6 +52,9 @@ public sealed partial class ResultRow : ObservableObject
     internal static IReadOnlyList<ResultRow> CreateRows(SearchResponse? response, FileFormat format, LocalizedText text) =>
         response?.Results.Select((result, index) => new ResultRow(index, result, format, text)).ToArray() ?? [];
 
+    internal static ResultRow CreateCitation(int index, SearchResult source, FileFormat format, LocalizedText text) =>
+        new(index, source, format, text);
+
     internal void Localize(LocalizedText text)
     {
         Labels = text;

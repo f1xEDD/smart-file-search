@@ -44,10 +44,42 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="12,8" />
         </Style>
+        <Style Selector="Button.answerCitation">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            <Setter Property="Padding" Value="3,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
         <StackPanel Margin="22,10,22,0" Spacing="8">
+            <Border x:Name="AnswerBlock" IsVisible="{Binding ShowAnswerBlock}" Classes="searchBanner">
+                <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="section" Text="{Binding Text[AnswerTitle]}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" x:Name="CancelAnswerButton" Classes="shellButton"
+                                Content="{Binding Text[Cancel]}" IsVisible="{Binding GeneratingAnswer}"
+                                Command="{Binding CancelAnswerCommand}" />
+                    </Grid>
+                    <TextBlock x:Name="AnswerState" Text="{Binding AnswerMessage}" Classes="muted contentWrap"
+                               IsVisible="{Binding AnswerMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <ScrollViewer MaxHeight="184" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <desktop:AnswerBody x:Name="AnswerTextBody" Body="{Binding AnswerText}"
+                                            Citations="{Binding AnswerCitations}" OpenCitation="{Binding OpenAnswerCitationCommand}"
+                                            Classes="documentText contentWrap" TextWrapping="Wrap" />
+                    </ScrollViewer>
+                    <desktop:AnswerBody x:Name="AnswerSearchedSources" Body="{Binding AnswerSearchedSources}"
+                                        Citations="{Binding AnswerCitations}" OpenCitation="{Binding OpenAnswerCitationCommand}"
+                                        IsVisible="{Binding HasSearchedSources}"
+                                        Classes="muted contentWrap" TextWrapping="Wrap" />
+                    <TextBlock x:Name="AnswerRephraseHint" Classes="muted contentWrap" Text="{Binding Text[AnswerRephrase]}"
+                               IsVisible="{Binding AnswerNoAnswer}" />
+                    <TextBlock x:Name="AnswerWarning" Classes="warning contentWrap" Text="{Binding Text[AnswerUnverified]}"
+                               IsVisible="{Binding AnswerUnverified}" />
+                </StackPanel>
+            </Border>
             <Border IsVisible="{Binding ShowSourceMissing}" Classes="searchBanner">
                 <TextBlock Classes="warning contentWrap" Text="{Binding Text[SourceMissingBanner]}" />
             </Border>
