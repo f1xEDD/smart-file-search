@@ -296,8 +296,8 @@ public sealed class ShellTests(HeadlessFixture fixture)
             var recent = Find<StackPanel>(window, "RecentSearches");
             Assert.True(recent.IsEffectivelyVisible);
             Assert.Equal(8, viewModel.RecentQueries.Count);
-            Assert.Equal("query 9", viewModel.RecentQueries[0]);
-            Assert.Equal("query 2", viewModel.RecentQueries[^1]);
+            Assert.Equal("query 9", viewModel.RecentQueries[0].Query);
+            Assert.Equal("query 2", viewModel.RecentQueries[^1].Query);
             Click(window, Find<Button>(window, "OpenSettings"));
             var settings = Find<SettingsView>(window, "SettingsPage");
             Click(window, Find<RadioButton>(settings, "SetModeExact"));

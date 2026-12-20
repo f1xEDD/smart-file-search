@@ -1,0 +1,167 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:desktop="using:SmartFileSearch.Desktop"
+             x:Class="SmartFileSearch.Desktop.SearchResultsView"
+             x:DataType="desktop:MainWindowViewModel">
+    <UserControl.Styles>
+        <Style Selector="ListBox#ResultList ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="1" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" Margin="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="Stretch" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox#ResultList ListBoxItem:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SelSide}" />
+        </Style>
+        <Style Selector="ListBox#ResultList ListBoxItem:selected">
+            <Setter Property="Background" Value="{DynamicResource GroupedBg}" />
+        </Style>
+        <Style Selector="Border.tierBar">
+            <Setter Property="Width" Value="3" />
+            <Setter Property="CornerRadius" Value="1.5" />
+            <Setter Property="Background" Value="{DynamicResource Hair}" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+        <Style Selector="Border.tierBar.active">
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="TextBlock.explanation">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Border.searchBanner">
+            <Setter Property="Background" Value="{DynamicResource GroupedBg}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel Margin="22,10,22,0" Spacing="8">
+            <Border IsVisible="{Binding ShowSourceMissing}" Classes="searchBanner">
+                <TextBlock Classes="warning contentWrap" Text="{Binding Text[SourceMissingBanner]}" />
+            </Border>
+            <ItemsControl ItemsSource="{Binding SearchNotices}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="desktop:SearchNoticeLine">
+                        <Border Classes.searchBanner="{Binding IsBanner}" Margin="0,0,0,4">
+                            <TextBlock Classes="contentWrap muted" Classes.warning="{Binding IsBanner}" Text="{Binding Text}" />
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <Grid Grid.Row="1" x:Name="ResultLayout" ColumnDefinitions="*,*" RowDefinitions="*">
+            <Grid x:Name="ResultColumn" RowDefinitions="Auto,*">
+                <Border IsVisible="{Binding HasResults}" BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,0,1"
+                        Padding="22,9">
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="ResultsSummary" Text="{Binding ResultsSummary}" Classes="section muted" />
+                        <TextBlock x:Name="ResultsProgress" Text="{Binding SearchMessageTitle}" Classes="muted contentWrap"
+                                   IsVisible="{Binding SearchMessageTitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                </Border>
+                <ListBox Grid.Row="1" x:Name="ResultList" ItemsSource="{Binding Results}"
+                         SelectedItem="{Binding SelectedResult, Mode=TwoWay}" IsVisible="{Binding HasResults}"
+                         AutoScrollToSelectedItem="True" Padding="0" Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{Binding Text[SearchResultsList]}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="desktop:ResultRow">
+                            <Border BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,0,1">
+                                <StackPanel Margin="21,11" Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <TextBlock Text="{Binding Location}" ToolTip.Tip="{Binding Location}"
+                                                   Classes="muted ellipsize" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
+                                                        AutomationProperties.AccessibilityView="Raw">
+                                                <Border Classes="tierBar active" Height="5" />
+                                                <Border Classes="tierBar" Classes.active="{Binding SecondBar}" Height="9" />
+                                                <Border Classes="tierBar" Classes.active="{Binding ThirdBar}" Height="13" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Tier}" Classes="section" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <desktop:HighlightedText Classes="documentText contentWrap" Result="{Binding Result}"
+                                                             MarkBrush="{DynamicResource Mark}" MarkInkBrush="{DynamicResource MarkInk}"
+                                                             MaxLines="3" TextWrapping="WrapWithOverflow" TextTrimming="WordEllipsis" />
+                                    <Button Classes="shellButton" HorizontalAlignment="Left" FontSize="12"
+                                            Padding="7,3" Content="{Binding ExplanationLabel}"
+                                            Click="OnExplanationClick"
+                                            Command="{Binding $parent[UserControl].((desktop:MainWindowViewModel)DataContext).ToggleExplanationCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <Border IsVisible="{Binding ShowExplanation}" Background="{DynamicResource Content}"
+                                            Padding="10" CornerRadius="8">
+                                        <StackPanel Spacing="6">
+                                            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                                                <TextBlock Classes="explanation section" Text="{Binding Labels[SearchExplainQuery]}" />
+                                                <TextBlock Grid.Column="1" Classes="explanation section" Text="{Binding Labels[SearchExplainText]}" />
+                                                <TextBlock Grid.Column="2" Classes="explanation section" Text="{Binding Labels[SearchExplainKind]}" />
+                                                <TextBlock Grid.Column="3" Classes="explanation section" Text="{Binding Labels[SearchExplainContribution]}" />
+                                            </Grid>
+                                            <Border Classes="hairline" />
+                                            <ItemsControl ItemsSource="{Binding Concepts}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="desktop:ExplanationRow">
+                                                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6" Margin="0,3">
+                                                            <TextBlock Classes="explanation" Text="{Binding Query}" />
+                                                            <TextBlock Grid.Column="1" Classes="explanation" Text="{Binding Matched}" />
+                                                            <TextBlock Grid.Column="2" Classes="explanation" Text="{Binding Kind}" />
+                                                            <TextBlock Grid.Column="3" Classes="explanation" Text="{Binding Contribution}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <ItemsControl ItemsSource="{Binding Features}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <TextBlock Classes="explanation muted" Text="{Binding}" Margin="0,2" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !HasResults}">
+                    <Border Margin="22,18" Classes.searchBanner="{Binding ShowIndexWarning}">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="SearchMessage" Text="{Binding SearchMessageTitle}" Classes="section contentWrap" FontSize="16" />
+                            <TextBlock Text="{Binding SearchMessageDetail}" Classes="muted contentWrap" />
+                            <Button x:Name="SearchAction" Classes="shellButton" Content="{Binding SearchActionLabel}"
+                                    IsVisible="{Binding SearchActionLabel, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    Command="{Binding SearchActionCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </Grid>
+            <Border x:Name="PreviewColumn" Grid.Column="1" BorderBrush="{DynamicResource Hair}" BorderThickness="1,0,0,0">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="22,14" Spacing="10" AutomationProperties.Name="{Binding Text[SearchPreview]}">
+                        <TextBlock Classes="section" Text="{Binding Text[SearchPreview]}" />
+                        <TextBlock Classes="muted contentWrap" Text="{Binding Text[SearchPreviewPrompt]}"
+                                   IsVisible="{Binding ShowPreviewPrompt}" />
+                        <TextBlock Classes="muted contentWrap" Text="{Binding SelectedResult.Location, FallbackValue={x:Null}}" />
+                        <desktop:HighlightedText x:Name="PreviewText" Classes="documentText contentWrap"
+                                                 Result="{Binding SelectedResult.Result, FallbackValue={x:Null}}"
+                                                 MarkBrush="{DynamicResource Mark}" MarkInkBrush="{DynamicResource MarkInk}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

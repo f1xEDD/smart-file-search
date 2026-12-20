@@ -17,6 +17,48 @@ public sealed class SearchServiceTests
     private static readonly SearchQuery Query = new("tide readings", SearchMode.Exact);
 
     [Fact]
+    public async Task SearchAsync_RecordingDisabled_ReturnsResultsWithoutWritingHistory()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new ApplicationTestLibrary();
+        string path = await fixture.WriteTextAsync("tides.txt", Source, token);
+        Guid id = (await fixture.Documents.OpenOrIndexAsync(path, new(), null, token)).Document!.DocumentId;
+        var history = fixture.Services.GetRequiredService<IQueryHistory>();
+
+        var live = await fixture.Search.SearchAsync(id, Query, recordHistory: false, token);
+
+        Assert.Equal(SearchStatus.Succeeded, live.Status);
+        Assert.NotEmpty(live.Response!.Results);
+        Assert.Empty(await history.ListAsync(token));
+        Assert.Equal(SearchStatus.Succeeded, (await fixture.Search.SearchAsync(id, Query, token)).Status);
+        Assert.Single(await history.ListAsync(token));
+    }
+
+    [Fact]
+    public async Task RecordHistoryAsync_RepeatedQueryAndDisabledHistory_CoalescesByDocumentModeAndText()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new ApplicationTestLibrary();
+        var history = fixture.Services.GetRequiredService<IQueryHistory>();
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        var smart = Query with { Mode = SearchMode.Smart };
+
+        await fixture.Search.RecordHistoryAsync(first, Query, token);
+        await fixture.Search.RecordHistoryAsync(first, Query, token);
+        await fixture.Search.RecordHistoryAsync(first, smart, token);
+        await fixture.Search.RecordHistoryAsync(second, smart, token);
+        await fixture.Search.RecordHistoryAsync(second, new(" "), token);
+        await fixture.Services.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings(HistoryEnabled: false), token);
+        await fixture.Search.RecordHistoryAsync(second, new("other"), token);
+
+        Assert.Collection(await history.ListAsync(token),
+            item => Assert.Equal((Query.Text, SearchMode.Smart, (Guid?)second), (item.Query, item.Mode, item.DocumentId)),
+            item => Assert.Equal((Query.Text, SearchMode.Smart, (Guid?)first), (item.Query, item.Mode, item.DocumentId)),
+            item => Assert.Equal((Query.Text, SearchMode.Exact, (Guid?)first), (item.Query, item.Mode, item.DocumentId)));
+    }
+
+    [Fact]
     public async Task SearchAsync_HistoryDisabledThenDocumentDeleted_KeepsOnlyEnabledNonEmptySearch()
     {
         var token = TestContext.Current.CancellationToken;
