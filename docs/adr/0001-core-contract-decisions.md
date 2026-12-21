@@ -534,3 +534,10 @@
      размеру, лицензии и отсутствию сетевых зависимостей; полная транзитивная цепочка вносится в allowlist и
      THIRD-PARTY-NOTICES. Если требуемая цепочка тянет сетевые/телеметрические пакеты или не-permissive лицензии —
      остановиться и доложить Lead.
+     Уточнение 1 (Lead, 2026-12-21): выбран `bblanchon.PDFium.{Win32,Linux,macOS}` 161.0.8218 (Apache-2.0 пакеты,
+     PDFium BSD-3-Clause, без NuGet-зависимостей) с собственным P/Invoke. Перечень `licenses/rust-library.html`
+     в архиве сборки — это уведомления для стандартной библиотеки Rust (MIT/Apache-2.0); упомянутые в нём
+     out-of-tree зависимости `fortanix-sgx-abi` (MPL-2.0, только для цели SGX) и `gmp-mpfr-sys`/`rug` (LGPL-3.0+,
+     инструменты тестов набора Rust) не компонуются в бинарники для win/linux/macOS. Сборка допускается; в
+     THIRD-PARTY-NOTICES включить тексты MIT (обёртка), BSD-3-Clause (PDFium), Apache-2.0 и уведомления Rust из
+     архива как есть.
