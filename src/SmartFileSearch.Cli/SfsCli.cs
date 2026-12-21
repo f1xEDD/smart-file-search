@@ -289,60 +289,13 @@ public static class SfsCli
                 await CorpusEvaluation.RequireVectorsAsync(indexed, indexed.ToResult().Document, token).ConfigureAwait(false);
             }
             bool json = parse.GetValue(askJson);
-            AnswerResult? result = null;
+
             Guid id = indexed.ToResult().Document.DocumentId;
             var updates = parse.GetValue(answerLength) is { } length
                 ? library.Answers.AskAsync(id, text, SearchSensitivity.Medium,
                     length == "brief" ? AnswerLength.Brief : AnswerLength.Detailed, token)
                 : library.Answers.AskAsync(id, text, token);
-            await foreach (var update in updates.ConfigureAwait(false))
-            {
-                if (update.Result is { } final)
-                {
-                    result = final;
-                }
-                else if (!json && update.Text is { } chunk)
-                {
-                    await output.WriteAsync(chunk).ConfigureAwait(false);
-                    await output.FlushAsync(token).ConfigureAwait(false);
-                }
-            }
-
-            if (result is null)
-            {
-                await error.WriteLineAsync("The answer could not be generated.").ConfigureAwait(false);
-                return 2;
-            }
-
-            if (json)
-            {
-                await output.WriteLineAsync(Serialize(new
-                {
-                    SchemaVersion = 1, result.Text, Outcome = result.Outcome.ToString(),
-                    result.NoAnswer, result.Unverified, ModelStatus = result.ModelStatus.ToString(),
-                    Backend = result.Backend?.ToString(), result.InvalidCitationCount, result.Timings,
-                    Citations = result.Citations.Select(citation => new { citation.Number, citation.FragmentIds })
-                })).ConfigureAwait(false);
-            }
-            else if (result.Outcome == AnswerOutcome.Completed)
-            {
-                await output.WriteLineAsync().ConfigureAwait(false);
-                if (result.Unverified)
-                {
-                    await error.WriteLineAsync("The answer has no verified citations.").ConfigureAwait(false);
-                }
-            }
-            else if (result.NoAnswer)
-            {
-                await output.WriteLineAsync(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
-                    ? "В документе ответа не найдено" : "No answer found in the document").ConfigureAwait(false);
-            }
-            else
-            {
-                await error.WriteLineAsync($"Answer status: {result.Outcome} ({result.ModelStatus}).").ConfigureAwait(false);
-            }
-
-            return result.Outcome is AnswerOutcome.Completed or AnswerOutcome.NoAnswer ? 0 : 2;
+            return await WriteAnswerAsync(updates, json, output, error, token).ConfigureAwait(false);
         });
 
         var answerSet = new Argument<string>("set.json");
@@ -532,6 +485,62 @@ public static class SfsCli
                 FormattableString.Invariant($"Insufficient disk space. Required: {mebibytes} MiB."),
                 FormattableString.Invariant($"Недостаточно места на диске. Требуется {mebibytes} МиБ."));
         }
+    }
+
+    internal static async Task<int> WriteAnswerAsync(IAsyncEnumerable<AnswerUpdate> updates, bool json,
+        TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        AnswerResult? result = null;
+        await foreach (var update in updates.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            if (update.Result is { } final)
+            {
+                result = final;
+            }
+        }
+
+        if (result is null)
+        {
+            await error.WriteLineAsync("The answer could not be generated.").ConfigureAwait(false);
+            return 2;
+        }
+
+        bool ru = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
+        if (json)
+        {
+            await output.WriteLineAsync(Serialize(new
+            {
+                SchemaVersion = 1, result.Text, Outcome = result.Outcome.ToString(),
+                Partial = result.Outcome == AnswerOutcome.Partial,
+                result.NoAnswer, result.Unverified, ModelStatus = result.ModelStatus.ToString(),
+                Backend = result.Backend?.ToString(), result.InvalidCitationCount, result.Timings,
+                Citations = result.Citations.Select(citation => new { citation.Number, citation.FragmentIds })
+            })).ConfigureAwait(false);
+        }
+        else if (result.Outcome is AnswerOutcome.Completed or AnswerOutcome.Partial)
+        {
+            await output.WriteLineAsync(result.Text).ConfigureAwait(false);
+            if (result.Outcome == AnswerOutcome.Partial)
+            {
+                await output.WriteLineAsync(ru ? "Точного ответа нет — ближайшее в документе"
+                    : "No exact answer — closest in the document").ConfigureAwait(false);
+            }
+            if (result.Unverified)
+            {
+                await error.WriteLineAsync("The answer has no verified citations.").ConfigureAwait(false);
+            }
+        }
+        else if (result.NoAnswer)
+        {
+            await output.WriteLineAsync(ru ? "В документе ответа не найдено" : "No answer found in the document")
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            await error.WriteLineAsync($"Answer status: {result.Outcome} ({result.ModelStatus}).").ConfigureAwait(false);
+        }
+
+        return result.Outcome is AnswerOutcome.Completed or AnswerOutcome.Partial or AnswerOutcome.NoAnswer ? 0 : 2;
     }
 
     private static string FixtureFont => Path.Combine(AppContext.BaseDirectory, "fixtures", "fonts", "DejaVuSans.ttf");

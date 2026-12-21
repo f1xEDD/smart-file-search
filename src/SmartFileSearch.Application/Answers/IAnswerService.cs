@@ -5,7 +5,7 @@ using SmartFileSearch.Core.Search;
 
 namespace SmartFileSearch.Application.Answers;
 
-public enum AnswerOutcome { Completed, NoAnswer, Disabled, ModelUnavailable, SearchUnavailable, QuestionTooLong, Error }
+public enum AnswerOutcome { Completed, NoAnswer, Disabled, ModelUnavailable, SearchUnavailable, QuestionTooLong, Error, Partial }
 
 public sealed record AnswerCitation(int Number, SearchResult Source)
 {
@@ -20,10 +20,15 @@ public sealed record AnswerResult(
 {
     public bool NoAnswer => Outcome == AnswerOutcome.NoAnswer;
     public bool Unverified => Outcome == AnswerOutcome.Completed && Citations.IsEmpty;
+    internal int CitationsBeforeFilter { get; init; }
     public ImmutableArray<AnswerCitation> SearchedSources { get; init; } = [];
 }
 
-public sealed record AnswerUpdate(string? Text = null, AnswerResult? Result = null);
+public sealed record AnswerUpdate(string? Text = null, AnswerResult? Result = null)
+{
+    /// <summary>The streamed text so far contains at least one validated citation.</summary>
+    public bool HasValidCitation { get; init; }
+}
 
 public interface IAnswerService
 {

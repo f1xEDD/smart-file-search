@@ -99,7 +99,12 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
         context.GenerationThreads = threads;
         context.BatchThreads = threads;
         context.NativeHandle.MemoryClear(false);
-        using var sampler = new DefaultSamplingPipeline { Temperature = 0, Seed = Seed, TopK = 1 };
+        using var sampler = new DefaultSamplingPipeline
+        {
+            Temperature = 0, Seed = Seed, TopK = 1,
+            Grammar = new Grammar("""root ::= "NO_ANSWER" | ("ANSWER" | "PARTIAL_ANSWER") "\n" .*""", "root"),
+            GrammarOptimization = DefaultSamplingPipeline.GrammarOptimizationMode.Basic
+        };
         var decoder = new StreamingTokenDecoder(context) { DecodeSpecialTokens = DisableThinking };
         var batch = new LLamaBatch();
         AbortCallback abort = _ => cancellationToken.IsCancellationRequested;

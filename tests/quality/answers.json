@@ -78,7 +78,8 @@
       "document": "maintenance",
       "question": "What kind of hose damage requires replacement of the pressure line?",
       "support": [
-        "Replace the cracked pressure hose"
+        "Replace the cracked pressure hose",
+        "changed whenever a crack exposes its braid"
       ]
     },
     {
@@ -156,6 +157,125 @@
       "document": "maintenance",
       "question": "What is the serial number of the sampling chamber?",
       "support": []
+    },
+    {
+      "id": "a22",
+      "document": "payments",
+      "question": "Как оформить карту рассрочки для покупателя?",
+      "support": []
+    },
+    {
+      "id": "a23",
+      "document": "payments",
+      "question": "Какая комиссия за перевод между валютными счетами?",
+      "support": []
+    },
+    {
+      "id": "a24",
+      "document": "field-notes",
+      "question": "Кто выдаёт технику допуск к работе на высоте?",
+      "support": []
+    },
+    {
+      "id": "a25",
+      "document": "water-treatment",
+      "question": "Какая доза хлора нужна для обеззараживания бассейна?",
+      "support": []
+    },
+    {
+      "id": "a26",
+      "document": "dispense-calibration",
+      "question": "Как настроить программу лояльности для постоянных покупателей?",
+      "support": []
+    },
+    {
+      "id": "a27",
+      "document": "kiln-calibration",
+      "question": "При какой температуре обжигают фарфоровые вазы?",
+      "support": []
+    },
+    {
+      "id": "a28",
+      "document": "maintenance",
+      "question": "How do I lubricate the gearbox of the conveyor motor?",
+      "support": []
+    },
+    {
+      "id": "a29",
+      "document": "glasshouse",
+      "question": "How often should the tomatoes be irrigated in winter?",
+      "support": []
+    },
+    {
+      "id": "a30",
+      "document": "spare-parts",
+      "question": "Which supplier offers overnight shipping for replacement parts?",
+      "support": []
+    },
+    {
+      "id": "a31",
+      "document": "observatory",
+      "question": "How is the orbital period of an exoplanet calculated?",
+      "support": []
+    },
+    {
+      "id": "a32",
+      "document": "field-notes",
+      "question": "Какие музыкальные инструменты входят в струнный квартет?",
+      "support": []
+    },
+    {
+      "id": "a33",
+      "document": "water-treatment",
+      "question": "Когда открылось первое метро в Лондоне?",
+      "support": []
+    },
+    {
+      "id": "a34",
+      "document": "maintenance",
+      "question": "What is the migration route of Arctic terns?",
+      "support": []
+    },
+    {
+      "id": "a35",
+      "document": "spare-parts",
+      "question": "Сколько минут нужно выпекать ржаной хлеб?",
+      "support": []
+    },
+    {
+      "id": "p01",
+      "document": "payments",
+      "question": "Как открыть карточку инцидента при повторном сбое терминала приёма платежей?",
+      "expected": "partial",
+      "support": ["оператор блокирует приём платежей до диагностики"]
+    },
+    {
+      "id": "p02",
+      "document": "field-notes",
+      "question": "Как технику отправить электронный бланк отчёта при ошибке связи?",
+      "expected": "partial",
+      "support": ["бумажный отчёт в отсек контроллера"]
+    },
+    {
+      "id": "p03",
+      "document": "maintenance",
+      "question": "How do I use the repair kit to seal a cracked pressure hose?",
+      "expected": "partial",
+      "support": ["Replace the cracked pressure hose"]
+    },
+    {
+      "id": "p04",
+      "document": "glasshouse",
+      "question": "How do I use the emergency override lever to release the amber latch when the exit shutter is blocked?",
+      "expected": "partial",
+      "support": ["controller releases the amber latch"]
+    },
+    {
+      "id": "p05",
+      "document": "payments",
+      "question": "Как оператору удалённо перезагрузить терминал при сбое приёма платежей?",
+      "expected": "partial",
+      "support": ["оператор блокирует приём платежей"]
     }
   ]
 }

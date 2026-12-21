@@ -7,13 +7,15 @@ namespace SmartFileSearch.Application.Answers;
 
 internal static partial class AnswerText
 {
+    private const int PhraseLength = 6;
+    private static readonly HashSet<string> FullInstructions = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> InstructionPhrases = BuildInstructionPhrases();
+
     private static readonly string[] ControlTags =
     [
         "<tool_call>", "</tool_call>", "<tool_response>", "</tool_response>",
         "<tts_pad>", "<tts_text_bos>", "<tts_text_eod>", "<tts_text_bos_single>"
     ];
-
-    public static bool HasNoAnswerMarker(string text) => NoAnswerMarker().IsMatch(text);
 
     public static string LimitWords(string text, int limit)
     {
@@ -115,27 +117,208 @@ internal static partial class AnswerText
         return visible.ToString();
     }
 
-    public static string Streaming(string text, ImmutableArray<AnswerCitation> sources)
+    public static (string Text, ImmutableArray<AnswerCitation> Citations, int Invalid, AnswerOutcome Outcome,
+        int BeforeFilter) Parse(
+        string raw, ImmutableArray<AnswerCitation> sources, int wordLimit, bool streaming)
     {
-        string trimmed = text.TrimStart();
-        Match incomplete = IncompleteCitation().Match(trimmed);
-        if (incomplete.Success)
+        string text = WithoutThinking(raw).TrimStart();
+        if (streaming)
         {
-            trimmed = trimmed[..incomplete.Index];
+            text = HideIncompleteMarker(IncompleteCitation().Replace(text, string.Empty));
         }
 
-        int start = trimmed.Length;
-        while (start > 0 && (char.IsLetterOrDigit(trimmed[start - 1]) || trimmed[start - 1] == '_'))
+        // Only a standalone decision line is metadata. Preserve ordinary English prose.
+        text = AnswerLine().Replace(text, string.Empty, 1).TrimStart();
+        Match leading = PartialMarker().Match(text);
+        bool marked = leading.Success && leading.Index == 0;
+        if (marked)
         {
-            start--;
+            text = text[leading.Length..].TrimStart();
         }
 
-        if (AnswerPromptBuilder.NoAnswer.AsSpan().StartsWith(trimmed.AsSpan(start), StringComparison.OrdinalIgnoreCase))
+        Match boundary = SentenceEnd().Match(text);
+        if (!boundary.Success && streaming)
         {
-            trimmed = trimmed[..start];
+            return (string.Empty, [], 0, AnswerOutcome.NoAnswer, 0);
         }
-        var validated = Validate(trimmed, sources);
-        return validated.Citations.IsEmpty && HasNoAnswerMarker(text) ? string.Empty : validated.Text;
+        int end = boundary.Success ? boundary.Index + boundary.Length : text.Length;
+        string first = text[..end];
+        if (IsInstruction(first) && (Validate(first, sources).Citations.IsEmpty ||
+            FullInstructions.Contains(string.Join(' ', Words(first)))))
+        {
+            text = text[end..].TrimStart();
+        }
+
+        marked |= PartialMarker().IsMatch(text);
+        text = PartialMarker().Replace(text, string.Empty).TrimStart();
+        Match refusal = NoAnswerMarker().Match(text);
+        int discardedInvalid = 0;
+        if (refusal.Success)
+        {
+            marked = true;
+            // A trailing refusal applies to the preceding explanation only. Never let a later
+            // citation support it. Retain compatibility with a leading marker followed by evidence.
+            if (refusal.Index > 0)
+            {
+                discardedInvalid = Validate(text[(refusal.Index + refusal.Length)..], sources).Invalid;
+                text = text[..refusal.Index];
+            }
+            else
+            {
+                text = NoAnswerMarker().Replace(text, string.Empty).TrimStart();
+            }
+        }
+
+        text = LimitWords(text, wordLimit);
+        var validated = Validate(text, sources);
+        int invalid = (int)Math.Min(int.MaxValue, (long)validated.Invalid + discardedInvalid);
+        // Keep invalid counts, but expose only sources attached to visible text.
+        int beforeFilter = validated.Citations.Length;
+        if (text.Contains('[', StringComparison.Ordinal))
+        {
+            string filtered = RemoveRedundantTails(text, sources, streaming);
+            if (filtered != text)
+            {
+                validated = Validate(filtered, sources);
+            }
+        }
+        string visible = CitationLine().Replace(validated.Text, string.Empty);
+        if (visible != validated.Text)
+        {
+            validated = Validate(visible, sources);
+        }
+
+        string[] sentences = Sentences(visible).ToArray();
+        marked |= sentences.Length > 0 && !CitationPattern().IsMatch(sentences[0]) && IsAbsence(sentences[0]);
+        if (sources.IsEmpty || sentences.Length == 0 || marked && !sentences.Any(HasCitedFact))
+        {
+            return (string.Empty, [], invalid, AnswerOutcome.NoAnswer, beforeFilter);
+        }
+
+        return (streaming ? validated.Text : validated.Text.Trim(), validated.Citations, invalid,
+            marked ? AnswerOutcome.Partial : AnswerOutcome.Completed, beforeFilter);
+    }
+
+    private static bool HasCitedFact(string sentence) =>
+        CitationPattern().IsMatch(sentence) && InstructionWord().Count(sentence) >= 5 && !IsAbsence(sentence);
+
+    private static bool IsAbsence(string sentence) =>
+        DocumentContext().IsMatch(sentence) && MissingInformation().IsMatch(sentence);
+
+    internal static IEnumerable<string> Sentences(string text)
+    {
+        int start = 0;
+        foreach (Match end in SentenceEnd().Matches(text))
+        {
+            int next = end.Index + end.Length;
+            string sentence = text[start..next].Trim();
+            if (sentence.Length > 0)
+            {
+                yield return sentence;
+            }
+            start = next;
+        }
+        if (start < text.Length && !string.IsNullOrWhiteSpace(text[start..]))
+        {
+            yield return text[start..];
+        }
+    }
+
+    private static string RemoveRedundantTails(string text, ImmutableArray<AnswerCitation> sources, bool streaming)
+    {
+        int start = 0;
+        var result = new StringBuilder(text.Length);
+        foreach (Match end in SentenceEnd().Matches(text))
+        {
+            var tail = end.Groups["tail"];
+            int next = end.Index + end.Length;
+            // Hold a possible first redundant label until the next chunk disambiguates it.
+            var rest = text.AsSpan(next).TrimStart(" \t");
+            bool pending = streaming && rest.IsEmpty;
+            bool remove = tail.Success && (pending || CitationPattern().Count(tail.Value) >= 2) &&
+                (rest.IsEmpty || rest[0] is '\r' or '\n') &&
+                !Validate(text[start..end.Index], sources).Citations.IsEmpty;
+            result.Append(text, start, (remove ? tail.Index : next) - start);
+            start = next;
+        }
+        return result.Append(text, start, text.Length - start).ToString();
+    }
+
+    [GeneratedRegex(@"(?:\A|(?<=[\r\n]))[ \t]*(?:\[[0-9]+\][ \t,;]*)+[.!?…]*(?:\r?\n|\r|\z)")]
+    private static partial Regex CitationLine();
+
+    // Keep trailing labels with their claim. A list number or decimal point is not a stop.
+    [GeneratedRegex(@"[\r\n]+|(?:(?<!\d)\.|(?<=\d)\.(?!\d)(?<!^[ \t]*\d+\.)|[!?…])[.!?…]*(?<tail>(?:[ \t]*\[[0-9, +–-]+\])+)?", RegexOptions.Multiline)]
+    private static partial Regex SentenceEnd();
+
+    private static HashSet<string> BuildInstructionPhrases()
+    {
+        string[] instructions =
+        [
+            AnswerPromptBuilder.Instructions(ru: true, brief: true),
+            AnswerPromptBuilder.Instructions(ru: true, brief: false),
+            AnswerPromptBuilder.Instructions(ru: false, brief: true),
+            AnswerPromptBuilder.Instructions(ru: false, brief: false),
+            // Also recognize the direct-answer preambles produced by the former numbered prompt.
+            "Answer directly for the specified object and conditions.",
+            "Есть прямой ответ для указанного объекта и условий — дай его со ссылкой [n] после каждого утверждения.",
+            "The excerpts explicitly answer the question for the specified object and conditions: answer directly, citing each claim with [n]."
+        ];
+        var phrases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string sentence in instructions.SelectMany(instruction => instruction.Split('.')))
+        {
+            string[] words = Words(sentence);
+            if (words.Length >= PhraseLength)
+            {
+                FullInstructions.Add(string.Join(' ', words));
+            }
+            for (int length = 2; length < PhraseLength && length <= words.Length; length++)
+            {
+                phrases.Add(string.Join(' ', words, 0, length));
+            }
+            for (int i = 0; i + PhraseLength <= words.Length; i++)
+            {
+                phrases.Add(string.Join(' ', words, i, PhraseLength));
+            }
+        }
+        return phrases;
+    }
+
+    private static bool IsInstruction(string line)
+    {
+        string[] words = Words(line);
+        if (words.Length < PhraseLength)
+        {
+            return InstructionPhrases.Contains(string.Join(' ', words));
+        }
+        for (int i = 0; i + PhraseLength <= words.Length; i++)
+        {
+            if (InstructionPhrases.Contains(string.Join(' ', words, i, PhraseLength)))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static string[] Words(string line) =>
+        InstructionWord().Matches(line.Replace("[n]", "", StringComparison.OrdinalIgnoreCase))
+            .Select(match => match.Value).ToArray();
+
+    private static string HideIncompleteMarker(string text)
+    {
+        Match tail = MarkerTail().Match(text.TrimEnd());
+        if (!tail.Success)
+        {
+            return text;
+        }
+
+        var word = tail.Groups[2].ValueSpan;
+        bool prefix = tail.Groups[1].Success
+            ? word.Length < "ANSWER".Length && "ANSWER".AsSpan().StartsWith(word, StringComparison.OrdinalIgnoreCase)
+            : "PARTIAL".AsSpan().StartsWith(word, StringComparison.OrdinalIgnoreCase) ||
+              "NO".AsSpan().StartsWith(word, StringComparison.OrdinalIgnoreCase);
+        return prefix ? text[..tail.Index] : text;
     }
 
     public static (string Text, ImmutableArray<AnswerCitation> Citations, int Invalid) Validate(
@@ -182,7 +365,7 @@ internal static partial class AnswerText
             return labels.ToString();
         });
 
-        return (NoAnswerMarker().Replace(cleaned, string.Empty), citations.ToImmutable(), invalid);
+        return (cleaned, citations.ToImmutable(), invalid);
 
         void AddInvalid(decimal count) => invalid = (int)Math.Min(int.MaxValue, invalid + count);
     }
@@ -196,6 +379,32 @@ internal static partial class AnswerText
     [GeneratedRegex(@"\[[0-9+\s,–-]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex IncompleteCitation();
 
-    [GeneratedRegex(@"\bNO_ANSWER\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\p{L}+")]
+    private static partial Regex InstructionWord();
+
+    [GeneratedRegex(@"\b((?:NO|PARTIAL)\s*_\s*)?([a-z]*)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MarkerTail();
+
+    [GeneratedRegex(@"\AANSWER[ \t]*(?:[\r\n]+|\z)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AnswerLine();
+
+    [GeneratedRegex(@"\b(?:нет\s+(?:(?:прямой|точной|конкретной|никакой)\s+)?(?:информации|сведений|данных|описания|упоминания|ответа)|" +
+        @"не\s+(?:содерж(?:ит|ат)|(?:описан|предусмотрен|указан|приведен|приведён|упомянут|определен|определён|представлен)(?:а|о|ы)?|упоминается|упоминаются|указывается|описывается|приводится|приводятся)|" +
+        @"отсутству(?:ет|ют)|lacks|(?:is|are|was|were)\s+absent|" +
+        @"no\s+(?:(?:direct|specific|explicit|relevant)\s+)?(?:information|details|mention|description|answer|data)|" +
+        @"(?:does\s+not|do\s+not|doesn't|don't)\s+(?:contain|mention|specify|describe|provide|state|cover|include)|" +
+        @"not\s+(?:explicitly\s+)?(?:described|specified|mentioned|provided|stated|covered|included|defined|found))\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MissingInformation();
+
+    [GeneratedRegex(@"\b(?:документ(?:е|ах|ы|а|ов)?|фрагмент(?:е|ах|ы|а|ов)?|предоставленн\p{L}+|" +
+        @"руководств\p{L}*|материалах|источниках|documents?|excerpts?|fragments?|manual|provided\s+(?:text|sources?|materials?|context|passages?))\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DocumentContext();
+
+    [GeneratedRegex(@"\bPARTIAL\s*_\s*ANSWER\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PartialMarker();
+
+    [GeneratedRegex(@"\bNO\s*_\s*ANSWER\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NoAnswerMarker();
 }
