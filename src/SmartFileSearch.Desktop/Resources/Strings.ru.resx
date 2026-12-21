@@ -303,4 +303,10 @@
   <data name="UnsupportedFigure" xml:space="preserve"><value>Рисунок (формат не поддерживается)</value></data>
   <data name="CpuNotNow" xml:space="preserve"><value>Не сейчас</value></data>
   <data name="FigureTooLarge" xml:space="preserve"><value>Рисунок слишком большой</value></data>
+  <data name="ModelHint" xml:space="preserve"><value>Модели не установлены —</value></data>
+  <data name="InstallModels" xml:space="preserve"><value>Установить модели</value></data>
+  <data name="RestartModels" xml:space="preserve"><value>Перезапустите приложение</value></data>
+  <data name="SetupRunning" xml:space="preserve"><value>Установка моделей уже выполняется</value></data>
+  <data name="SetupFailed" xml:space="preserve"><value>Ошибка установки или отмена</value></data>
+  <data name="EmbeddingMissing" xml:space="preserve"><value>Модель смыслового поиска не установлена</value></data>
 </root>

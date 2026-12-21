@@ -499,6 +499,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(SearchActionLabel));
         OnPropertyChanged(nameof(CanAskAnswer));
         OnPropertyChanged(nameof(ShowAnswerBlock));
+        OnPropertyChanged(nameof(ShowModelHint));
         EscapeCommand.NotifyCanExecuteChanged();
     }
 }

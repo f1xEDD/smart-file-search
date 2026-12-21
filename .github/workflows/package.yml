@@ -1,0 +1,25 @@
+name: Package macOS and Linux
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, rid: linux-x64 }
+          - { os: macos-latest, rid: osx-arm64 }
+          - { os: macos-latest, rid: osx-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - shell: pwsh
+        run: ./build/publish.ps1 -Rid ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SmartFileSearch-${{ matrix.rid }}
+          path: artifacts/*.tar.gz
+          if-no-files-found: error

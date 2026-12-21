@@ -27,6 +27,8 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
         }
     }
 
+    public bool HasEmbeddingModel => generator.Inspect().Status == ModelStatus.Ready;
+
     public event Action<Guid>? RepairRequested;
     private const int BatchSize = 16;
     private static readonly SemanticIndexOutcome Unavailable = new(false, TimeSpan.Zero, 0, 0);

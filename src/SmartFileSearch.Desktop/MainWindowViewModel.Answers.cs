@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Settings;
+using SmartFileSearch.Application.Searching;
 using SmartFileSearch.Core.Answers;
 using SmartFileSearch.Core.Search;
 
@@ -46,7 +47,50 @@ public sealed partial class MainWindowViewModel
 
     public string AnswerThreadHint => Text.Format("AnswerThreadHint", _answerModel.DefaultThreads);
 
-    public string AnswerModelMessage => Text[AnswerModelMessageKey];
+    private bool _dismissedModels;
+    private bool _modelsChecked;
+    private bool _missingEmbedding;
+    private string? _setupStatus;
+
+    public string AnswerModelMessage => _modelsChecked ? Text[AnswerModelMessageKey] : string.Empty;
+    public string? SetupMessage => _setupStatus is not null ? Text[_setupStatus] :
+        _missingEmbedding && _answerModel.Status == ModelStatus.Ready ? Text["EmbeddingMissing"] : null;
+    public bool NeedsModels => _modelsChecked && (_answerModel.Status != ModelStatus.Ready || _missingEmbedding);
+    public bool ShowModelHint => NeedsModels && !_dismissedModels && !ShowAnswerBlock;
+    public string ModelHint => Text[_setupStatus ?? "ModelHint"];
+
+    [RelayCommand]
+    private void DismissModels()
+    {
+        _dismissedModels = true;
+        OnPropertyChanged(nameof(ShowModelHint));
+    }
+
+    [RelayCommand]
+    private async Task InstallModelsAsync()
+    {
+        string name = OperatingSystem.IsWindows() ? "SmartFileSearch.ModelSetup.exe" : "SmartFileSearch.ModelSetup";
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, name))
+            {
+                UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AppContext.BaseDirectory
+            });
+            if (process is null) throw new InvalidOperationException();
+            await process.WaitForExitAsync();
+            _setupStatus = process.ExitCode switch
+            {
+                0 => "RestartModels",
+                3 => "SetupRunning",
+                _ => "SetupFailed"
+            };
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            _setupStatus = "SetupFailed";
+        }
+        NotifyAnswerPresentation();
+    }
 
     private string AnswerModelMessageKey => _answerModel.Status switch
     {
@@ -241,6 +285,12 @@ public sealed partial class MainWindowViewModel
                 }
                 var model = await service.GetModelInfoAsync(cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
+                if (_services.GetService<SemanticIndex>() is { } semantic)
+                {
+                    _missingEmbedding = !await Task.Run(() => semantic.HasEmbeddingModel, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                _modelsChecked = true;
                 _answerModel = model;
                 if (model.Status == ModelStatus.Ready && StatusKey is "AnswerModelFailed" or "AnswerModelMissing")
                 {
@@ -254,6 +304,7 @@ public sealed partial class MainWindowViewModel
             catch (Exception exception)
             {
                 Trace.TraceWarning("Local answer model inspection failed ({0}).", exception.GetType().Name);
+                _modelsChecked = true;
                 _answerModel = _answerModel with { Status = ModelStatus.Invalid };
                 NotifyAnswerPresentation();
             }
@@ -267,6 +318,10 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(IsBriefAnswer));
         OnPropertyChanged(nameof(IsDetailedAnswer));
         OnPropertyChanged(nameof(AnswerThreadHint));
+        OnPropertyChanged(nameof(SetupMessage));
+        OnPropertyChanged(nameof(NeedsModels));
+        OnPropertyChanged(nameof(ShowModelHint));
+        OnPropertyChanged(nameof(ModelHint));
         OnPropertyChanged(nameof(AnswerModelMessage));
         OnPropertyChanged(nameof(CanAskAnswer));
         OnPropertyChanged(nameof(ShowAnswerBlock));

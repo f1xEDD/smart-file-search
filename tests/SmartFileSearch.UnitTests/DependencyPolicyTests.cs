@@ -96,7 +96,17 @@ public sealed partial class DependencyPolicyTests(ITestOutputHelper output)
         sourceProjects.Should().NotBeEmpty();
         foreach (string project in sourceProjects)
         {
-            string assemblyName = XDocument.Load(Path.Combine(root, project))
+            const string setup = "src/SmartFileSearch.ModelSetup/SmartFileSearch.ModelSetup.csproj";
+            var definition = XDocument.Load(Path.Combine(root, project));
+            var references = definition.Descendants("ProjectReference");
+            if (project == setup)
+            {
+                references.Should().BeEmpty();
+                continue; // ADR §113 — only the standalone installer may use HTTP.
+            }
+            references.Select(r => Path.GetFileName((string?)r.Attribute("Include")))
+                .Should().NotContain("SmartFileSearch.ModelSetup.csproj");
+            string assemblyName = definition
                 .Descendants("AssemblyName")
                 .SingleOrDefault()?.Value ?? Path.GetFileNameWithoutExtension(project);
             string assemblyPath = Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll");

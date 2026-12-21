@@ -19,6 +19,39 @@ public sealed partial class DocumentLoadingTests
 {
     [Fact]
     [Trait("AC", "AC-27")]
+    public async Task Initialize_IndexesDeletedWithDatabaseRetained_ShowsStaleLibraryEntry()
+    {
+        using var data = new TestData();
+        string path = await WriteSourceAsync(data, "Retained.txt");
+        using (var original = DesktopHost.Build(new(data.Path)))
+        {
+            await InWindowAsync(original, async (_, vm) =>
+            {
+                await vm.OpenDroppedFilesCommand.ExecuteAsync(new[] { path });
+                Assert.Equal(IndexingStatus.Indexed, vm.LastIndexingStatus);
+            });
+        }
+
+        Directory.Delete(Path.Combine(data.Path, "indexes"), recursive: true);
+        Assert.True(File.Exists(Path.Combine(data.Path, "app.db")));
+        using var restarted = DesktopHost.Build(new(data.Path));
+        await fixture.RunInWindowAsync(restarted, (_, vm) =>
+        {
+            var row = Assert.Single(vm.VisibleDocuments);
+            Assert.Equal(IndexState.Stale, row.Item?.Document.IndexState);
+            Assert.Equal(vm.Text["Stale"], row.Subtitle);
+            Assert.True(row.HasWarning);
+            return Task.CompletedTask;
+        }, beforeShow: vm =>
+        {
+            Assert.False(vm.ShowModelHint);
+            Assert.False(vm.NeedsModels);
+            Assert.Empty(vm.AnswerModelMessage);
+        }, cancellationToken: Token);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-27")]
     public async Task Initialize_InterruptedBuild_RemovesStagingAndOffersReindexOnTheCard()
     {
         using var data = new TestData();

@@ -303,4 +303,10 @@
   <data name="UnsupportedFigure" xml:space="preserve"><value>Figure (unsupported format)</value></data>
   <data name="CpuNotNow" xml:space="preserve"><value>Not now</value></data>
   <data name="FigureTooLarge" xml:space="preserve"><value>Figure too large</value></data>
+  <data name="ModelHint" xml:space="preserve"><value>Models not installed —</value></data>
+  <data name="InstallModels" xml:space="preserve"><value>Install models</value></data>
+  <data name="RestartModels" xml:space="preserve"><value>Restart the application</value></data>
+  <data name="SetupRunning" xml:space="preserve"><value>Model installation is already running</value></data>
+  <data name="SetupFailed" xml:space="preserve"><value>Setup failed or cancelled</value></data>
+  <data name="EmbeddingMissing" xml:space="preserve"><value>Semantic search model is not installed</value></data>
 </root>

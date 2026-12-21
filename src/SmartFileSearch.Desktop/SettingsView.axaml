@@ -159,8 +159,15 @@
                                        AutomationProperties.Name="{Binding Text[AnswerMaxThreads]}" />
                     </Grid>
                     <Border Classes="hairline" Margin="14,0" />
-                    <TextBlock x:Name="AnswerModelStatus" Classes="muted contentWrap" Margin="14,9"
-                               Text="{Binding AnswerModelMessage}" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,9" ColumnSpacing="8">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="AnswerModelStatus" Classes="muted contentWrap" Text="{Binding AnswerModelMessage}" />
+                            <TextBlock Classes="muted contentWrap" Text="{Binding SetupMessage}"
+                                       IsVisible="{Binding SetupMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                        <Button x:Name="InstallModels" Grid.Column="1" Classes="shellButton" IsVisible="{Binding NeedsModels}"
+                                Content="{Binding Text[InstallModels]}" Command="{Binding InstallModelsCommand}" />
+                    </Grid>
                 </StackPanel>
             </Border>
 

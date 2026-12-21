@@ -3,6 +3,7 @@
     <Project Path="src/SmartFileSearch.Answers/SmartFileSearch.Answers.csproj" />
     <Project Path="src/SmartFileSearch.Core/SmartFileSearch.Core.csproj" />
     <Project Path="src/SmartFileSearch.DocumentProcessing/SmartFileSearch.DocumentProcessing.csproj" />
+    <Project Path="src/SmartFileSearch.ModelSetup/SmartFileSearch.ModelSetup.csproj" />
     <Project Path="src/SmartFileSearch.Search/SmartFileSearch.Search.csproj" />
     <Project Path="src/SmartFileSearch.Infrastructure/SmartFileSearch.Infrastructure.csproj" />
     <Project Path="src/SmartFileSearch.Application/SmartFileSearch.Application.csproj" />
@@ -14,6 +15,7 @@
     <Project Path="tests/SmartFileSearch.Desktop.Tests/SmartFileSearch.Desktop.Tests.csproj" />
     <Project Path="tests/SmartFileSearch.IntegrationTests/SmartFileSearch.IntegrationTests.csproj" />
     <Project Path="tests/SmartFileSearch.TestLockHolder/SmartFileSearch.TestLockHolder.csproj" />
+    <Project Path="tests/SmartFileSearch.ModelSetup.Tests/SmartFileSearch.ModelSetup.Tests.csproj" />
     <Project Path="tests/SmartFileSearch.SearchQualityTests/SmartFileSearch.SearchQualityTests.csproj" />
     <Project Path="tests/SmartFileSearch.Benchmarks/SmartFileSearch.Benchmarks.csproj" />
   </Folder>

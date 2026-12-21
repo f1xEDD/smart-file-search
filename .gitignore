@@ -16,3 +16,6 @@ local-corpus/
 models/
 *.building/
 .testagent/
+/artifacts/publish/
+/artifacts/staging/
+/artifacts/installer/
