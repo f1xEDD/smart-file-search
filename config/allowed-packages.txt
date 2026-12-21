@@ -28,3 +28,6 @@ PdfPig
 System.CommandLine
 xunit.runner.visualstudio
 xunit.v3
+bblanchon.PDFium.Win32
+bblanchon.PDFium.Linux
+bblanchon.PDFium.macOS

@@ -21,6 +21,8 @@ namespace SmartFileSearch.DocumentProcessing.Markdown;
 
 public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
 {
+    internal Action<string, BlockKind, int?, PreviewStyle?>? Preview { get; init; }
+
     private static readonly MarkdownPipeline Pipeline = CreatePipeline();
 
     public DocumentFormat Format => DocumentFormat.Markdown;
@@ -62,7 +64,7 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
         return new ExtractedDocument(new DocumentMetadata(), token => ReadBlocksAsync(markdown, path, token));
     }
 
-    private static async IAsyncEnumerable<ExtractedBlock> ReadBlocksAsync(string source, string path,
+    private async IAsyncEnumerable<ExtractedBlock> ReadBlocksAsync(string source, string path,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -82,8 +84,20 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
         foreach (var block in Visit(document, false, cancellationToken))
         {
             string value = CanonicalBlocks.Normalize(block.Text);
+            PreviewStyle? style = Preview is not null && block.Cells is { } cells
+                ? new([], CellLengths: [.. cells.Select(cell => CanonicalBlocks.Normalize(cell).Length)]) : null;
+            if (Preview is not null && block.Source is LeafBlock { Inline: { } inline })
+            {
+                List<PreviewRun> runs = [];
+                List<string> images = [];
+                InlineText(inline, runs, images);
+                string? marker = block.Source.Parent is ListItemBlock item
+                    ? item.Parent is ListBlock { IsOrdered: true } ? $"{item.Order}." : "•" : null;
+                style = new([.. runs], Images: [.. images], Marker: marker);
+            }
             if (string.IsNullOrWhiteSpace(value))
             {
+                if (style is { Images.Length: > 0 }) Preview?.Invoke("", block.Kind, null, style);
                 continue;
             }
 
@@ -100,6 +114,7 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
                 value = trimmed.ToString();
             }
 
+            Preview?.Invoke(value, block.Kind, block.Level, style);
             yield return blocks.Add(block.Kind, value, start, end,
                 headingLevel: block.Level);
         }
@@ -139,9 +154,9 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
                 foreach (TableRow row in table.OfType<TableRow>())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    yield return new(BlockKind.TableRow, string.Join(" | ", row.OfType<TableCell>()
-                        .Select(cell => string.Join(' ', cell.OfType<LeafBlock>().Select(leaf => InlineText(leaf.Inline))))),
-                        row);
+                    var cells = row.OfType<TableCell>().Select(cell =>
+                        string.Join(' ', cell.OfType<LeafBlock>().Select(leaf => InlineText(leaf.Inline)))).ToArray();
+                    yield return new(BlockKind.TableRow, string.Join(" | ", cells), row, Cells: cells);
                 }
                 break;
             case ContainerBlock container:
@@ -176,7 +191,7 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
         return text.ToString();
     }
 
-    private static string InlineText(ContainerInline? inline)
+    private static string InlineText(ContainerInline? inline, List<PreviewRun>? runs = null, List<string>? images = null)
     {
         var text = new StringBuilder();
         Append(inline);
@@ -184,6 +199,7 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
 
         void Append(Inline? item)
         {
+            int start = text.Length;
             switch (item)
             {
                 case LiteralInline literal:
@@ -192,6 +208,7 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
                     break;
                 case CodeInline code:
                     text.Append(code.Content);
+                    runs?.Add(new(start, text.Length, Code: true));
                     break;
                 case AutolinkInline link:
                     text.Append(link.Url);
@@ -208,6 +225,10 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
                     break;
                 case ContainerInline container:
                     foreach (var child in container) Append(child);
+                    if (container is EmphasisInline emphasis)
+                        runs?.Add(new(start, text.Length, emphasis.DelimiterCount >= 2, emphasis.DelimiterCount % 2 == 1));
+                    if (container is LinkInline { IsImage: true, Url: { } url }) images?.Add(url);
+                    else if (container is LinkInline) runs?.Add(new(start, text.Length, Underline: true));
                     break;
             }
         }
@@ -252,5 +273,5 @@ public sealed partial class MarkdownDocumentExtractor : IDocumentExtractor
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex HtmlMarkup();
 
-    private sealed record RenderedBlock(BlockKind Kind, string Text, MarkdownBlock Source, int? Level = null);
+    private sealed record RenderedBlock(BlockKind Kind, string Text, MarkdownBlock Source, int? Level = null, string[]? Cells = null);
 }

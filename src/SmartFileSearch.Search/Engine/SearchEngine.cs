@@ -42,6 +42,9 @@ public sealed class SearchEngine : ISearchEngine
 
         var diagnostics = new SearchDiagnostics(parsingTime, expansionTime, candidateSelectionTime,
             rankingTime, Stopwatch.GetElapsedTime(start));
-        return new SearchResponse(results, results.IsEmpty, diagnostics, selection.Query.Notices);
+        return new SearchResponse(results, results.IsEmpty, diagnostics, selection.Query.Notices)
+        {
+            PreviewQuery = selection.Query
+        };
     }
 }

@@ -102,7 +102,13 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            if (args.Key == Key.Escape && args.KeyModifiers == KeyModifiers.None &&
+            if (args.Key == Key.F3 && args.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift &&
+                viewModel.SourcePreview is not null)
+            {
+                results.MoveMatch(args.KeyModifiers == KeyModifiers.Shift ? -1 : 1);
+                args.Handled = true;
+            }
+            else if (args.Key == Key.Escape && args.KeyModifiers == KeyModifiers.None &&
                 viewModel.EscapeCommand.CanExecute(null))
             {
                 viewModel.EscapeCommand.Execute(null);

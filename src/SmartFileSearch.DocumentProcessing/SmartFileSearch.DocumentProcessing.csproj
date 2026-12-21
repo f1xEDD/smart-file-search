@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="SmartFileSearch.Application" />
     <ProjectReference Include="../SmartFileSearch.Core/SmartFileSearch.Core.csproj" />
     <PackageReference Include="DocumentFormat.OpenXml" />
     <PackageReference Include="Markdig" />

@@ -215,8 +215,15 @@ public sealed partial class MainWindowViewModel
             NotifySearchPresentation();
         }
 
-        SelectedResult = row;
-        SetPreview(null);
+        if (ReferenceEquals(SelectedResult, row))
+        {
+            SetPreview(null, citation.Source);
+            return;
+        }
+
+        _pendingCitation = citation.Source;
+        try { SelectedResult = row; }
+        finally { _pendingCitation = null; }
     }
 
     private void TrackAnswerWork(Task work) =>

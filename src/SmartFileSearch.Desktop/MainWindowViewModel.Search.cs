@@ -147,7 +147,7 @@ public sealed partial class MainWindowViewModel
             }
         }
 
-        SetPreview(null);
+        SetPreview(null, _pendingCitation);
     }
 
     [RelayCommand]
@@ -280,6 +280,7 @@ public sealed partial class MainWindowViewModel
 
     private void ClearSearchResponse()
     {
+        CloseSource();
         _searchOutcome = null;
         _resultsQuery = null;
         SelectedResult = null;

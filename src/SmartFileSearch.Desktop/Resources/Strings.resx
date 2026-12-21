@@ -258,7 +258,7 @@
   <data name="SearchFeaturePhrase" xml:space="preserve"><value>Matched a phrase</value></data>
   <data name="SearchFeatureNegation" xml:space="preserve"><value>Negation considered</value></data>
   <data name="SearchFeatureTypo" xml:space="preserve"><value>Typo considered</value></data>
-  <data name="SearchPreview" xml:space="preserve"><value>Fragment preview</value></data>
+  <data name="SearchPreview" xml:space="preserve"><value>Document</value></data>
   <data name="SearchPreviewPrompt" xml:space="preserve"><value>Select a result to see the full fragment and its matches.</value></data>
   <data name="SearchContributionHigh" xml:space="preserve"><value>High</value></data>
   <data name="SearchContributionMedium" xml:space="preserve"><value>Medium</value></data>
@@ -286,4 +286,12 @@
   <data name="AnswerQuestionTooLong" xml:space="preserve"><value>The question is too long for the answer model</value></data>
   <data name="SemanticIndexProgress" xml:space="preserve"><value>Semantic index: {0:P0}</value></data>
   <data name="SearchFoundByMeaning" xml:space="preserve"><value>Found by meaning</value></data>
+  <data name="SourceChanged" xml:space="preserve"><value>Source file unavailable or changed</value></data>
+  <data name="MatchCount" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="MatchNext" xml:space="preserve"><value>Next match (F3)</value></data>
+  <data name="MatchPrevious" xml:space="preserve"><value>Previous match (Shift+F3)</value></data>
+  <data name="FitWidth" xml:space="preserve"><value>Fit width</value></data>
+  <data name="BlockFailed" xml:space="preserve"><value>Unable to render block</value></data>
+  <data name="SourceFailed" xml:space="preserve"><value>Could not display the document</value></data>
+  <data name="SourceEncrypted" xml:space="preserve"><value>This PDF is password protected</value></data>
 </root>
