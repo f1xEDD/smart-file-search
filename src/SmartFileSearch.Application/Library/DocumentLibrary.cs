@@ -14,7 +14,7 @@ namespace SmartFileSearch.Application.Library;
 /// <summary>Coordinates the source fingerprints, registry, and persisted document indexes.</summary>
 public sealed class DocumentLibrary(
     SqliteDocumentRegistry registry, IDocumentFormatDetector formatDetector,
-    IIndexVersionProvider versions, LuceneDocumentIndex indexes, SemanticIndex? semanticIndex = null) : IDocumentLibrary
+    IIndexVersionProvider versions, LuceneDocumentIndex indexes, SemanticIndex? semanticIndex = null, TimeProvider? clock = null) : IDocumentLibrary
 {
     private const int HeaderLength = 8 * 1024;
     private const int HashBufferLength = 64 * 1024;
@@ -118,6 +118,7 @@ public sealed class DocumentLibrary(
         await DocumentIndexingService.DeleteAfterBuildAsync(indexes.IndexesDirectory, documentId, document?.FilePath,
             token => indexes.DeleteAsync(documentId, () => registry.DeleteAsync(documentId, CancellationToken.None), token),
             cancellationToken).ConfigureAwait(false);
+        SemanticIndex.DeleteCheckpoint(SemanticIndex.CheckpointPath(indexes.IndexesDirectory, documentId));
     }
 
     public async Task RecoverInterruptedBuildsAsync(CancellationToken cancellationToken)
@@ -140,7 +141,7 @@ public sealed class DocumentLibrary(
                 {
                     try
                     {
-                        if (File.GetLastWriteTimeUtc(path) < DateTime.UtcNow.AddHours(-1))
+                        if (File.GetLastWriteTimeUtc(path) < (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddHours(-1))
                         {
                             File.Delete(path);
                         }

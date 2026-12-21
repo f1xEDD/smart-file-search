@@ -235,13 +235,16 @@ public static class SfsCli
         };
         var embeddingBackend = new Option<string?>("--embedding-backend") { Description = "Embedding backend: cpu or vulkan." };
         embeddingBackend.AcceptOnlyFromAmong("cpu", "vulkan");
+        var heldOut = new Option<string?>("--held-out") { Description = "Check off-topic questions against every hybrid document." };
         var evalJson = JsonOption();
         Add(new Command("eval", "Evaluate a corpus in temporary storage using the demo dictionary.")
-            { corpus, baseline, writeHybridBaseline, embeddingBackend, evalJson }, async (parse, token) =>
+            { corpus, baseline, writeHybridBaseline, embeddingBackend, heldOut, evalJson }, async (parse, token) =>
         {
             string? baselinePath = parse.GetValue(baseline);
             string? model = ResolveEmbeddingModel(parse);
             string? hybridBaseline = parse.GetValue(writeHybridBaseline);
+            if (parse.GetValue(heldOut) is not null && model is null)
+                throw new CliUsageException("--held-out requires an embedding model.");
             if (hybridBaseline is not null && model is null)
             {
                 throw new CliUsageException("--write-hybrid-baseline requires --embedding-model.");
@@ -250,7 +253,7 @@ public static class SfsCli
             EvaluationBaseline? previous = baselinePath is null ? null :
                 await EvaluationFiles.ReadAsync<EvaluationBaseline>(baselinePath, token).ConfigureAwait(false);
             EvaluationReport report = await CorpusEvaluation.EvaluateAsync(parse.GetValue(corpus)!,
-                FixtureFont, model, parse.GetValue(embeddingBackend) == "cpu", parse.GetValue(rerankModel), new LineProgress(error), token).ConfigureAwait(false);
+                FixtureFont, model, parse.GetValue(embeddingBackend) == "cpu", parse.GetValue(rerankModel), parse.GetValue(heldOut), new LineProgress(error), token).ConfigureAwait(false);
             if (hybridBaseline is not null)
             {
                 await File.WriteAllTextAsync(DocumentLibrary.ResolveSourcePath(hybridBaseline), Serialize(report.ToBaseline()) + "\n",
@@ -292,7 +295,7 @@ public static class SfsCli
 
             Guid id = indexed.ToResult().Document.DocumentId;
             var updates = parse.GetValue(answerLength) is { } length
-                ? library.Answers.AskAsync(id, text, SearchSensitivity.Medium,
+                ? library.Answers.AskAsync(id, text, (await library.Settings.LoadAsync(token).ConfigureAwait(false)).DefaultSensitivity,
                     length == "brief" ? AnswerLength.Brief : AnswerLength.Detailed, token)
                 : library.Answers.AskAsync(id, text, token);
             return await WriteAnswerAsync(updates, json, output, error, token).ConfigureAwait(false);

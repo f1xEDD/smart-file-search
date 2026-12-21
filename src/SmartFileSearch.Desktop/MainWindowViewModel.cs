@@ -274,6 +274,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ClearHistoryCommand.Cancel();
         OpenDictionariesCommand.Cancel();
         RequestDocumentCancellation();
+        if (_semanticIndex is not null) _semanticIndex.RepairRequested -= OnRepairRequested;
+        _semanticIndex = null;
         CancelSemanticIndexing();
         CancelSearch();
         CancelAnswer();
@@ -378,6 +380,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
             AppTheme.Light => ThemeVariant.Light,
             _ => _systemTheme
         };
+        OnPropertyChanged(nameof(CpuBuild));
+        OnPropertyChanged(nameof(CpuAsk));
+        OnPropertyChanged(nameof(CpuNever));
+        NotifySemanticProgress();
         OnPropertyChanged(nameof(IsLight));
         OnPropertyChanged(nameof(IsDark));
         OnPropertyChanged(nameof(IsSmart));

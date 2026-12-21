@@ -16,6 +16,18 @@ namespace SmartFileSearch.Application.Searching;
 public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator generator,
     SmartFileSearchOptions? options = null) : IDisposable
 {
+    internal static string CheckpointPath(string directory, Guid id) => Path.Combine(directory, $".vectors-{id:N}.partial");
+
+    internal static void DeleteCheckpoint(string checkpoint)
+    {
+        try { File.Delete(checkpoint); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning("Checkpoint cleanup failed ({0}).", e.GetType().Name);
+        }
+    }
+
+    public event Action<Guid>? RepairRequested;
     private const int BatchSize = 16;
     private static readonly SemanticIndexOutcome Unavailable = new(false, TimeSpan.Zero, 0, 0);
     private readonly Lock _gate = new();
@@ -25,7 +37,10 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
     private bool _disposed;
 
     internal Task<SemanticIndexOutcome>? Start(DocumentRecord document, IProgress<Progress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) => Start(document, progress, true, cancellationToken);
+
+    internal Task<SemanticIndexOutcome>? Start(DocumentRecord document, IProgress<Progress>? progress,
+        bool allowCpu, CancellationToken cancellationToken)
     {
         var model = generator.Inspect();
         if (document.IndexState != IndexState.Ready || document.Stats?.FragmentCount is not > 0 ||
@@ -51,7 +66,7 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
             previous?.Cancellation.Cancel();
             var build = new Build(document.IndexedAtUtc, modelId, CancellationTokenSource.CreateLinkedTokenSource(cancellationToken));
             _builds[document.DocumentId] = build;
-            return build.Work = Task.Run(() => RunAsync(document.DocumentId, build, previous?.Work, progress));
+            return build.Work = Task.Run(() => RunAsync(document.DocumentId, build, previous?.Work, progress, allowCpu));
         }
     }
 
@@ -133,6 +148,12 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
                 _invalid[documentId] = key;
                 if (fromSearch && options?.RepairVectors != false && !_builds.ContainsKey(documentId))
                 {
+                    if (RepairRequested is { } notify)
+                    {
+                        notify(documentId);
+                        return null;
+                    }
+
                     // The repair belongs to the document, independent of the current search.
                     var repair = new Build(null, modelId, new CancellationTokenSource());
                     _builds.Add(documentId, repair);
@@ -148,7 +169,7 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
     }
 
     private async Task<SemanticIndexOutcome> RunAsync(Guid documentId, Build build, Task? previous,
-        IProgress<Progress>? progress)
+        IProgress<Progress>? progress, bool allowCpu = true)
     {
         string? temporary = null;
         var cancellationToken = build.Cancellation.Token;
@@ -168,19 +189,32 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
             if (await GetFileAsync(documentId, generation, count, build.ModelId, fromSearch: false, cancellationToken)
                 .ConfigureAwait(false) is { } existing)
             {
-                await generator.WarmUpAsync(build.ModelId, cancellationToken).ConfigureAwait(false);
                 return new(true, TimeSpan.Zero, existing.File.StoredBytes, existing.File.MemoryBytes);
             }
 
+            var backend = generator.Inspect().Backend;
+            if (backend is null)
+            {
+                await generator.WarmUpAsync(build.ModelId, cancellationToken).ConfigureAwait(false);
+                backend = generator.Inspect().Backend;
+            }
+            if (!allowCpu && backend is null or AnswerBackend.Cpu)
+                return Unavailable with { NeedsCpuApproval = true };
+
+            int batchSize = backend == AnswerBackend.Cpu ? 1 : BatchSize;
+            string checkpoint = CheckpointPath(index.IndexesDirectory, documentId);
+            await using var journal = new FileStream(checkpoint, FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                FileShare.Delete, 65536, FileOptions.Asynchronous);
+            var (file, resumed) = await VectorIndexFile.ResumeAsync(journal, generation, build.ModelId, count,
+                cancellationToken).ConfigureAwait(false);
             var elapsed = Stopwatch.StartNew();
-            Report(0);
-            VectorIndexFile? file = null;
+            Report(resumed);
             int embedded = 0;
             // Keep only fingerprints and row numbers for repeated inputs, scoped to this generation.
             var seen = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int offset = 0; offset < count; offset += BatchSize)
+            for (int offset = resumed; offset < count; offset += batchSize)
             {
-                int length = Math.Min(BatchSize, count - offset);
+                int length = Math.Min(batchSize, count - offset);
                 int[] ordinals = [.. Enumerable.Range(offset, length)];
                 var fragments = await index.ReadFragmentsAsync(documentId, generation, ordinals, cancellationToken)
                     .ConfigureAwait(false);
@@ -230,6 +264,8 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
                     }
                 }
 
+                await file!.AppendBatchAsync(journal, generation, build.ModelId, offset, length, cancellationToken)
+                    .ConfigureAwait(false);
                 Report(offset + length);
             }
 
@@ -258,12 +294,16 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
                 }
             }
 
+            await journal.DisposeAsync().ConfigureAwait(false);
+            DeleteCheckpoint(checkpoint);
             Report(count, published: true);
             return new(true, elapsed.Elapsed, file.StoredBytes, file.MemoryBytes) { EmbeddedFragments = embedded };
 
             void Report(int processed, bool published = false) => progress?.Report(new Progress(IndexingStage.Indexing,
                 published ? 1 : Math.Min(0.99, processed / (double)count))
             {
+                EstimatedRemaining = processed > resumed && processed < count
+                    ? elapsed.Elapsed * ((count - processed) / (double)(processed - resumed)) : null,
                 IsSemantic = true, ProcessedUnits = processed, TotalUnits = count, Unit = IndexingUnit.Fragments
             });
         }

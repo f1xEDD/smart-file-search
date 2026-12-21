@@ -17,8 +17,8 @@ internal static class LargePng
         Span<byte> header = stackalloc byte[5];
         source.ReadExactly(header);
         if (header[0] != 8 || header[4] != 0 || info.Width > 100_000 || (long)info.Width * info.Height > 100_000_000)
-            throw new InvalidDataException();
-        int channels = header[1] switch { 2 => 3, 6 => 4, _ => throw new InvalidDataException() };
+            throw new NotSupportedException();
+        int channels = header[1] switch { 2 => 3, 6 => 4, _ => throw new NotSupportedException() };
         using var chunks = new ImageData(source);
         using var inflater = new ZLibStream(chunks, CompressionMode.Decompress);
         using var output = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul);

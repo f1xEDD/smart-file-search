@@ -154,7 +154,8 @@ public sealed class HistorySettingsTests
         await File.WriteAllTextAsync(fixture.Paths.SettingsPath, FormattableString.Invariant(
             $$$"""{"schemaVersion":{{{schemaVersion}}},"theme":"dark","future":{"value":[1,true]}}"""), token);
         Assert.Equal(new AppSettings(Theme: AppTheme.Dark), await store.LoadAsync(token));
-        var expected = new AppSettings(AppLanguage.Ru, AppTheme.Dark, SearchMode.Exact, SearchSensitivity.High, 100, false);
+        var expected = new AppSettings(AppLanguage.Ru, AppTheme.Dark, SearchMode.Exact, SearchSensitivity.High, 100, false,
+            CpuIndexing: CpuIndexing.Never);
         AppSettings? notified = null;
         string? persistedAtNotification = null;
         store.Changed += (_, value) =>

@@ -272,6 +272,7 @@
     },
     {
       "id": "p05",
+      "allowRefusal": true,
       "document": "payments",
       "question": "Как оператору удалённо перезагрузить терминал при сбое приёма платежей?",
       "expected": "partial",

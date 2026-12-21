@@ -24,11 +24,28 @@ internal sealed partial class PdfRasterizer : IPdfRasterizer
     private readonly NativeDocument _native;
     public int PageCount => _reader.NumberOfPages;
 
-    public PdfRasterizer(FileStream file)
+    public PdfRasterizer(FileStream file, string dataDirectory, CancellationToken cancellationToken)
     {
-        using var map = MemoryMappedFile.CreateFromFile(file, null, 0, MemoryMappedFileAccess.Read,
-            HandleInheritability.None, leaveOpen: true);
-        _view = map.CreateViewStream(0, 0, MemoryMappedFileAccess.Read);
+        // Never map mutable source pages. Keep large snapshots in a private file
+        // so the operating system can evict pages without reserving the whole PDF in RAM.
+        long size = file.Length;
+        using var backing = size > 32L * 1024 * 1024 ? PreviewScratch.Create(dataDirectory) : null;
+        using var map = backing is null ? MemoryMappedFile.CreateNew(null, size) :
+            MemoryMappedFile.CreateFromFile(backing, null, size, MemoryMappedFileAccess.ReadWrite,
+                HandleInheritability.None, leaveOpen: true);
+        using (var snapshot = map.CreateViewStream(0, size))
+        {
+            file.Position = 0;
+            byte[] buffer = new byte[65536];
+            while (snapshot.Position < snapshot.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int length = (int)Math.Min(snapshot.Length - snapshot.Position, buffer.Length);
+                file.ReadExactly(buffer.AsSpan(0, length));
+                snapshot.Write(buffer, 0, length);
+            }
+        }
+        _view = map.CreateViewStream(0, size, MemoryMappedFileAccess.Read);
         try
         {
             _reader = PdfDocument.Open(_view, new ParsingOptions { MaxStackDepth = 128 });

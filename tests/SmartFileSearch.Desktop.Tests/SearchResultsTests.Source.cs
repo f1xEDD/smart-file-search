@@ -21,6 +21,7 @@ namespace SmartFileSearch.Desktop.Tests;
 public sealed partial class SearchResultsTests
 {
     private static readonly int[] PreviewWidths = [1280, 960];
+    private static string Followups => Path.Combine(TestData.RepositoryRoot, "artifacts", "t20a");
     private static string Artifacts => Path.Combine(TestData.RepositoryRoot, "artifacts", "t25");
 
     private static SearchResult Passage(Format format, bool citation, int page = 3)
@@ -112,6 +113,63 @@ public sealed partial class SearchResultsTests
         });
     }
 
+    [Theory]
+    [Trait("AC", "AC-V5")]
+    [InlineData(AppLanguage.En, AppTheme.Light)]
+    [InlineData(AppLanguage.En, AppTheme.Dark)]
+    [InlineData(AppLanguage.Ru, AppTheme.Light)]
+    [InlineData(AppLanguage.Ru, AppTheme.Dark)]
+    public async Task Preview_UnsupportedFigure_DisplaysLocalizedCaption(AppLanguage language, AppTheme theme)
+    {
+        using var data = new TestData();
+        string path = Path.Combine(data.Path, "workshop.md");
+        await File.WriteAllTextAsync(path, $"# {Title}\n\n{Line}\n\n![Diagram](figure.wmf)\n\n![Oversized](large.png)\n\n{Note}", Token);
+        using (var large = File.Create(Path.Combine(data.Path, "large.png"))) large.SetLength(32L * 1024 * 1024 + 1);
+        await File.WriteAllBytesAsync(Path.Combine(data.Path, "figure.wmf"), [0xd7, 0xcd, 0xc6, 0x9a, .. new byte[64]], Token);
+        var item = Describe(path, Format.Markdown);
+        var search = new FakeSearch { Respond = (_, _) => Task.FromResult(Success(NewResult(Title))) };
+        using var host = CreateHost(data, new TestDocumentService { Items = [item] }, search);
+        await InWindowAsync(host, async (window, vm) =>
+        {
+            SelectFirst(vm);
+            vm.QueryText = "calibration";
+            vm.SubmitQuery();
+            await vm.FinishPendingWorkAsync();
+            vm.SelectedResult = vm.Results[0];
+            await UntilAsync(() => ResultsView(window).GetVisualDescendants().OfType<TextBlock>()
+                .Any(block => block.Text == vm.Text["UnsupportedFigure"] && block.IsEffectivelyVisible));
+            await UntilAsync(() => ResultsView(window).GetVisualDescendants().OfType<TextBlock>()
+                .Any(block => block.Text == vm.Text["FigureTooLarge"] && block.IsEffectivelyVisible));
+            SaveFollowup(window, $"figure-{theme}-{language}");
+            vm.TrackPreviewWork(Task.FromException(new IOException()));
+            await vm.FinishPendingWorkAsync();
+        }, new(Language: language, Theme: theme));
+    }
+
+    private static void SaveFollowup(Window window, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        using var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        string directory = Directory.CreateDirectory(Path.Combine(Followups, "screenshots")).FullName;
+        frame.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-V1")]
+    public async Task Preview_PdfTruncatedAfterOpen_RendersSnapshot()
+    {
+        using var data = new TestData();
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var item = Create(data.Path, Format.Pdf);
+        var preview = Assert.IsType<DocumentPreview>(await DocumentPreview.OpenAsync(item.Document, "calibration",
+            Passage(Format.Pdf, false), null, lifetime.Token));
+        await File.WriteAllBytesAsync(item.Document.FilePath, [], Token);
+        Assert.NotEmpty(preview.Render(preview.Target, 640, Token).Pixels);
+        await preview.Matches;
+        await lifetime.CancelAsync();
+    }
+
     [Fact]
     [Trait("AC", "AC-V1")]
     public async Task Preview_LongText_ReadsDistantBlockAndCancels()
@@ -172,6 +230,9 @@ public sealed partial class SearchResultsTests
         Assert.Equal([2, 1], preview.Blocks[Prefix + 4].Style!.Spans!);
         using var image = preview.OpenImage(Assert.Single(preview.Blocks[Prefix + 5].Style!.Images!), Token);
         Assert.True(image.Length > 100);
+        await preview.Completion;
+        File.SetLastWriteTimeUtc(item.Document.FilePath, DateTime.UtcNow.AddDays(-1));
+        Assert.Throws<IOException>(() => preview.OpenImage(Assert.Single(preview.Blocks[Prefix + 5].Style!.Images!), Token));
     }
 
     [Theory]
@@ -417,9 +478,10 @@ public sealed partial class SearchResultsTests
             }
             Assert.Equal(format == Format.Pdf ? 3000 : 2, (await preview.Matches).Length);
             await sampler.DisposeAsync();
-            Directory.CreateDirectory(Artifacts);
-            await File.WriteAllTextAsync(Path.Combine(Artifacts, $"{format}-metrics.txt"),
-                $"{format} bytes={item.Document.SizeBytes} coldFrameMs={cold} warmFrameMs={warm} repeatFrameMs={repeat} peakWorkingSetDeltaBytes={peak - baseline}", Token);
+            using var process = Process.GetCurrentProcess();
+            Directory.CreateDirectory(Followups);
+            await File.WriteAllTextAsync(Path.Combine(Followups, $"{format}-metrics.txt"),
+                $"{format} bytes={item.Document.SizeBytes} coldFrameMs={cold} warmFrameMs={warm} repeatFrameMs={repeat} peakWorkingSetBytes={process.PeakWorkingSet64} sampledPeakBytes={peak} baselineBytes={baseline}", Token);
             if (format == Format.Docx) Assert.InRange(item.Document.SizeBytes, 29_000_000L, 34_000_000L);
         });
     }

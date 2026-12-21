@@ -19,10 +19,10 @@ public static class CorpusEvaluation
 
     public static Task<EvaluationReport> EvaluateAsync(string manifestPath, string fontPath,
         IProgress<string>? progress, CancellationToken cancellationToken) =>
-        EvaluateAsync(manifestPath, fontPath, null, false, null, progress, cancellationToken);
+        EvaluateAsync(manifestPath, fontPath, null, false, null, null, progress, cancellationToken);
 
     internal static async Task<EvaluationReport> EvaluateAsync(string manifestPath, string fontPath,
-        string? embeddingModel, bool embeddingCpuOnly, string? rerankModel, IProgress<string>? progress, CancellationToken cancellationToken)
+        string? embeddingModel, bool embeddingCpuOnly, string? rerankModel, string? heldOutPath, IProgress<string>? progress, CancellationToken cancellationToken)
     {
         var files = await EvaluationFiles.LoadAsync(manifestPath, embeddingModel is not null, cancellationToken).ConfigureAwait(false);
         using var workspace = new EvaluationWorkspace();
@@ -116,12 +116,38 @@ public static class CorpusEvaluation
             return report;
         }
 
+        HeldOutMeasurement? heldOut = null;
+        if (heldOutPath is not null)
+        {
+            var questions = await EvaluationFiles.ReadAsync<string[]>(heldOutPath, cancellationToken).ConfigureAwait(false);
+            int highPairs = 0, mediumPairs = 0;
+            int high = 0, medium = 0, low = 0, lexical = 0;
+            foreach (string question in questions)
+            foreach (var doc in documents)
+            {
+                var response = await library.Search.SearchAsync(indexedIds[doc.Id], new SearchQuery(question),
+                    cancellationToken).ConfigureAwait(false);
+                if (response.Results.Any(hit => hit.RelevanceTier == RelevanceTier.High)) highPairs++;
+                if (response.Results.Any(hit => hit.RelevanceTier == RelevanceTier.Medium)) mediumPairs++;
+                high += response.Results.Count(hit => hit.RelevanceTier == RelevanceTier.High);
+                medium += response.Results.Count(hit => hit.RelevanceTier == RelevanceTier.Medium);
+                low += response.Results.Count(hit => hit.RelevanceTier == RelevanceTier.Low);
+                lexical += response.Results.Count(hit => !hit.SemanticOnly);
+            }
+
+            heldOut = new(questions.Length, documents.Count, high, medium, low, lexical)
+            {
+                HighPairs = highPairs, MediumPairs = mediumPairs
+            };
+        }
+
         using var process = Process.GetCurrentProcess();
         searchTimes.Sort();
         string backend = library.EmbeddingGenerator.Inspect().Backend?.ToString() ??
             throw new EvaluationDataException("The embedding backend is unavailable.");
         return report with
         {
+            HeldOut = heldOut,
             Embedding = new(backend, embeddingBuilds.Sum(build => build.BuildTime.TotalMilliseconds),
                 searchTimes[(int)Math.Ceiling(searchTimes.Count * 0.95) - 1], process.PeakWorkingSet64,
                 embeddingBuilds.Sum(build => build.StoredVectorBytes), embeddingBuilds.Max(build => build.InMemoryVectorBytes))

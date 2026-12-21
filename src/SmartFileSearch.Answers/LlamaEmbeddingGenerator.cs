@@ -34,11 +34,13 @@ internal sealed class PooledModel(EmbeddingModelOptions options, Func<string, st
 {
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(1);
+    private static readonly SemaphoreSlim SharedInference = new(1, 1);
     private readonly SemaphoreSlim _inference = new(1, 1);
     private readonly SemaphoreSlim _builders = new(1, 1);
     private readonly Lock _state = new();
     private LoadedModel? _model;
     private ITimer? _timer;
+    private string? _cpuModel;
     private string? _failedModel;
     private long _failedAt;
     private long _lastUse;
@@ -54,7 +56,11 @@ internal sealed class PooledModel(EmbeddingModelOptions options, Func<string, st
                 status = ModelStatus.LoadFailed;
             }
 
-            return new(status, file?.Id, file is not null && _model?.Id == file.Id ? _model.Backend : null);
+            // Retain the last CPU fallback across idle unloads. A cold GPU must be
+            // confirmed on load because it can fall back to CPU.
+            AnswerBackend? backend = file is null ? null : _model?.Id == file.Id ? _model.Backend :
+                options.CpuOnly || _cpuModel == file.Id ? AnswerBackend.Cpu : null;
+            return new(status, file?.Id, backend);
         }
     }
 
@@ -63,11 +69,11 @@ internal sealed class PooledModel(EmbeddingModelOptions options, Func<string, st
     {
         var result = new List<float[]>(fragments.Count);
         // Keep at most one build batch queued. Interactive callers bypass this gate and
-        // enter the inference queue before the next four-fragment slice.
+        // enter the inference queue before the next slice. Unknown backends start conservatively.
         await _builders.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            foreach (var slice in fragments.Chunk(4))
+            foreach (var slice in fragments.Chunk(Inspect().Backend is null or AnswerBackend.Cpu ? 1 : 4))
             {
                 var vectors = await EmbedAsync(modelId, [.. slice.Select(IEmbeddingGenerator.FragmentInput)],
                     query: false, cancellationToken).ConfigureAwait(false);
@@ -128,6 +134,7 @@ internal sealed class PooledModel(EmbeddingModelOptions options, Func<string, st
                         lock (_state)
                         {
                             _model = model;
+                            _cpuModel = model.Backend == AnswerBackend.Cpu ? modelId : null;
                             _failedModel = null;
                         }
                     }
@@ -147,7 +154,9 @@ internal sealed class PooledModel(EmbeddingModelOptions options, Func<string, st
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    return model.Embed(inputs, query, rankQuestion, cancellationToken);
+                    await SharedInference.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try { return model.Embed(inputs, query, rankQuestion, cancellationToken); }
+                    finally { SharedInference.Release(); }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {

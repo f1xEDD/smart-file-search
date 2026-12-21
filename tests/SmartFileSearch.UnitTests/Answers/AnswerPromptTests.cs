@@ -42,6 +42,23 @@ public sealed class AnswerPromptTests
         Assert.Same(source, Assert.Single(built.Citations).Source);
     }
 
+    [Theory]
+    [Trait("AC", "AC-A4")]
+    [InlineData("The document does not include diagrams [1].")]
+    [InlineData("В документе нет информации о X [1].")]
+    [InlineData("В документе нет информации о X. [1] [2]")]
+    public void Parse_CitedAbsence_RequiresCitedContinuation(string body)
+    {
+        AnswerCitation[] citations = [new(1, Hit("A")), new(2, Hit("B"))];
+        Assert.Equal(AnswerOutcome.NoAnswer, AnswerText.Parse("ANSWER\n" + body, [.. citations], 120, false).Outcome);
+        Assert.Equal(AnswerOutcome.Partial, AnswerText.Parse("ANSWER\n" + body +
+            "\nКонтроллер освобождает защёлку при остановке [1].", [.. citations], 120, false).Outcome);
+    }
+
+    [Fact]
+    public void WithoutThinking_UnclosedDelimiter_PreservesFollowingText() =>
+        Assert.Equal("A <| B", AnswerText.WithoutThinking("A <| B"));
+
     [Fact]
     [Trait("AC", "AC-A1")]
     public void Build_FragmentsExceedBudget_KeepsCompleteSentencesAndOnlyCitableSources()
@@ -256,7 +273,7 @@ public sealed class AnswerPromptTests
     [InlineData("The manual reports lack of lubrication.")]
     [InlineData("Ремонт шланга не предусмотрен.")]
     [InlineData("The kit does not include gaskets.")]
-    [InlineData("The document does not include diagrams [1].")]
+    [InlineData("Manual operation is not described [1].")]
     [InlineData("Inspect the seals for the specified object and conditions [1].")]
     public void Parse_NegativeFactOrSharedPhrase_PreservesDirectAnswer(string body)
     {
@@ -379,9 +396,9 @@ public sealed class AnswerPromptTests
     [InlineData(AnswerOutcome.Partial, false, false)]
     [InlineData(AnswerOutcome.Completed, true, false)]
     [InlineData(AnswerOutcome.Completed, false, false)]
-    public void MeasureCase_P05_ScoresSeparately(AnswerOutcome outcome, bool cited, bool passed)
+    public void MeasureCase_OptionalRefusal_ScoresSeparately(AnswerOutcome outcome, bool cited, bool passed)
     {
-        var item = new AnswerEvaluationCase("p05", "doc", "?", ["evidence"], AnswerOutcome.Partial);
+        var item = new AnswerEvaluationCase("other", "doc", "?", ["evidence"], AnswerOutcome.Partial, AllowRefusal: true);
         var measurement = AnswerEvaluation.MeasureCase(item, new("", cited ? [new(1, Hit("evidence"))] : [],
             outcome, ModelStatus.Ready, AnswerBackend.Cpu, new(default, default, default, null)));
         Assert.Equal(passed, measurement.PartialOrRefusalPassed);

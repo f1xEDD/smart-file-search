@@ -294,4 +294,13 @@
   <data name="BlockFailed" xml:space="preserve"><value>Не удалось показать блок</value></data>
   <data name="SourceFailed" xml:space="preserve"><value>Не удалось отобразить документ</value></data>
   <data name="SourceEncrypted" xml:space="preserve"><value>PDF защищён паролем</value></data>
+  <data name="CpuIndexing" xml:space="preserve"><value>Смысловой поиск на CPU</value></data>
+  <data name="CpuBuild" xml:space="preserve"><value>Строить</value></data>
+  <data name="CpuAsk" xml:space="preserve"><value>Спрашивать</value></data>
+  <data name="CpuNever" xml:space="preserve"><value>Не строить</value></data>
+  <data name="CpuPrompt" xml:space="preserve"><value>GPU недоступен. Построить смысловой индекс на CPU? Это может занять много времени.</value></data>
+  <data name="SemanticEta" xml:space="preserve"><value> · осталось около {0} мин</value></data>
+  <data name="UnsupportedFigure" xml:space="preserve"><value>Рисунок (формат не поддерживается)</value></data>
+  <data name="CpuNotNow" xml:space="preserve"><value>Не сейчас</value></data>
+  <data name="FigureTooLarge" xml:space="preserve"><value>Рисунок слишком большой</value></data>
 </root>

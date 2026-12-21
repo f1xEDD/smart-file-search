@@ -106,6 +106,23 @@
                             </StackPanel>
                         </Border>
                     </Grid>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[CpuIndexing]}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="segment" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Classes="segment" GroupName="CpuIndexing" x:Name="SetCpuBuild"
+                                             Content="{Binding Text[CpuBuild]}" IsChecked="{Binding CpuBuild, Mode=OneWay}"
+                                             Command="{Binding SetCpuIndexingCommand}" CommandParameter="{x:Static settings:CpuIndexing.Build}" />
+                                <RadioButton Classes="segment" GroupName="CpuIndexing" x:Name="SetCpuAsk"
+                                             Content="{Binding Text[CpuAsk]}" IsChecked="{Binding CpuAsk, Mode=OneWay}"
+                                             Command="{Binding SetCpuIndexingCommand}" CommandParameter="{x:Static settings:CpuIndexing.Ask}" />
+                                <RadioButton Classes="segment" GroupName="CpuIndexing" x:Name="SetCpuNever"
+                                             Content="{Binding Text[CpuNever]}" IsChecked="{Binding CpuNever, Mode=OneWay}"
+                                             Command="{Binding SetCpuIndexingCommand}" CommandParameter="{x:Static settings:CpuIndexing.Never}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </StackPanel>
             </Border>
 
