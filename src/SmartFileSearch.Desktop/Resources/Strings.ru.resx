@@ -258,7 +258,7 @@
   <data name="SearchFeaturePhrase" xml:space="preserve"><value>Совпадение фразы</value></data>
   <data name="SearchFeatureNegation" xml:space="preserve"><value>Учтено отрицание</value></data>
   <data name="SearchFeatureTypo" xml:space="preserve"><value>Учтена опечатка</value></data>
-  <data name="SearchPreview" xml:space="preserve"><value>Предпросмотр фрагмента</value></data>
+  <data name="SearchPreview" xml:space="preserve"><value>Документ</value></data>
   <data name="SearchPreviewPrompt" xml:space="preserve"><value>Выберите результат, чтобы увидеть полный фрагмент и совпадения.</value></data>
   <data name="SearchContributionHigh" xml:space="preserve"><value>Высокий</value></data>
   <data name="SearchContributionMedium" xml:space="preserve"><value>Средний</value></data>
@@ -286,4 +286,12 @@
   <data name="AnswerQuestionTooLong" xml:space="preserve"><value>Вопрос слишком длинный для модели ответов</value></data>
   <data name="SemanticIndexProgress" xml:space="preserve"><value>Смысловой индекс: {0:P0}</value></data>
   <data name="SearchFoundByMeaning" xml:space="preserve"><value>Найдено по смыслу</value></data>
+  <data name="SourceChanged" xml:space="preserve"><value>Исходный файл недоступен или изменён</value></data>
+  <data name="MatchCount" xml:space="preserve"><value>{0} из {1}</value></data>
+  <data name="MatchNext" xml:space="preserve"><value>Следующее совпадение (F3)</value></data>
+  <data name="MatchPrevious" xml:space="preserve"><value>Предыдущее совпадение (Shift+F3)</value></data>
+  <data name="FitWidth" xml:space="preserve"><value>По ширине</value></data>
+  <data name="BlockFailed" xml:space="preserve"><value>Не удалось показать блок</value></data>
+  <data name="SourceFailed" xml:space="preserve"><value>Не удалось отобразить документ</value></data>
+  <data name="SourceEncrypted" xml:space="preserve"><value>PDF защищён паролем</value></data>
 </root>

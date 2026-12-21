@@ -11,7 +11,7 @@ using WordText = OpenXml::DocumentFormat.OpenXml.Wordprocessing.Text;
 
 namespace SmartFileSearch.DocumentProcessing.Docx;
 
-internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering numbering)
+internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering numbering, bool preview = false)
 {
     private readonly Stack<ParagraphFrame> _paragraphs = new();
     private readonly Stack<RowFrame> _rows = new();
@@ -72,8 +72,8 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
     private bool SkipElement(OpenXmlReader reader, Type element)
     {
         if (element == typeof(DeletedRun) || element == typeof(MoveFromRun) ||
-            element == typeof(AlternateContentFallback) || element == typeof(RunProperties) ||
-            element == typeof(ParagraphPropertiesChange) || element == typeof(TableCellPropertiesChange))
+            element == typeof(AlternateContentFallback) || (!preview && element == typeof(RunProperties)) ||
+            element == typeof(RunPropertiesChange) || element == typeof(ParagraphPropertiesChange) || element == typeof(TableCellPropertiesChange))
         {
             return true;
         }
@@ -125,6 +125,10 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
         {
             row.Cell = new CellFrame();
         }
+        else if (preview && element == typeof(GridSpan) && _rows.TryPeek(out var spanRow) && spanRow.Cell is { } spanCell)
+        {
+            spanCell.Span = Math.Clamp(ReadInt(reader) ?? 1, 1, 100);
+        }
         else if (element == typeof(VerticalMerge) && _rows.TryPeek(out var containingRow) && containingRow.Cell is { } cell)
         {
             cell.Merged = !string.Equals(Attribute(reader, "val"), "restart", StringComparison.Ordinal);
@@ -141,6 +145,25 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
 
     private void ReadParagraphElement(OpenXmlReader reader, Type element, ParagraphFrame paragraph)
     {
+        if (preview)
+        {
+            string? value = Attribute(reader, "val");
+            bool enabled = value is not ("0" or "false" or "off" or "none");
+            if (element == typeof(Run)) paragraph.Format = new(0, 0);
+            else if (element == typeof(Bold)) paragraph.Format = paragraph.Format with { Bold = enabled };
+            else if (element == typeof(Italic)) paragraph.Format = paragraph.Format with { Italic = enabled };
+            else if (element == typeof(Underline)) paragraph.Format = paragraph.Format with { Underline = enabled };
+            else if (element == typeof(Strike)) paragraph.Format = paragraph.Format with { Strike = enabled };
+            else if (element == typeof(Color)) paragraph.Format = paragraph.Format with { Color = value };
+            else if (element == typeof(Justification)) paragraph.Alignment = value;
+            else if (element == typeof(Indentation) && int.TryParse(Attribute(reader, "left") ?? Attribute(reader, "start"), out int indent))
+                paragraph.Indent = Math.Clamp(indent / 15, 0, 180);
+            else if (element == typeof(OpenXml::DocumentFormat.OpenXml.Drawing.Blip) && Attribute(reader, "embed") is { } id)
+                paragraph.Images.Add(id);
+            else if ((element == typeof(Break) && Attribute(reader, "type") == "page") || (element == typeof(PageBreakBefore) && enabled))
+                paragraph.PageBreak = true;
+        }
+
         if (reader.Depth == paragraph.Depth + 2 && element == typeof(ParagraphStyleId))
         {
             paragraph.StyleId = Attribute(reader, "val");
@@ -169,7 +192,9 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
         {
             if (element == typeof(WordText))
             {
-                paragraph.Text.Append(reader.GetText());
+                int start = paragraph.Text.Length;
+                paragraph.Text.Append(preview ? CanonicalBlocks.Normalize(reader.GetText()) : reader.GetText());
+                if (preview) paragraph.Runs.Add(paragraph.Format with { Start = start, End = paragraph.Text.Length });
             }
             else if (element == typeof(TabChar) || element == typeof(Break) || element == typeof(CarriageReturn))
             {
@@ -190,6 +215,13 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
         }
         else if (element == typeof(TableCell) && _rows.TryPeek(out var row) && row.Cell is { } cell)
         {
+            if (preview)
+            {
+                row.Spans.Add(cell.Span);
+                row.Runs.AddRange(cell.Runs);
+                row.Images.AddRange(cell.Images);
+                row.Offset += (cell.Merged ? 0 : cell.Text.Length) + 3;
+            }
             row.Cells.Add(cell.Merged ? "" : cell.Text.ToString());
             row.Cell = null;
         }
@@ -198,6 +230,8 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
             var completed = _rows.Pop();
             var rowContent = new Content(BlockKind.TableRow, completed.Cells.Exists(value => value.Length > 0)
                 ? string.Join(" | ", completed.Cells) : "");
+            if (preview) rowContent = rowContent with { Style = new([.. completed.Runs], Images: [.. completed.Images], Spans: [.. completed.Spans],
+                CellLengths: [.. completed.Cells.Select(cell => cell.Length)]) };
             AttachContent(rowContent, completed.Boxes);
         }
         else if (element == typeof(AlternateContent))
@@ -235,7 +269,18 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
         }
 
         var kind = heading is not null ? BlockKind.Heading : numbered ? BlockKind.ListItem : BlockKind.Paragraph;
-        AttachContent(new Content(kind, value, heading), paragraph.Boxes);
+        PreviewStyle? presentation = null;
+        if (preview)
+        {
+            string raw = paragraph.Text.ToString();
+            int shift = value.Length - raw.Length;
+            if (heading is not null || label is not null)
+                shift = value.IndexOf(raw.Trim(), StringComparison.Ordinal) - (raw.Length - raw.TrimStart().Length);
+            presentation = new([.. paragraph.Runs.Select(run => run with { Start = run.Start + shift, End = run.End + shift })],
+                paragraph.Alignment, paragraph.Indent, [.. paragraph.Images], paragraph.PageBreak,
+                Marker: numbered && label is null ? "•" : null);
+        }
+        AttachContent(new Content(kind, value, heading, presentation), paragraph.Boxes);
     }
 
     private void AttachContent(Content content, List<Content> boxes)
@@ -250,13 +295,20 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
         {
             if (row.Cell is { Merged: false } cell)
             {
+                if (preview && content.Style is { } style)
+                {
+                    int shift = row.Offset + cell.Text.Length + (cell.Text.Length > 0 ? 1 : 0);
+                    cell.Runs.AddRange(style.Runs.Select(run => run with { Start = run.Start + shift, End = run.End + shift }));
+                    cell.Images.AddRange(style.Images ?? []);
+                }
                 if (content.Text.Length > 0) AppendWord(cell.Text, content.Text);
                 row.Boxes.AddRange(boxes);
             }
         }
         else
         {
-            if (content.Text.Length > 0) _completed.Enqueue(content);
+            if (content.Text.Length > 0 || content.Style is { Images.Length: > 0 } or { PageBreak: true })
+                _completed.Enqueue(content);
             foreach (var box in boxes) _completed.Enqueue(box);
         }
     }
@@ -303,13 +355,19 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
         text.Append(value);
     }
 
-    public sealed record Content(BlockKind Kind, string Text, int? Heading = null);
+    public sealed record Content(BlockKind Kind, string Text, int? Heading = null, PreviewStyle? Style = null);
 
     private sealed class ParagraphFrame(int depth)
     {
         public int Depth { get; } = depth;
         public StringBuilder Text { get; } = new();
         public List<Content> Boxes { get; } = [];
+        public PreviewRun Format { get; set; } = new(0, 0);
+        public List<PreviewRun> Runs { get; } = [];
+        public List<string> Images { get; } = [];
+        public bool PageBreak { get; set; }
+        public string? Alignment { get; set; }
+        public int Indent { get; set; }
         public string? StyleId { get; set; }
         public int? Outline { get; set; }
         public int? NumberId { get; set; }
@@ -319,6 +377,10 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
     private sealed class RowFrame(int depth)
     {
         public int Depth { get; } = depth;
+        public List<PreviewRun> Runs { get; } = [];
+        public List<string> Images { get; } = [];
+        public int Offset { get; set; }
+        public List<int> Spans { get; } = [];
         public List<string> Cells { get; } = [];
         public List<Content> Boxes { get; } = [];
         public CellFrame? Cell { get; set; }
@@ -327,6 +389,9 @@ internal sealed class DocxBodyReader(DocxParagraphStyles styles, DocxNumbering n
     private sealed class CellFrame
     {
         public StringBuilder Text { get; } = new();
+        public List<PreviewRun> Runs { get; } = [];
+        public List<string> Images { get; } = [];
+        public int Span { get; set; } = 1;
         public bool Merged { get; set; }
     }
 

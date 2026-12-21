@@ -194,7 +194,7 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <TextBlock Classes="section" Text="{Binding Text[SearchPreview]}" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
-                                        IsVisible="{Binding !ShowPreviewPrompt}">
+                                        IsVisible="{Binding ShowTextPreview}">
                                 <Button x:Name="PreviousFragment" Classes="shellButton" Content="‹"
                                         Command="{Binding StepPreviousCommand}" ToolTip.Tip="{Binding Text[PreviewPrevious]}"
                                         AutomationProperties.Name="{Binding Text[PreviewPrevious]}" />
@@ -216,8 +216,29 @@
                                     IsVisible="{Binding CanReturnToResult}" Command="{Binding BackToResultCommand}" />
                         </WrapPanel>
                     </StackPanel>
-                    <ScrollViewer x:Name="PreviewScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding !ShowTextPreview}">
+                        <WrapPanel Margin="18,0,12,6" ItemSpacing="5" LineSpacing="3">
+                            <Button Classes="shellButton" Content="↑" Click="PreviousMatch" ToolTip.Tip="{Binding Text[MatchPrevious]}"
+                                    AutomationProperties.Name="{Binding Text[MatchPrevious]}" />
+                            <TextBlock x:Name="MatchCounter" VerticalAlignment="Center" />
+                            <Button Classes="shellButton" Content="↓" Click="NextMatch" ToolTip.Tip="{Binding Text[MatchNext]}"
+                                    AutomationProperties.Name="{Binding Text[MatchNext]}" />
+                            <StackPanel x:Name="ZoomTools" Orientation="Horizontal" Spacing="4">
+                                <Button Classes="shellButton" Content="{Binding Text[FitWidth]}" Click="FitWidth" />
+                                <Button Classes="shellButton" Content="−" Click="ZoomOut" />
+                                <Button Classes="shellButton" Content="100%" Click="ActualSize" />
+                                <Button Classes="shellButton" Content="+" Click="ZoomIn" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <ScrollViewer x:Name="SourceScroll" Background="{DynamicResource Content}" Grid.Row="1" HorizontalScrollBarVisibility="Auto">
+                            <Canvas x:Name="SourceCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                        </ScrollViewer>
+                    </Grid>
+                    <ScrollViewer IsVisible="{Binding ShowTextPreview}" x:Name="PreviewScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="PreviewContent" Margin="22,0" Spacing="12">
+                            <TextBlock Classes="muted contentWrap" IsVisible="{Binding SourceFailed}" Text="{Binding Text[SourceFailed]}" />
+                            <TextBlock Classes="muted contentWrap" IsVisible="{Binding SourceEncrypted}" Text="{Binding Text[SourceEncrypted]}" />
+                            <TextBlock Classes="muted contentWrap" IsVisible="{Binding SourceUnavailable}" Text="{Binding Text[SourceChanged]}" />
                             <TextBlock Classes="muted contentWrap" Margin="0,6,0,14" Text="{Binding Text[SearchPreviewPrompt]}"
                                        IsVisible="{Binding ShowPreviewPrompt}" />
                             <StackPanel x:Name="PreviousPassage" Spacing="4" Margin="0,6,0,0"

@@ -12,6 +12,7 @@ public sealed partial class SearchResultsView : UserControl
     public SearchResultsView()
     {
         InitializeComponent();
+        InitializeSource();
         SizeChanged += (_, args) => ArrangeColumns(args.NewSize.Width < 900);
     }
 
@@ -54,7 +55,7 @@ public sealed partial class SearchResultsView : UserControl
 
         _stacked = stacked;
         ResultLayout.ColumnDefinitions = new(stacked ? "*" : "*,*");
-        ResultLayout.RowDefinitions = new(stacked ? "3*,2*" : "*");
+        ResultLayout.RowDefinitions = new(stacked ? _source is null ? "3*,2*" : "*,4*" : "*");
         Grid.SetColumn(PreviewColumn, stacked ? 0 : 1);
         Grid.SetRow(PreviewColumn, stacked ? 1 : 0);
         PreviewColumn.BorderThickness = stacked ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);

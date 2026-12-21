@@ -13,6 +13,9 @@ public sealed record SearchResponse(
     SearchDiagnostics Diagnostics,
     ImmutableArray<QueryNotice> Notices = default)
 {
+    // Retain the exact expanded forms for document preview, outside the serialized search contract.
+    internal ParsedQuery? PreviewQuery { get; init; }
+
     /// <summary>The results in ranking order.</summary>
     public ImmutableArray<SearchResult> Results
     {

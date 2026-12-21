@@ -16,6 +16,8 @@ namespace SmartFileSearch.DocumentProcessing.Docx;
 
 public sealed class DocxDocumentExtractor : IDocumentExtractor
 {
+    internal Action<string, BlockKind, int?, PreviewStyle?>? Preview { get; init; }
+
     private const long MaxPartSize = 1L << 30;
     private const long MaxPackageSize = 2L << 30;
     private const int MaxEntryCount = 10_000;
@@ -106,19 +108,21 @@ public sealed class DocxDocumentExtractor : IDocumentExtractor
         }
     }
 
-    private static async IAsyncEnumerable<Block> ReadBlocksAsync(MainDocumentPart main, DocxParagraphStyles styles,
+    private async IAsyncEnumerable<Block> ReadBlocksAsync(MainDocumentPart main, DocxParagraphStyles styles,
         DocxNumbering numbering, string path, long length, IProgress<IndexingProgress>? progress,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var blocks = new CanonicalBlocks();
         int ordinal = 0;
-        var reader = new DocxBodyReader(styles, numbering);
+        var reader = new DocxBodyReader(styles, numbering, Preview is not null);
         using var source = reader.Read(main, cancellationToken).GetEnumerator();
         await Task.CompletedTask.ConfigureAwait(false);
         while (MoveNext(source, path))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var block = source.Current;
+            Preview?.Invoke(block.Text, block.Kind, block.Heading, block.Style);
+            if (block.Text.Length == 0) continue;
             yield return blocks.Add(block.Kind, block.Text, paragraphIndex: ordinal++, headingLevel: block.Heading);
         }
 

@@ -298,7 +298,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _pendingSave);
 
         // A search can update the result selection before it completes.
-        await Task.WhenAll(_historyWork, _previewWork);
+        await Task.WhenAll(_previewWork.Append(_historyWork));
     }
 
     partial void OnFilterChanged(string value) => RefreshDocuments();

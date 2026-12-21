@@ -14,6 +14,9 @@
     <PackageVersion Include="Lucene.Net.Suggest" Version="[4.8.0-beta00018]" />
     <PackageVersion Include="Markdig" Version="[1.6.0]" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="[10.0.16]" />
+    <PackageVersion Include="bblanchon.PDFium.Win32" Version="[161.0.8218]" />
+    <PackageVersion Include="bblanchon.PDFium.Linux" Version="[161.0.8218]" />
+    <PackageVersion Include="bblanchon.PDFium.macOS" Version="[161.0.8218]" />
     <PackageVersion Include="PdfPig" Version="[0.1.16]" />
   </ItemGroup>
 

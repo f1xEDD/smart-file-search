@@ -6,13 +6,23 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartFileSearch.Application.Library;
 using SmartFileSearch.Application.Searching;
 using SmartFileSearch.Core.Fragments;
+using SmartFileSearch.Core.Search;
+using SmartFileSearch.Application.Preview;
 
 namespace SmartFileSearch.Desktop;
 
 public sealed partial class MainWindowViewModel
 {
     private CancellationTokenSource? _activePreview;
-    private Task _previewWork = Task.CompletedTask;
+    private readonly HashSet<Task> _previewWork = [];
+
+    // Closing the window must also drain cancelled native renders, which cannot stop mid-call.
+    internal void TrackPreviewWork(Task work)
+    {
+        if (work.IsCompletedSuccessfully) return;
+        _previewWork.RemoveWhere(task => task.IsCompletedSuccessfully);
+        _previewWork.Add(work);
+    }
     private Fragment? _steppedFragment;
     private Fragment? _previousFragment;
     private Fragment? _nextFragment;
@@ -51,14 +61,97 @@ public sealed partial class MainWindowViewModel
     [RelayCommand]
     private void BackToResult() => SetPreview(null);
 
-    private void SetPreview(Fragment? fragment)
+    private SearchResult? _pendingCitation;
+    private CancellationTokenSource? _sourceLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTextPreview))]
+    public partial DocumentPreview? SourcePreview { get; private set; }
+
+    [ObservableProperty]
+    public partial bool SourceUnavailable { get; private set; }
+
+    public bool ShowTextPreview => SourcePreview is null;
+
+    [ObservableProperty]
+    public partial bool SourceFailed { get; private set; }
+
+    [ObservableProperty]
+    public partial bool SourceEncrypted { get; private set; }
+
+    private Task<DocumentPreview?>? _opening;
+
+    internal void CloseSource()
     {
-        CancelPreview();
+        SourcePreview = null;
+        if (_sourceLoading is { } loading) TrackPreviewWork(ReleaseSourceAsync(loading));
+        _sourceLoading = null;
+        _opening = null;
+    }
+
+    private static async Task ReleaseSourceAsync(CancellationTokenSource loading)
+    {
+        using (loading) await loading.CancelAsync().ConfigureAwait(false);
+    }
+
+    private async Task LoadSourceAsync(SearchResult result, SearchResult? citation, long version)
+    {
+        if (OpenDocument?.Item?.Document is not { } document) return;
+        string query = _resultsQuery?.Text ?? QueryText;
+        var response = _searchOutcome?.Response;
+        try
+        {
+            DocumentPreview? preview = null;
+            if (_opening is { } opening)
+            {
+                var cached = await opening;
+                if (version != _previewVersion) return;
+                var lifetime = _sourceLoading!.Token;
+                if (cached is not null && await Task.Run(() => cached.IsCurrent(document), lifetime))
+                {
+                    if (version != _previewVersion) return;
+                    preview = await Task.Run(() => cached.SelectAsync(query, result, citation, response, lifetime), lifetime);
+                    if (version != _previewVersion) return;
+                    _opening = Task.FromResult<DocumentPreview?>(preview);
+                }
+            }
+            if (version != _previewVersion) return;
+            if (preview is null)
+            {
+                CloseSource();
+                var cancellation = new CancellationTokenSource();
+                _sourceLoading = cancellation;
+                _opening = DocumentPreview.OpenAsync(document, query, result, citation, response, _sourceLoading.Token);
+                preview = await _opening;
+            }
+            if (version != _previewVersion) return;
+            SourcePreview = preview;
+            SourceUnavailable = preview is null;
+            if (preview is not null) await preview.Completion;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            if (version != _previewVersion) return;
+            CloseSource();
+            SourceEncrypted = error is PreviewException { Encrypted: true };
+            SourceFailed = !SourceEncrypted;
+        }
+    }
+
+    private void SetPreview(Fragment? fragment, SearchResult? citation = null)
+    {
         var result = SelectedResult?.Result;
+        CancelPreview(keepSource: result is not null || _searchOutcome is not null);
         if (fragment is not null && result?.FragmentIds.Contains(fragment.FragmentId) == true)
         {
             fragment = null;
         }
+
+        SourceUnavailable = SourceFailed = SourceEncrypted = false;
+        if (result is not null && fragment is null)
+            TrackPreviewWork(LoadSourceAsync(result, citation, _previewVersion));
+        else SourcePreview = null;
 
         var oldFragment = _steppedFragment;
         _steppedFragment = fragment;
@@ -71,10 +164,9 @@ public sealed partial class MainWindowViewModel
         {
             var cancellation = new CancellationTokenSource();
             _activePreview = cancellation;
-            var previous = _previewWork;
             var current = LoadNeighboursAsync(documentId, result.FragmentIds[0], result.FragmentIds[^1], fragment,
                 _previousFragment, _nextFragment, cancellation);
-            _previewWork = previous.IsCompletedSuccessfully ? current : Task.WhenAll(previous, current);
+            TrackPreviewWork(current);
         }
     }
 
@@ -194,8 +286,9 @@ public sealed partial class MainWindowViewModel
         NotifySearchPresentation();
     }
 
-    private void CancelPreview()
+    private void CancelPreview(bool keepSource = false)
     {
+        if (!keepSource) CloseSource();
         _previewVersion++;
         var cancellation = _activePreview;
         _activePreview = null;
