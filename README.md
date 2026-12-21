@@ -2,172 +2,174 @@
 
 # Smart File Search
 
-**Умный поиск и ответы на вопросы по большим документам — полностью на вашем компьютере.**
+**Smart search and answers over large documents — entirely on your computer.**
 
 PDF · DOCX · TXT · Markdown &nbsp;|&nbsp; Windows · Linux · macOS &nbsp;|&nbsp; .NET 10 · Avalonia
 
+**English** · [Русский](README.ru.md)
+
 </div>
 
-![Smart File Search — результаты поиска и предпросмотр](docs/images/results-light.png)
+![Smart File Search — search results, answer and document preview](docs/images/results-light.png)
 
-Smart File Search открывает регламенты, инструкции и спецификации на тысячи страниц и находит нужное место за
-доли секунды — даже если вы не помните точной формулировки. Задайте вопрос своими словами — приложение найдёт
-подходящие фрагменты и составит короткий ответ со ссылками на источник. Документы и запросы никогда не покидают
-компьютер.
+Smart File Search opens regulations, manuals and specifications thousands of pages long and finds the right place in
+a fraction of a second — even when you don't remember the exact wording. Ask a question in your own words: the app
+finds the relevant fragments and writes a short answer with links to the source. Documents and queries never leave
+your computer.
 
-## Возможности
+## Features
 
-- **Умный поиск.** Формы слов, синонимы, опечатки и аббревиатуры: «оплата» находит «оплатить», «платёж» и «оплатаа».
-  Русский и английский.
-- **Смысловой поиск.** Находит раздел по смыслу, даже без общих слов с запросом: «как создать карточку нарушения» →
-  «завершение задачи с фиксацией нарушения». Словарный и смысловой поиск работают вместе, поэтому точные коды,
-  номера пунктов и названия полей находятся так же надёжно.
-- **Ответы на вопросы.** Локальная языковая модель отвечает только по найденным фрагментам документа, каждое
-  утверждение — со ссылкой `[n]`, клик по ссылке открывает фрагмент. Если ответа в документе нет, приложение так
-  и говорит, а не выдумывает.
-- **Точный режим.** Буквальное совпадение фраз, кавычки, исключение слов — когда нужен именно этот текст.
-- **«Почему найдено».** Для каждого результата видно, какие слова совпали, как (точно, форма слова, синоним,
-  опечатка, по смыслу) и насколько это важно.
-- **Предпросмотр с контекстом.** Соседние фрагменты, переход по результатам с клавиатуры, копирование с указанием
-  источника и открытие исходного файла.
-- **Большие документы.** 1500 страниц индексируются за ~17 секунд, поиск — около 0,1 секунды; повторное открытие
-  документа — мгновенно.
-- **Удобство.** Светлая и тёмная темы, русский и английский интерфейс, история запросов, горячие клавиши для всех
-  действий.
+- **Smart search.** Word forms, synonyms, typos and abbreviations: "payment" finds "pay", "paid" and "paymnet".
+  Russian and English.
+- **Semantic search.** Finds a section by meaning, even without shared words: "how do I give a customer their money
+  back" → "processing a payment refund". Keyword and semantic search work together, so exact codes, clause numbers
+  and field names are found just as reliably.
+- **Answers to questions.** A local language model answers only from the document fragments it was given; every
+  statement carries a `[n]` citation, and clicking it opens the fragment. If the document has no answer, the app says
+  so instead of making one up.
+- **Exact mode.** Literal phrase matching, quotes and excluded words — when you need exactly this text.
+- **"Why it matched".** For every result you can see which words matched, how (exact, word form, synonym, typo,
+  by meaning) and how much it counted.
+- **Source document view.** The whole document with its formatting (PDF pages, DOCX layout), scrolled to the match,
+  with the fragment, query words and answer sources highlighted, and match navigation (F3).
+- **Large documents.** 1,500 pages are indexed in ~17 seconds, a search takes about 0.1 seconds; reopening a document
+  is instant.
+- **Comfort.** Light and dark themes, English and Russian UI, search history, keyboard shortcuts for every action.
 
-## Приватность
+## Privacy
 
 | | |
 |---|---|
-| Документы и запросы | Обрабатываются только локально, никуда не отправляются |
-| Модели | Работают на вашем компьютере (видеокарта или процессор), без облака и внешних API |
-| Сеть | Приложение не содержит сетевого кода. Единственное обращение к сети — однократная загрузка моделей при установке с закреплённых адресов с проверкой SHA-256 |
-| Журналы | Не содержат текста документов, запросов и ответов |
-| Телеметрия | Нет |
+| Documents and queries | Processed locally only, never sent anywhere |
+| Models | Run on your computer (GPU or CPU), no cloud and no external APIs |
+| Network | The app contains no network code. The only network access is a one-time model download during setup, from pinned addresses with SHA-256 verification |
+| Logs | Contain no document, query or answer text |
+| Telemetry | None |
 
-Отсутствие сетевых клиентов и телеметрии проверяется автоматическими тестами зависимостей и сборок.
+The absence of network clients and telemetry is enforced by automated dependency and assembly tests.
 
-## Как это работает
+## How it works
 
 ```mermaid
 flowchart LR
-    D[Документ<br/>PDF · DOCX · TXT · MD] --> E[Извлечение текста<br/>структура, заголовки, страницы]
-    E --> F[Фрагменты]
-    F --> L[Словарный индекс<br/>Lucene: формы слов, синонимы, опечатки]
-    F --> V[Векторы смысла<br/>локальная embedding-модель]
-    Q[Запрос или вопрос] --> L
+    D[Document<br/>PDF · DOCX · TXT · MD] --> E[Text extraction<br/>structure, headings, pages]
+    E --> F[Fragments]
+    F --> L[Keyword index<br/>Lucene: word forms, synonyms, typos]
+    F --> V[Meaning vectors<br/>local embedding model]
+    Q[Query or question] --> L
     Q --> V
-    L --> R[Объединение и ранжирование]
+    L --> R[Fusion and ranking]
     V --> R
-    R --> UI[Результаты · «Почему найдено» · предпросмотр]
-    R --> A[Ответ локальной модели<br/>со ссылками на фрагменты]
+    R --> UI[Results · Why it matched · document view]
+    R --> A[Local model answer<br/>with fragment citations]
 ```
 
-### Разбор запроса
+### Query analysis
 
-Запрос проходит несколько ступеней, прежде чем попасть в индекс. Каждая ступень видна пользователю в «Почему найдено».
+A query goes through several stages before it reaches the index. Each stage is visible to the user in "Why it matched".
 
 ```mermaid
 flowchart LR
-    Q["«оплатаа возврата»"] --> T[Токены и язык<br/>RU / EN по каждому слову]
-    T --> S[Стоп-слова]
-    S --> M[Формы слов<br/>словари Hunspell]
-    M --> Y[Синонимы и аббревиатуры<br/>тезаурус]
-    Y --> O[Исправление опечаток<br/>«оплатаа» → «оплата»]
-    O --> P[Понятия запроса<br/>с весами]
+    Q["'paymnet refunds'"] --> T[Tokens and language<br/>RU / EN per word]
+    T --> S[Stop words]
+    S --> M[Word forms<br/>Hunspell dictionaries]
+    M --> Y[Synonyms and abbreviations<br/>thesaurus]
+    Y --> O[Typo correction<br/>'paymnet' → 'payment']
+    O --> P[Query concepts<br/>with weights]
     P --> I[(Lucene)]
-    I --> K[Ранжирование<br/>BM25 · покрытие понятий · близость слов · заголовки]
+    I --> K[Ranking<br/>BM25 · concept coverage · word proximity · headings]
 ```
 
-В режиме **«Точный»** ступени форм слов, синонимов и опечаток отключаются — ищется буквальный текст.
+In **Exact** mode the word-form, synonym and typo stages are turned off — the literal text is searched.
 
-### Ответ на вопрос
+### Answering a question
 
 ```mermaid
 sequenceDiagram
-    actor U as Пользователь
-    participant App as Приложение
-    participant S as Поиск
-    participant M as Локальная модель
-    U->>App: «Как оформить возврат?» + Enter
-    App->>S: гибридный поиск (слова + смысл)
-    S-->>App: 10 лучших фрагментов
-    alt ничего не найдено
-        App-->>U: «В документе ответа не найдено»
-    else фрагменты есть
-        App->>M: вопрос + пронумерованные фрагменты [1]…[10]
-        M-->>App: ответ по частям (потоково)
-        App->>App: проверка ссылок: несуществующие [n] удаляются
-        App-->>U: ответ со ссылками → клик открывает фрагмент
+    actor U as User
+    participant App as App
+    participant S as Search
+    participant M as Local model
+    U->>App: "How do I issue a refund?" + Enter
+    App->>S: hybrid search (words + meaning)
+    S-->>App: top 10 fragments
+    alt nothing found
+        App-->>U: "No answer found in the document"
+    else fragments found
+        App->>M: question + numbered fragments [1]…[10]
+        M-->>App: answer, streamed
+        App->>App: citation check: non-existent [n] are removed
+        App-->>U: answer with citations → click opens the fragment
     end
 ```
 
-Модель не видит ничего, кроме найденных фрагментов, поэтому не может опереться на «знания из интернета».
-Ответ без единой подтверждённой ссылки помечается предупреждением.
+The model sees nothing but the retrieved fragments, so it cannot lean on "knowledge from the internet". An answer
+without a single verified citation is flagged with a warning.
 
-### Жизненный цикл документа
+### Document lifecycle
 
 ```mermaid
 stateDiagram-v2
-    state "Извлечение текста" as Extract
-    state "Индексация" as Index
-    state "Поиск доступен" as Lexical
-    state "Поиск + смысл + ответы" as Semantic
-    state "Ошибка" as Failed
-    [*] --> Extract: документ добавлен
-    Extract --> Index: текст и структура
-    Extract --> Failed: повреждён или зашифрован
-    Index --> Lexical: словарный индекс готов
-    Lexical --> Semantic: векторы построены в фоне
-    Lexical --> Index: файл изменился
-    Semantic --> Index: файл изменился
-    Semantic --> [*]: удалён из библиотеки
+    state "Text extraction" as Extract
+    state "Indexing" as Index
+    state "Search available" as Lexical
+    state "Search + meaning + answers" as Semantic
+    state "Error" as Failed
+    [*] --> Extract: document added
+    Extract --> Index: text and structure
+    Extract --> Failed: damaged or encrypted
+    Index --> Lexical: keyword index ready
+    Lexical --> Semantic: vectors built in the background
+    Lexical --> Index: file changed
+    Semantic --> Index: file changed
+    Semantic --> [*]: removed from library
 ```
 
-Словарный поиск доступен сразу после индексации; смысловой включается, как только в фоне построены векторы.
-Индекс хранится локально и при повторном открытии неизменённого документа не пересчитывается.
+Keyword search is available right after indexing; semantic search turns on as soon as the vectors are built in the
+background. The index is stored locally and is not rebuilt when an unchanged document is reopened.
 
-## Модели
+## Models
 
-| Назначение | Модель | Размер | Лицензия |
+| Purpose | Model | Size | License |
 |---|---|---|---|
-| Ответы на вопросы | Qwen3.5-4B (Q4_K_M) | ~3 ГБ | Apache 2.0 |
-| Смысловой поиск | Qwen3-Embedding-0.6B (Q8_0) | ~0,6 ГБ | Apache 2.0 |
+| Answers | Qwen3.5-4B (Q4_K_M) | ~3 GB | Apache 2.0 |
+| Semantic search | Qwen3-Embedding-0.6B (Q8_0) | ~0.6 GB | Apache 2.0 |
 
-Модели запускаются через [llama.cpp](https://github.com/ggml-org/llama.cpp) (LLamaSharp): на видеокарте (Vulkan, Metal)
-или на процессоре. Нагрузка ограничена, чтобы не мешать работе: часть ядер процессора, загрузка модели по первому
-вопросу и выгрузка после простоя. Без моделей приложение остаётся полноценным словарным поиском.
+Models run through [llama.cpp](https://github.com/ggml-org/llama.cpp) (LLamaSharp): on the GPU (Vulkan, Metal) or the
+CPU. The load is capped so it doesn't get in the way of your work: a share of CPU cores, the model loads on the first
+question and unloads after idling. Without models the app is still a full keyword search.
 
-## Системные требования
+## System requirements
 
-- Windows 10/11, современный Linux или macOS (x64 / arm64).
-- 8 ГБ ОЗУ для поиска; **16 ГБ ОЗУ** для ответов и смыслового поиска.
-- Видеокарта с поддержкой Vulkan или Apple Silicon — рекомендуется для ответов (на процессоре они заметно медленнее).
-- Не менее 4 ГБ на диске для моделей.
+- Windows 10/11, a modern Linux or macOS (x64 / arm64).
+- 8 GB RAM for search; **16 GB RAM** for answers and semantic search.
+- A Vulkan-capable GPU or Apple Silicon is recommended for answers (they are noticeably slower on the CPU).
+- At least 4 GB of disk space for the models.
 
-## Установка
+## Installation
 
 ### Windows x64
 
-1. Скачайте `SmartFileSearch-1.0.0-win-x64.exe` со страницы релиза и запустите. Установка для текущего пользователя
-   не требует прав администратора; .NET отдельно ставить не нужно.
-2. На последнем шаге оставьте флажок «Скачать модели (≈ 3,7 ГБ)», если нужны ответы и смысловой поиск. Модели
-   скачиваются **один раз** утилитой `SmartFileSearch.ModelSetup` с закреплённых адресов Hugging Face, с докачкой
-   и проверкой SHA-256; нужен интернет и не менее 4 ГБ свободного места. Без моделей приложение работает как
-   словарный поиск.
-3. Запустите Smart File Search из меню «Пуск». Установить модели позже можно через «Пуск» → «Установка моделей»,
-   кнопку в настройках или подсказку в окне результатов; после установки перезапустите приложение.
+1. Download `SmartFileSearch-1.0.0-win-x64.exe` from the
+   [release page](https://github.com/f1xEDD/smart-file-search/releases/latest) and run it. A per-user install needs
+   no administrator rights; .NET does not have to be installed separately.
+2. On the last step keep "Download models (≈ 3.7 GB)" checked if you want answers and semantic search. The models are
+   downloaded **once** by the `SmartFileSearch.ModelSetup` tool from pinned Hugging Face addresses, with resume and
+   SHA-256 verification; this needs an internet connection and at least 4 GB of free space. Without models the app
+   works as a keyword search.
+3. Start Smart File Search from the Start menu. You can install the models later via Start → "Install models", the
+   button in Settings or the hint in the results window; restart the app afterwards.
 
-Модели хранятся в `%LOCALAPPDATA%\SmartFileSearch\models` (для каждого пользователя); приложение также ищет их в
-папке `models` рядом с собой. Ключи утилиты: `--console`, `--verify` (проверка без загрузки), `--target <папка>`.
-Само приложение в сеть не выходит — сетевой код есть только в утилите загрузки моделей.
+Models are stored in `%LOCALAPPDATA%\SmartFileSearch\models` (per user); the app also looks in the `models` folder
+next to itself. Tool options: `--console`, `--verify` (check without downloading), `--target <folder>`. The app itself
+never goes online — network code exists only in the model download tool.
 
-Удаление — «Параметры» → «Приложения»; удаление моделей и индексов подтверждается отдельно, словари, настройки и
-база библиотеки сохраняются.
+Uninstall via Settings → Apps; removing models and indexes is confirmed separately, while dictionaries, settings and
+the library database are kept.
 
-> macOS и Linux: скрипты сборки готовы, пакеты появятся в следующих выпусках.
+> macOS and Linux: build scripts are ready, packages will come in later releases.
 
-### Из исходников
+### From source
 
 ```sh
 git clone https://github.com/f1xEDD/smart-file-search.git
@@ -176,66 +178,66 @@ dotnet build SmartFileSearch.slnx -c Release
 dotnet run --project src/SmartFileSearch.Desktop -c Release
 ```
 
-Требуется [.NET 10 SDK](https://dotnet.microsoft.com/download). Модели — через `SmartFileSearch.ModelSetup` или
-вручную в папку `models/` рядом с приложением (`Qwen3.5-4B-Q4_K_M.gguf`, `Qwen3-Embedding-0.6B-Q8_0.gguf`).
-Пользовательские словари — [docs/dictionaries.md](docs/dictionaries.md).
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download). Get the models with `SmartFileSearch.ModelSetup` or
+put them manually into the `models/` folder next to the app (`Qwen3.5-4B-Q4_K_M.gguf`,
+`Qwen3-Embedding-0.6B-Q8_0.gguf`). Custom dictionaries: [docs/dictionaries.md](docs/dictionaries.md) (in Russian).
 
-## Командная строка
+## Command line
 
-Всё, что умеет приложение, доступно и из консоли — `sfs`:
+Everything the app can do is also available from the console — `sfs`:
 
 ```sh
-sfs index  "Регламент.pdf"                          # проиндексировать документ
-sfs search "Регламент.pdf" "возврат оплаты" --explain # найти фрагменты и показать, почему они найдены
-sfs search "Регламент.pdf" "\"срок хранения\"" --exact
-sfs ask    "Регламент.pdf" "Как оформить возврат?"  # ответ со ссылками на фрагменты
-sfs list                                            # документы в библиотеке
-sfs history                                         # история запросов
+sfs index  "Handbook.pdf"                             # index a document
+sfs search "Handbook.pdf" "payment refund" --explain  # find fragments and show why they matched
+sfs search "Handbook.pdf" "\"retention period\"" --exact
+sfs ask    "Handbook.pdf" "How do I issue a refund?"  # answer with fragment citations
+sfs list                                              # documents in the library
+sfs history                                           # search history
 ```
 
-Для автоматизации есть `--json` с версионированной схемой и коды выхода (0 — успех, 3 — ничего не найдено и т. д.).
+For automation there is `--json` with a versioned schema and exit codes (0 — success, 3 — nothing found, etc.).
 
-## Качество поиска
+## Search quality
 
-Качество измеряется на эталонном корпусе запросов (`sfs eval`) по классам: точные совпадения, формы слов, синонимы,
-опечатки, перефразы, вопросы на естественном языке, коды и номера, запросы без ответа.
+Quality is measured on a reference query corpus (`sfs eval`) by class: exact matches, word forms, synonyms, typos,
+paraphrases, natural-language questions, codes and numbers, queries with no answer.
 
-| Метрика | Значение |
+| Metric | Value |
 |---|---|
-| Recall@10 (словарный поиск) | 0,93 |
-| MRR@10 | 0,96 |
-| Корректный ответ «ничего не найдено» | 100 % |
-| Ответы модели со ссылкой на верный фрагмент (синтетический набор) | 93 % (14 из 15) |
-| Ответы со ссылками на несуществующие фрагменты | 0 |
+| Recall@10 (keyword search) | 0.93 |
+| MRR@10 | 0.96 |
+| Correct "nothing found" | 100 % |
+| Model answers citing the right fragment (synthetic set) | 93 % (14 of 15) |
+| Answers citing non-existent fragments | 0 |
 
-Регрессии отслеживаются автоматически: метрики не могут опуститься ниже зафиксированного эталона.
+Regressions are tracked automatically: metrics cannot drop below the recorded baseline.
 
-## Технологии
+## Technologies
 
 [.NET 10](https://dotnet.microsoft.com) · [Avalonia 12](https://avaloniaui.net) ·
 [Lucene.NET](https://lucenenet.apache.org) · [PdfPig](https://github.com/UglyToad/PdfPig) ·
-[Open XML SDK](https://github.com/dotnet/Open-XML-SDK) · [LLamaSharp](https://github.com/SciSharp/LLamaSharp) /
-llama.cpp · SQLite · CommunityToolkit.Mvvm · xUnit v3
+[PDFium](https://pdfium.googlesource.com/pdfium/) · [Open XML SDK](https://github.com/dotnet/Open-XML-SDK) ·
+[LLamaSharp](https://github.com/SciSharp/LLamaSharp) / llama.cpp · SQLite · CommunityToolkit.Mvvm · xUnit v3
 
-### Архитектура
+### Architecture
 
-Слои зависят только «вниз»; интерфейсы (Desktop и CLI) работают через публичный API прикладного слоя.
-Направление зависимостей проверяется тестами.
+Layers depend only "downwards"; the interfaces (Desktop and CLI) work through the public API of the application
+layer. The dependency direction is enforced by tests.
 
 ```mermaid
 flowchart TB
-    subgraph UI[Интерфейсы]
+    subgraph UI[Interfaces]
         Desktop[Desktop<br/>Avalonia]
         Cli[CLI<br/>sfs]
     end
-    App[Application<br/>библиотека · поиск · ответы · настройки]
-    subgraph Engines[Движки]
+    App[Application<br/>library · search · answers · settings]
+    subgraph Engines[Engines]
         DP[DocumentProcessing<br/>PDF · DOCX · TXT · MD]
-        Search[Search<br/>Lucene · анализ языка · ранжирование]
-        Answers[Answers<br/>llama.cpp: ответы и векторы]
-        Infra[Infrastructure<br/>SQLite · хранилище · пути]
+        Search[Search<br/>Lucene · language analysis · ranking]
+        Answers[Answers<br/>llama.cpp: answers and vectors]
+        Infra[Infrastructure<br/>SQLite · storage · paths]
     end
-    Core[Core<br/>доменная модель и контракты]
+    Core[Core<br/>domain model and contracts]
     Desktop --> App
     Cli --> App
     App --> DP & Search & Answers & Infra
@@ -244,18 +246,19 @@ flowchart TB
 
 ```
 src/
-  SmartFileSearch.Core                 доменная модель и контракты
-  SmartFileSearch.DocumentProcessing   извлечение текста и структуры из PDF/DOCX/TXT/MD
-  SmartFileSearch.Search               индекс, анализ языка, ранжирование
-  SmartFileSearch.Answers              локальные модели: ответы и векторы
-  SmartFileSearch.Infrastructure       хранилище, пути, SQLite
-  SmartFileSearch.Application          сценарии: библиотека, поиск, ответы
-  SmartFileSearch.Desktop              приложение на Avalonia
-  SmartFileSearch.Cli                  консольная утилита sfs
-tests/                                 модульные, интеграционные, UI- и качественные тесты (1000+)
+  SmartFileSearch.Core                 domain model and contracts
+  SmartFileSearch.DocumentProcessing   text and structure extraction from PDF/DOCX/TXT/MD
+  SmartFileSearch.Search               index, language analysis, ranking
+  SmartFileSearch.Answers              local models: answers and vectors
+  SmartFileSearch.Infrastructure       storage, paths, SQLite
+  SmartFileSearch.Application          use cases: library, search, answers, document view
+  SmartFileSearch.Desktop              Avalonia app
+  SmartFileSearch.Cli                  sfs console tool
+  SmartFileSearch.ModelSetup           one-time model download (the only component with network code)
+tests/                                 unit, integration, UI and quality tests (1,200+)
 ```
 
-## Разработка
+## Development
 
 ```sh
 dotnet build SmartFileSearch.slnx -warnaserror -c Release
@@ -263,18 +266,23 @@ dotnet test tests/SmartFileSearch.UnitTests -c Release
 dotnet test tests/SmartFileSearch.IntegrationTests -c Release
 dotnet test tests/SmartFileSearch.Desktop.Tests -c Release
 dotnet test tests/SmartFileSearch.SearchQualityTests -c Release
+dotnet test tests/SmartFileSearch.ModelSetup.Tests -c Release
 dotnet run --project src/SmartFileSearch.Cli -c Release -- eval tests/quality/corpus.json --baseline tests/quality/baseline.json
 ```
 
-Тесты с реальными моделями включаются переменными `SFS_ANSWER_MODEL` и `SFS_EMBEDDING_MODEL`.
+Tests with real models are enabled with the `SFS_ANSWER_MODEL` and `SFS_EMBEDDING_MODEL` variables.
 
-## Документация
+## Documentation
 
-- [Спецификация MVP](docs/specs/001-smart-file-search-mvp.md)
-- [Локальные ответы](docs/specs/002-local-answers.md)
-- [Гибридный смысловой поиск](docs/specs/003-hybrid-semantic-search.md)
-- [Архитектурные решения](docs/adr/0001-core-contract-decisions.md)
+Project documents are in Russian.
 
-## Лицензии
+- [MVP specification](docs/specs/001-smart-file-search-mvp.md)
+- [Local answers](docs/specs/002-local-answers.md)
+- [Hybrid semantic search](docs/specs/003-hybrid-semantic-search.md)
+- [Document view](docs/specs/004-document-preview.md)
+- [Architecture decisions](docs/adr/0001-core-contract-decisions.md)
+- [Changelog](CHANGELOG.md)
 
-Сторонние библиотеки и модели перечислены в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) и [NOTICE](NOTICE).
+## Licenses
+
+Third-party libraries and models are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [NOTICE](NOTICE).
