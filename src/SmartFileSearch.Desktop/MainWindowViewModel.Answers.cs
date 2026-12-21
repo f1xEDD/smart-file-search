@@ -63,6 +63,7 @@ public sealed partial class MainWindowViewModel
     public string? AnswerMessage => GeneratingAnswer ? Text["AnswerGenerating"] : _answerOutcome switch
     {
         AnswerOutcome.NoAnswer => Text["AnswerNoAnswer"],
+        AnswerOutcome.Partial => Text["AnswerPartial"],
         AnswerOutcome.QuestionTooLong => Text["AnswerQuestionTooLong"],
         AnswerOutcome.Error or AnswerOutcome.SearchUnavailable => Text["AnswerFailed"],
         _ => null

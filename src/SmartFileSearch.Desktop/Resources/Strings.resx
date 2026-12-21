@@ -278,6 +278,7 @@
   <data name="AnswerModelFailed" xml:space="preserve"><value>Could not load the answer model</value></data>
   <data name="AnswerGenerating" xml:space="preserve"><value>Generating…</value></data>
   <data name="AnswerNoAnswer" xml:space="preserve"><value>No answer found in the document</value></data>
+  <data name="AnswerPartial" xml:space="preserve"><value>No exact answer — closest in the document</value></data>
   <data name="AnswerSearchedFragments" xml:space="preserve"><value>Searched excerpts</value></data>
   <data name="AnswerRephrase" xml:space="preserve"><value>Try rephrasing the question</value></data>
   <data name="AnswerUnverified" xml:space="preserve"><value>The answer has no verified citations. Check the excerpts below.</value></data>

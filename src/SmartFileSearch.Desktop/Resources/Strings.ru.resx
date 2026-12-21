@@ -278,6 +278,7 @@
   <data name="AnswerModelFailed" xml:space="preserve"><value>Не удалось загрузить модель ответов</value></data>
   <data name="AnswerGenerating" xml:space="preserve"><value>Генерация…</value></data>
   <data name="AnswerNoAnswer" xml:space="preserve"><value>В документе ответа не найдено</value></data>
+  <data name="AnswerPartial" xml:space="preserve"><value>Точного ответа нет — ближайшее в документе</value></data>
   <data name="AnswerSearchedFragments" xml:space="preserve"><value>Проверенные фрагменты</value></data>
   <data name="AnswerRephrase" xml:space="preserve"><value>Попробуйте переформулировать вопрос</value></data>
   <data name="AnswerUnverified" xml:space="preserve"><value>Ответ не подтверждён ссылками — проверьте фрагменты ниже</value></data>

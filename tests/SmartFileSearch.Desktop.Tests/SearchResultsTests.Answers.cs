@@ -63,6 +63,45 @@ public sealed partial class SearchResultsTests
     }
 
     [Theory]
+    [Trait("AC", "AC-A1")]
+    [InlineData(AppLanguage.En, AppTheme.Light, "No exact answer — closest in the document")]
+    [InlineData(AppLanguage.En, AppTheme.Dark, "No exact answer — closest in the document")]
+    [InlineData(AppLanguage.Ru, AppTheme.Light, "Точного ответа нет — ближайшее в документе")]
+    [InlineData(AppLanguage.Ru, AppTheme.Dark, "Точного ответа нет — ближайшее в документе")]
+    public async Task Answer_Partial_LocalizesLabelAndOpensCitation(AppLanguage language, AppTheme theme, string expected)
+    {
+        using var data = new TestData();
+        var source = await CreateSourceAsync(data);
+        var result = NewResult("Check the calibration panel.");
+        var fake = new FakeAnswers
+        {
+            Result = Final(AnswerOutcome.Partial) with { Text = "No diagram. Check the panel [1].", Citations = [new(1, result)] }
+        };
+        var search = new FakeSearch { Respond = (_, _) => Task.FromResult(Success(result)) };
+        using var host = CreateHost(data, source, search, configure: services => services.AddSingleton<IAnswerService>(fake));
+        await InWindowAsync(host, async (window, vm) =>
+        {
+            SelectFirst(vm);
+            vm.QueryText = "calibration";
+            vm.RequestAnswerCommand.Execute(null);
+            await vm.FinishPendingWorkAsync();
+            var view = ResultsView(window);
+            var state = Find<TextBlock>(view, "AnswerState");
+            Assert.True(state.IsVisible);
+            Assert.Equal(expected, state.Text);
+            Assert.Equal(fake.Result.Text, vm.AnswerText);
+            Assert.False(Find<TextBlock>(view, "AnswerRephraseHint").IsVisible);
+            Assert.False(Find<TextBlock>(view, "AnswerWarning").IsVisible);
+            Assert.False(Find<AnswerBody>(view, "AnswerSearchedSources").IsVisible);
+            Dispatcher.UIThread.RunJobs();
+            var body = Find<AnswerBody>(view, "AnswerTextBody");
+            Click(window, Assert.Single(body.GetVisualDescendants().OfType<Button>()));
+            await UntilAsync(() => vm.SelectedResult?.Result == result);
+            Assert.True(Find<HighlightedText>(view, "PreviewText").IsVisible);
+        }, new(Language: language, Theme: theme));
+    }
+
+    [Theory]
     [Trait("AC", "AC-A2")]
     [InlineData(AppLanguage.En, "No answer found in the document", "Try rephrasing the question")]
     [InlineData(AppLanguage.Ru, "В документе ответа не найдено", "Попробуйте переформулировать вопрос")]

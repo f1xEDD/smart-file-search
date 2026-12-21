@@ -173,35 +173,35 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
             }
 
             raw.Append(updates.Current);
-            string safe = AnswerText.Streaming(AnswerText.LimitWords(AnswerText.WithoutThinking(raw.ToString()), wordLimit), offered);
+            var preview = AnswerText.Parse(raw.ToString(), offered, wordLimit, streaming: true);
+            string safe = preview.Text.TrimEnd();
             if (safe.Length > displayed)
             {
                 firstText ??= clock.GetElapsedTime(start);
-                yield return new AnswerUpdate(Text: safe[displayed..]);
+                yield return new AnswerUpdate(Text: safe[displayed..]) { HasValidCitation = !preview.Citations.IsEmpty };
                 displayed = safe.Length;
             }
         }
 
         generationFinish = clock.GetTimestamp();
         model = await generator.GetModelInfoAsync(cancellationToken).ConfigureAwait(false);
-        string text = AnswerText.LimitWords(AnswerText.WithoutThinking(raw.ToString()), wordLimit).Trim();
-        var validated = AnswerText.Validate(text, offered);
-        if (offered.IsEmpty || text.Length == 0 || AnswerText.HasNoAnswerMarker(text) && validated.Citations.IsEmpty)
+        var answer = AnswerText.Parse(raw.ToString(), offered, wordLimit, streaming: false);
+        // Flush an unterminated first sentence or a pending citation.
+        if (answer.Text.Length > displayed)
         {
-            yield return Final(AnswerOutcome.NoAnswer, invalid: validated.Invalid);
+            firstText ??= clock.GetElapsedTime(start);
+            yield return new AnswerUpdate(Text: answer.Text[displayed..]) { HasValidCitation = !answer.Citations.IsEmpty };
         }
-        else
-        {
-            yield return Final(AnswerOutcome.Completed, validated.Text.Trim(), validated.Citations, validated.Invalid);
-        }
+        yield return Final(answer.Outcome, answer.Text, answer.Citations, answer.Invalid, answer.BeforeFilter);
 
         AnswerUpdate Final(AnswerOutcome status, string text = "", ImmutableArray<AnswerCitation> citations = default,
-            int invalid = 0) => new(Result: new(text, citations.IsDefault ? [] : citations, status, model.Status, model.Backend,
+            int invalid = 0, int beforeFilter = 0) => new(Result: new(text, citations.IsDefault ? [] : citations, status, model.Status, model.Backend,
                 new AnswerTimings(searchTime, generationStart is long stamp
                         ? clock.GetElapsedTime(stamp, generationFinish ?? clock.GetTimestamp()) : TimeSpan.Zero,
                     clock.GetElapsedTime(start), firstText), invalid)
             {
-                SearchedSources = status == AnswerOutcome.NoAnswer ? offered : []
+                SearchedSources = status == AnswerOutcome.NoAnswer ? offered : [],
+                CitationsBeforeFilter = beforeFilter
             });
     }
 

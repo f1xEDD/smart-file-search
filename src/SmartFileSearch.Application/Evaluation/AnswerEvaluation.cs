@@ -9,16 +9,19 @@ using SmartFileSearch.Search.Evaluation;
 
 namespace SmartFileSearch.Application.Evaluation;
 
-internal sealed record AnswerEvaluationCase(string Id, string Document, string Question, string[] Support);
+internal sealed record AnswerEvaluationCase(string Id, string Document, string Question, string[] Support,
+    AnswerOutcome? Expected = null);
 internal sealed record AnswerEvaluationSet(string Corpus, AnswerEvaluationCase[] Cases);
 internal sealed record AnswerCaseMeasurement(string Id, bool ExpectedNoAnswer, bool Supported, bool NoAnswer,
-    int InvalidCitations, double TotalMs, double GenerationMs, double? FirstTextMs, string Outcome);
+    int InvalidCitations, double TotalMs, double GenerationMs, double? FirstTextMs, string Outcome, bool ExpectedPartial,
+    int ValidCitations, bool Unverified, int CitationsBeforeFilter, bool? PartialOrRefusalPassed, bool MultiSentence);
 internal sealed record AnswerBackendMeasurement(string Backend, int Questions, int ExpectedAnswers,
     int ExpectedNoAnswers, double SupportedRate, double CorrectNoAnswerRate, double InvalidCitationRate,
     double P50Ms, double P95Ms, double GenerationP50Ms, double GenerationP95Ms, double WarmupMs,
-    long PeakWorkingSetBytes, AnswerCaseMeasurement[] Cases);
+    long PeakWorkingSetBytes, AnswerCaseMeasurement[] Cases, int ExpectedPartials, double PartialRate,
+    int FalsePartials, double FalsePartialRate);
 internal sealed record AnswerEvaluationReport(int SchemaVersion, long PeakWorkingSetBytes,
-    AnswerBackendMeasurement[] Backends)
+    AnswerBackendMeasurement[] Backends, string AnswerLength)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AnswerBackendMeasurement[]? ComparisonBackends { get; init; }
@@ -43,7 +46,10 @@ internal static class AnswerEvaluation
         var identifiers = new HashSet<string>(StringComparer.Ordinal);
         if (set.Cases.Any(item => item is null || string.IsNullOrWhiteSpace(item.Id) || !identifiers.Add(item.Id) ||
             string.IsNullOrWhiteSpace(item.Document) || !documents.ContainsKey(item.Document) ||
-            string.IsNullOrWhiteSpace(item.Question) || item.Support is null || item.Support.Any(string.IsNullOrWhiteSpace)))
+            string.IsNullOrWhiteSpace(item.Question) || item.Support is null || item.Support.Any(string.IsNullOrWhiteSpace) ||
+            item.Expected is not null && (item.Support.Length == 0
+                ? item.Expected != AnswerOutcome.NoAnswer
+                : item.Expected is not (AnswerOutcome.Completed or AnswerOutcome.Partial))))
         {
             throw new EvaluationDataException("Answer evaluation has invalid questions or supporting references.");
         }
@@ -74,7 +80,7 @@ internal static class AnswerEvaluation
         var backends = await MeasureModelAsync(modelPath).ConfigureAwait(false);
         var comparison = comparisonModel is null ? null : await MeasureModelAsync(comparisonModel).ConfigureAwait(false);
         process.Refresh();
-        return new(2, process.PeakWorkingSet64, backends) { ComparisonBackends = comparison };
+        return new(2, process.PeakWorkingSet64, backends, length.ToString()) { ComparisonBackends = comparison };
 
         async Task<AnswerBackendMeasurement[]> MeasureModelAsync(string answerModel)
         {
@@ -127,31 +133,50 @@ internal static class AnswerEvaluation
                     answer = update.Result ?? answer;
                 }
 
-                if (answer is null || answer.Outcome is not (AnswerOutcome.Completed or AnswerOutcome.NoAnswer))
+                if (answer is null || answer.Outcome is not (AnswerOutcome.Completed or AnswerOutcome.Partial or AnswerOutcome.NoAnswer))
                 {
                     throw new InvalidOperationException("The answer evaluation could not generate a result.");
                 }
 
-                bool supported = item.Support.Length > 0 && answer.Citations.Any(citation => item.Support.Any(anchor =>
-                    AnchorScoring.NormalizeAnchor(citation.Source.Text)
-                        .Contains(AnchorScoring.NormalizeAnchor(anchor), StringComparison.Ordinal)));
-                cases.Add(new(item.Id, item.Support.Length == 0, supported, answer.NoAnswer, answer.InvalidCitationCount,
-                    (answer.Timings.Search + answer.Timings.Generation).TotalMilliseconds, answer.Timings.Generation.TotalMilliseconds,
-                    answer.Timings.FirstText?.TotalMilliseconds, answer.Outcome.ToString()));
+                cases.Add(MeasureCase(item, answer));
             }
 
-            var durations = cases.Select(item => item.TotalMs).Order().ToArray();
-            var generation = cases.Where(item => item.GenerationMs > 0).Select(item => item.GenerationMs).Order().ToArray();
-            int noAnswers = cases.Count(item => item.ExpectedNoAnswer);
-            int answers = cases.Count - noAnswers;
             process.Refresh();
-            return new(backend.Value.ToString(), cases.Count, answers, noAnswers,
-                Rate(cases.Count(item => item.Supported), answers),
-                Rate(cases.Count(item => item.ExpectedNoAnswer && item.NoAnswer), noAnswers),
-                Rate(cases.Count(item => item.InvalidCitations > 0), cases.Count),
-                Percentile(durations, .50), Percentile(durations, .95),
-                Percentile(generation, .50), Percentile(generation, .95), warmupMs, process.PeakWorkingSet64, [.. cases]);
+            return Summarize(backend.Value, [.. cases], warmupMs, process.PeakWorkingSet64);
         }
+    }
+
+    internal static AnswerCaseMeasurement MeasureCase(AnswerEvaluationCase item, AnswerResult answer)
+    {
+        bool supported = !answer.NoAnswer && item.Support.Length > 0 && answer.Citations.Any(citation =>
+            item.Support.Any(anchor => AnchorScoring.NormalizeAnchor(citation.Source.Text)
+                .Contains(AnchorScoring.NormalizeAnchor(anchor), StringComparison.Ordinal)));
+        bool? partialOrRefusalPassed = item.Id == "p05" && item.Expected == AnswerOutcome.Partial
+            ? answer.NoAnswer || answer.Outcome == AnswerOutcome.Partial && supported : null;
+        return new(item.Id, item.Support.Length == 0, supported, answer.NoAnswer, answer.InvalidCitationCount,
+            (answer.Timings.Search + answer.Timings.Generation).TotalMilliseconds, answer.Timings.Generation.TotalMilliseconds,
+            answer.Timings.FirstText?.TotalMilliseconds, answer.Outcome.ToString(), item.Expected == AnswerOutcome.Partial,
+            answer.Citations.Length, answer.Unverified, answer.CitationsBeforeFilter, partialOrRefusalPassed,
+            AnswerText.Sentences(answer.Text).Skip(1).Any());
+    }
+
+    internal static AnswerBackendMeasurement Summarize(AnswerBackend backend, AnswerCaseMeasurement[] cases,
+        double warmupMs, long peakWorkingSetBytes)
+    {
+        var durations = cases.Select(item => item.TotalMs).Order().ToArray();
+        var generation = cases.Where(item => item.GenerationMs > 0).Select(item => item.GenerationMs).Order().ToArray();
+        int noAnswers = cases.Count(item => item.ExpectedNoAnswer);
+        int partials = cases.Count(item => item.ExpectedPartial && item.PartialOrRefusalPassed is null);
+        int answers = cases.Count(item => !item.ExpectedPartial && !item.ExpectedNoAnswer);
+        int falsePartials = cases.Count(item => item.ExpectedNoAnswer && item.Outcome == nameof(AnswerOutcome.Partial));
+        return new(backend.ToString(), cases.Length, answers, noAnswers,
+            Rate(cases.Count(item => !item.ExpectedPartial && item.Supported), answers),
+            Rate(cases.Count(item => item.ExpectedNoAnswer && item.NoAnswer), noAnswers),
+            Rate(cases.Count(item => item.InvalidCitations > 0), cases.Length),
+            Percentile(durations, .50), Percentile(durations, .95),
+            Percentile(generation, .50), Percentile(generation, .95), warmupMs, peakWorkingSetBytes, cases,
+            partials, Rate(cases.Count(item => item.ExpectedPartial && item.PartialOrRefusalPassed is null && item.Supported), partials),
+            falsePartials, Rate(falsePartials, noAnswers));
     }
 
     private static double Rate(int numerator, int denominator) => denominator == 0 ? 0 : (double)numerator / denominator;
