@@ -17,7 +17,8 @@ public enum CorpusTextEncoding { Windows1251, Utf16Le }
 
 public sealed record CorpusDocument(string Id, string Source, string Language, CorpusLayout Layout,
     FileFormat Format = FileFormat.Pdf, CorpusTextEncoding? Encoding = null);
-public sealed record CorpusManifest(CorpusDocument[] Documents);
+public sealed record CorpusManifest(CorpusDocument[] Documents, string? Paraphrases = null);
+internal sealed record ParaphraseSupplement(CorpusDocument[] Documents, EvaluationQuery[] Queries);
 public sealed record EvaluationQuery(string Id, string Class, string Text, string Doc, SearchMode Mode,
     SearchSensitivity Sensitivity, Judgment[] Judgments);
 
@@ -31,12 +32,23 @@ public sealed record EvaluationFiles(string Directory, CorpusDocument[] Document
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
     };
 
-    public static async Task<EvaluationFiles> LoadAsync(string manifestPath, CancellationToken cancellationToken)
+    public static Task<EvaluationFiles> LoadAsync(string manifestPath, CancellationToken cancellationToken) =>
+        LoadAsync(manifestPath, includeParaphrases: false, cancellationToken);
+
+    internal static async Task<EvaluationFiles> LoadAsync(string manifestPath, bool includeParaphrases,
+        CancellationToken cancellationToken)
     {
         var manifest = await ReadAsync<CorpusManifest>(manifestPath, cancellationToken).ConfigureAwait(false);
         string directory = Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
         var queries = await ReadAsync<EvaluationQuery[]>(Path.Combine(directory, "queries.json"), cancellationToken)
             .ConfigureAwait(false);
+        if (includeParaphrases && manifest.Paraphrases is { } supplementPath)
+        {
+            var supplement = await ReadAsync<ParaphraseSupplement>(Path.GetFullPath(supplementPath, directory), cancellationToken)
+                .ConfigureAwait(false);
+            manifest = manifest with { Documents = [.. manifest.Documents, .. supplement.Documents] };
+            queries = [.. queries, .. supplement.Queries];
+        }
         var ids = new HashSet<string>(StringComparer.Ordinal);
         if (manifest.Documents is not { Length: > 0 } || manifest.Documents.Any(doc => doc is null ||
                 string.IsNullOrWhiteSpace(doc.Id) || string.IsNullOrWhiteSpace(doc.Source) ||

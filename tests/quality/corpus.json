@@ -1,4 +1,5 @@
 {
+  "paraphrases": "paraphrases.json",
   "documents": [
     {
       "id": "payments",

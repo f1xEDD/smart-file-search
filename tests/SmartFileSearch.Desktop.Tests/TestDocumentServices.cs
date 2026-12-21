@@ -27,6 +27,7 @@ internal sealed class TestDocumentService : IDocumentService
     public ImmutableArray<DocumentListItem> Items { get; set; } = [];
     public DocumentInspection Inspection { get; set; } = new(128, false, 32L * 1024 * 1024);
     public Func<string, IndexingRequest, IProgress<Progress>?, CancellationToken, Task<IndexingOutcome>>? Build { get; set; }
+    public Func<IProgress<Progress>?, CancellationToken, Task<SemanticIndexOutcome?>>? BuildSemantic { get; set; }
     public Func<CancellationToken, Task>? Delete { get; set; }
     public Exception? ListFailure { get; set; }
     public int Opens { get; private set; }
@@ -50,6 +51,10 @@ internal sealed class TestDocumentService : IDocumentService
     }
 
     public Task<DocumentInspection> InspectAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Inspection);
+
+    public Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
+        CancellationToken cancellationToken) => BuildSemantic?.Invoke(progress, cancellationToken) ??
+        Task.FromResult<SemanticIndexOutcome?>(null);
 
     public async Task<IndexingOutcome> OpenOrIndexAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
         CancellationToken cancellationToken)

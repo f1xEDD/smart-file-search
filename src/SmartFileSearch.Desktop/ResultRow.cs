@@ -26,6 +26,7 @@ public sealed partial class ResultRow : ObservableObject
     public string Location { get; private set; } = string.Empty;
     public string? HeadingNotice { get; private set; }
     public bool ShowHeadingNotice => HeadingNotice is not null;
+    public string? SemanticLabel => Result.SemanticOnly ? Labels["SearchFoundByMeaning"] : null;
     public LocalizedText Labels { get; private set; } = null!;
     public IReadOnlyList<ExplanationRow> Concepts { get; private set; } = [];
     public IReadOnlyList<string> Features { get; private set; } = [];
@@ -69,6 +70,7 @@ public sealed partial class ResultRow : ObservableObject
             match.InHeading ? text.Format("SearchMatchInHeading", match.MatchedForm) : match.MatchedForm,
             text["SearchMatch" + match.Kind], text[ContributionKey(match.Contribution, maximum)])).ToArray();
         var features = new List<string>();
+        if (Result.SemanticOnly) features.Add(text["SearchFoundByMeaning"]);
         if (explanation.ProximityContribution > 0) features.Add(text["SearchFeatureProximity"]);
         if (explanation.HeadingContribution > 0) features.Add(text["SearchFeatureHeading"]);
         if (explanation.PhraseContribution > 0) features.Add(text["SearchFeaturePhrase"]);
@@ -84,6 +86,7 @@ public sealed partial class ResultRow : ObservableObject
         OnPropertyChanged(nameof(Location));
         OnPropertyChanged(nameof(HeadingNotice));
         OnPropertyChanged(nameof(ShowHeadingNotice));
+        OnPropertyChanged(nameof(SemanticLabel));
         OnPropertyChanged(nameof(Concepts));
         OnPropertyChanged(nameof(Features));
         OnPropertyChanged(nameof(ExplanationLabel));

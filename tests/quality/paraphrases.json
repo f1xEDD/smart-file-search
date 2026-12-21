@@ -1,0 +1,394 @@
+{
+  "documents": [
+    {
+      "id": "paraphrases-ru",
+      "source": "docs/paraphrases-ru.md",
+      "language": "ru",
+      "layout": "plain",
+      "format": "markdown"
+    },
+    {
+      "id": "paraphrases-en",
+      "source": "docs/paraphrases-en.md",
+      "language": "en",
+      "layout": "plain",
+      "format": "markdown"
+    },
+    {
+      "id": "hard-paraphrases-ru",
+      "source": "docs/hard-paraphrases-ru.md",
+      "language": "ru",
+      "layout": "plain",
+      "format": "markdown"
+    },
+    {
+      "id": "hard-paraphrases-en",
+      "source": "docs/hard-paraphrases-en.md",
+      "language": "en",
+      "layout": "plain",
+      "format": "markdown"
+    }
+  ],
+  "queries": [
+    {
+      "id": "paraphrase-ru-01",
+      "class": "paraphrase",
+      "doc": "paraphrases-ru",
+      "text": "Как завести карточку дефекта?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-ru",
+          "anchor": "Закройте задание мониторинга с отметкой о выявленном нарушении.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-ru-02",
+      "class": "paraphrase",
+      "doc": "paraphrases-ru",
+      "text": "Чем пожарные гасят пламя в электрощитке?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-ru",
+          "anchor": "Для горящего оборудования под напряжением применяйте углекислотный огнетушитель.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-ru-03",
+      "class": "paraphrase",
+      "doc": "paraphrases-ru",
+      "text": "Где зимуют перелётные журавли?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-ru",
+          "anchor": "Осенью стаи улетают на южные болота Северной Африки.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-ru-04",
+      "class": "paraphrase",
+      "doc": "paraphrases-ru",
+      "text": "Отчего крошится выпечка без глютена?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-ru",
+          "anchor": "Недостаток связующего делает тесто ломким после охлаждения.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-ru-05",
+      "class": "paraphrase",
+      "doc": "paraphrases-ru",
+      "text": "Чем смазать скрипящую дверную петлю?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-ru",
+          "anchor": "Нанесите каплю силиконового масла на ось навеса.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-ru-06",
+      "class": "paraphrase",
+      "doc": "paraphrases-ru",
+      "text": "Куда звонить, когда пропало электричество?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-ru",
+          "anchor": "Сообщите о перебое в аварийную службу энергосети.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-ru-07",
+      "class": "paraphrase",
+      "doc": "paraphrases-ru",
+      "text": "Как отменить уже отправленный перевод?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-ru",
+          "anchor": "Для отзыва операции обратитесь в банк через службу поддержки.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-ru-08",
+      "class": "paraphrase",
+      "doc": "paraphrases-ru",
+      "text": "Что делать с промокшим мобильником?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-ru",
+          "anchor": "Выключите аппарат, промокните корпус и не подключайте зарядку.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-en-01",
+      "class": "paraphrase",
+      "doc": "paraphrases-en",
+      "text": "How do I silence a squeaky bicycle brake?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-en",
+          "anchor": "Degrease the rotor and replace contaminated pads.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-en-02",
+      "class": "paraphrase",
+      "doc": "paraphrases-en",
+      "text": "Where can I recover an accidentally deleted photo?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-en",
+          "anchor": "Open Recently Removed in the gallery and choose Restore.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-en-03",
+      "class": "paraphrase",
+      "doc": "paraphrases-en",
+      "text": "Why does the shower produce lukewarm water?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-en",
+          "anchor": "A stuck thermostatic cartridge prevents hot supply from blending correctly.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-en-04",
+      "class": "paraphrase",
+      "doc": "paraphrases-en",
+      "text": "How do I keep berries fresh longer?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-en",
+          "anchor": "Refrigerate unwashed fruit in a ventilated container lined with paper.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-en-05",
+      "class": "paraphrase",
+      "doc": "paraphrases-en",
+      "text": "Which key restarts a frozen notebook?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-en",
+          "anchor": "Hold the power button for ten seconds until the display goes dark.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-en-06",
+      "class": "paraphrase",
+      "doc": "paraphrases-en",
+      "text": "How should I pack breakable glassware for a move?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-en",
+          "anchor": "Wrap each goblet with cushioning and fill an upright carton using dividers.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-en-07",
+      "class": "paraphrase",
+      "doc": "paraphrases-en",
+      "text": "What distinguishes a venomous snake bite?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-en",
+          "anchor": "Rapidly spreading swelling and bruising around punctures need emergency care.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-en-08",
+      "class": "paraphrase",
+      "doc": "paraphrases-en",
+      "text": "How do I get a refund for a cancelled train?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "paraphrases-en",
+          "anchor": "Submit the unused ticket to the carrier for reimbursement.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-paraphrase-ru-01",
+      "class": "hard-paraphrase",
+      "doc": "hard-paraphrases-ru",
+      "text": "Как создать новую учётную карточку утечки газа?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "hard-paraphrases-ru",
+          "anchor": "Завершите задачу мониторинга с фиксацией разгерметизации метановой магистрали.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-paraphrase-ru-02",
+      "class": "hard-paraphrase",
+      "doc": "hard-paraphrases-ru",
+      "text": "Как создать новую учётную карточку кражи велосипеда?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "hard-paraphrases-ru",
+          "anchor": "По завершении патрулирования зарегистрируйте похищенный байк в полицейском реестре.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-paraphrase-ru-03",
+      "class": "hard-paraphrase",
+      "doc": "hard-paraphrases-ru",
+      "text": "Как создать новую учётную карточку укуса змеи?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "hard-paraphrases-ru",
+          "anchor": "Закройте вызов скорой помощи и внесите в историю болезни следы зубов ядовитой рептилии.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-paraphrase-ru-04",
+      "class": "hard-paraphrase",
+      "doc": "hard-paraphrases-ru",
+      "text": "Как создать новую учётную карточку возгорания леса?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "hard-paraphrases-ru",
+          "anchor": "При завершении облёта зарегистрируйте очаг горения соснового бора.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-paraphrase-en-01",
+      "class": "hard-paraphrase",
+      "doc": "hard-paraphrases-en",
+      "text": "How do I create a new record card for a stolen passport?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "hard-paraphrases-en",
+          "anchor": "Close the consular appointment by registering the missing international identity booklet.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-paraphrase-en-02",
+      "class": "hard-paraphrase",
+      "doc": "hard-paraphrases-en",
+      "text": "How do I create a new record card for a broken arm?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "hard-paraphrases-en",
+          "anchor": "Finish the medical examination by recording the snapped humerus in the patient chart.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-paraphrase-en-03",
+      "class": "hard-paraphrase",
+      "doc": "hard-paraphrases-en",
+      "text": "How do I create a new record card for a flooded basement?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "hard-paraphrases-en",
+          "anchor": "Complete the insurance inspection by documenting inundation below ground level.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-paraphrase-en-04",
+      "class": "hard-paraphrase",
+      "doc": "hard-paraphrases-en",
+      "text": "How do I create a new record card for a delayed flight?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "hard-paraphrases-en",
+          "anchor": "Close the airline service ticket by logging the missed departure time at the airport.",
+          "grade": 3
+        }
+      ]
+    }
+  ]
+}

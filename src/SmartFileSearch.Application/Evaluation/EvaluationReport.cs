@@ -15,6 +15,9 @@ public sealed record RankChange(string Id, int PreviousRank, int? CurrentRank);
 public sealed record EvaluationReport(MeasurementSummary Overall, SortedDictionary<string, MeasurementSummary> Classes,
     QueryReport[] Queries, DocumentMeasurement[] Documents, SortedDictionary<string, MeasurementSummary> Formats)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public EmbeddingMeasurement? Embedding { get; init; }
+
     public EvaluationBaseline ToBaseline() => new(Overall, Classes, new SortedDictionary<string, int?>(
         Queries.Where(query => !query.ExpectedNoAnswer).ToDictionary(query => query.Id,
             query => query.Measurement.FirstRelevantRank, StringComparer.Ordinal), StringComparer.Ordinal));
@@ -26,6 +29,9 @@ public sealed record EvaluationReport(MeasurementSummary Overall, SortedDictiona
             .Where(query => query.Previous is int rank && (query.Current is null || query.Current > rank))
             .Select(query => new RankChange(query.Id, query.Previous!.Value, query.Current))];
 }
+
+public sealed record EmbeddingMeasurement(string Backend, double BuildMs, double QueryP95Ms,
+    long PeakWorkingSetBytes, long TotalVectorBytes, long LargestInMemoryVectorBytes);
 
 public sealed record EvaluationBaseline(MeasurementSummary Overall, SortedDictionary<string, MeasurementSummary> Classes,
     SortedDictionary<string, int?>? FirstRelevantRanks)

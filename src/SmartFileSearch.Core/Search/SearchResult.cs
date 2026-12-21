@@ -24,6 +24,10 @@ public sealed record SearchResult(
     RelevanceTier RelevanceTier,
     MatchExplanation Explanation)
 {
+    /// <summary>Whether this result was retrieved through semantic similarity alone.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SemanticOnly { get; init; }
+
     /// <summary>The contributing fragment ordinals in source order.</summary>
     public ImmutableArray<int> FragmentIds
     {

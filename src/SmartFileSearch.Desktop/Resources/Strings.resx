@@ -280,4 +280,6 @@
   <data name="AnswerUnverified" xml:space="preserve"><value>The answer has no verified citations. Check the excerpts below.</value></data>
   <data name="AnswerFailed" xml:space="preserve"><value>Could not generate an answer</value></data>
   <data name="AnswerQuestionTooLong" xml:space="preserve"><value>The question is too long for the answer model</value></data>
+  <data name="SemanticIndexProgress" xml:space="preserve"><value>Semantic index: {0:P0}</value></data>
+  <data name="SearchFoundByMeaning" xml:space="preserve"><value>Found by meaning</value></data>
 </root>

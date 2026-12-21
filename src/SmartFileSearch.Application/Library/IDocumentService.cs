@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using SmartFileSearch.Application.Indexing;
+using SmartFileSearch.Application.Searching;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 
@@ -27,9 +28,13 @@ public interface IDocumentService
 
     Task<IndexingOutcome> OpenOrIndexAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
         CancellationToken cancellationToken);
+
+    Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
+        CancellationToken cancellationToken) => Task.FromResult<SemanticIndexOutcome?>(null);
 }
 
-internal sealed class DocumentService(IDocumentLibrary library, IIndexingService indexing, DocumentIndexingService inspector)
+internal sealed class DocumentService(IDocumentLibrary library, IIndexingService indexing, DocumentIndexingService inspector,
+    SemanticIndex semanticIndex)
     : IDocumentService
 {
     public Task<DocumentInspection> InspectAsync(string path, CancellationToken cancellationToken) =>
@@ -57,4 +62,16 @@ internal sealed class DocumentService(IDocumentLibrary library, IIndexingService
     public Task<IndexingOutcome> OpenOrIndexAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
         CancellationToken cancellationToken) =>
         indexing.IndexAsync(path, request, progress, cancellationToken);
+
+    public async Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var document = await library.GetAsync(documentId, cancellationToken).ConfigureAwait(false);
+        if (document is null || semanticIndex.Start(document, progress, cancellationToken) is not { } work)
+        {
+            return null;
+        }
+
+        return await work.ConfigureAwait(false);
+    }
 }

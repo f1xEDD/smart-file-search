@@ -39,6 +39,9 @@ public sealed record SmartFileSearchOptions
     public bool AnswerCpuOnly { get; init; }
     public long AnswerModelMinimumBytes { get; init; } = 1L << 30;
     public long AnswerModelMaximumBytes { get; init; } = 8L << 30;
+    public string? EmbeddingModelPath { get; init; }
+    public bool EmbeddingCpuOnly { get; init; }
+    public bool EnableSemanticSearch { get; init; } = true;
 }
 
 public static class SmartFileSearchServices
@@ -65,8 +68,16 @@ public static class SmartFileSearchServices
         services.AddSingleton<IDocumentIndexWriter>(provider => provider.GetRequiredService<LuceneDocumentIndex>());
         services.AddSingleton<IThesaurusProvider>(provider => CreateThesaurus(provider.GetRequiredService<StoragePaths>()));
         services.AddSingleton<IDictionaryService, DictionaryService>();
-        services.AddSingleton<ISearchEngine>(provider => new SearchEngine(provider.GetRequiredService<LuceneDocumentIndex>(),
-            provider.GetRequiredService<IThesaurusProvider>()));
+        services.AddSingleton<SearchEngine>();
+        services.AddSingleton<IEmbeddingGenerator>(_ => new LlamaEmbeddingGenerator(
+            new EmbeddingModelOptions(options.EmbeddingModelPath ?? Path.Combine(AppContext.BaseDirectory, "models",
+                EmbeddingModelOptions.DefaultFileName), options.EmbeddingCpuOnly), LocalPath.Resolve, TimeProvider.System));
+        services.AddSingleton<SemanticIndex>();
+        services.AddSingleton<ISearchEngine>(provider => options.EnableSemanticSearch
+            ? new HybridSearchEngine(provider.GetRequiredService<SearchEngine>(), provider.GetRequiredService<SemanticIndex>(),
+                provider.GetRequiredService<IEmbeddingGenerator>(), provider.GetRequiredService<LuceneDocumentIndex>(),
+                provider.GetRequiredService<IThesaurusProvider>())
+            : provider.GetRequiredService<SearchEngine>());
         services.AddSingleton<DocumentLibrary>();
         services.AddSingleton<IDocumentLibrary>(provider => provider.GetRequiredService<DocumentLibrary>());
         services.AddSingleton<DocumentIndexingService>();

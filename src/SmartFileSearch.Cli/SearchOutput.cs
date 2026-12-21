@@ -11,7 +11,7 @@ internal sealed record SearchOutput(int SchemaVersion, Guid DocumentId, bool NoR
 {
     public static SearchOutput Create(Guid docId, SearchResponse response, bool explain, bool russian) =>
         new(1, docId, response.NoRelevantResults,
-            [.. response.Results.Select(hit => HitOutput.Create(hit, explain, russian))],
+            [.. response.Results.Select((hit, index) => HitOutput.Create(hit, explain, russian, index))],
             [.. response.Notices.Select(notice => new NoticeOutput(notice.Code.ToString(), [.. notice.Args]))]);
 
     public string Format(bool russian) => NoRelevantResults
@@ -35,7 +35,19 @@ internal sealed record HitOutput(int[] FragmentIds, string Text, string Snippet,
     double Score, string RelevanceTier, string? Explanation,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ConceptMatchOutput[]? ConceptMatches)
 {
-    public static HitOutput Create(SearchResult hit, bool explain, bool russian) => new(
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SemanticOnly { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LexicalRank { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SemanticRank { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? Similarity { get; init; }
+
+    public static HitOutput Create(SearchResult hit, bool explain, bool russian, int index) => new(
         [.. hit.FragmentIds], hit.Text, hit.Text[hit.SnippetRange.Start..hit.SnippetRange.End],
         new RangeOutput(hit.SnippetRange.Start, hit.SnippetRange.End),
         [.. hit.Highlights.Select(range => new RangeOutput(range.Start, range.End))],
@@ -44,7 +56,13 @@ internal sealed record HitOutput(int[] FragmentIds, string Text, string Snippet,
         hit.Score, hit.RelevanceTier.ToString(),
         explain ? Explain(hit.Explanation, russian) : null,
         explain ? [.. hit.Explanation.ConceptMatches.Select(match => new ConceptMatchOutput(match.ConceptIndex,
-            match.Original, match.MatchedForm, match.Kind.ToString(), match.Contribution, match.InHeading))] : null);
+            match.Original, match.MatchedForm, match.Kind.ToString(), match.Contribution, match.InHeading))] : null)
+        {
+            SemanticOnly = hit.SemanticOnly,
+            LexicalRank = explain && !hit.SemanticOnly ? hit.Explanation.LexicalRank ?? index + 1 : null,
+            SemanticRank = explain || hit.SemanticOnly ? hit.Explanation.SemanticRank : null,
+            Similarity = explain || hit.SemanticOnly ? hit.Explanation.SemanticSimilarity : null
+        };
 
     public string Format(int rank, bool russian)
     {
@@ -56,13 +74,28 @@ internal sealed record HitOutput(int[] FragmentIds, string Text, string Snippet,
             _ => ""
         };
         string heading = SectionPath.Length == 0 ? "" : $" {string.Join(" / ", SectionPath)}";
-        string summary = FormattableString.Invariant($"{rank}. [{RelevanceTier} {Score:F3}]{location}{heading}");
-        return $"{summary}{Environment.NewLine}{Snippet}" +
-            (Explanation is null ? "" : $"{Environment.NewLine}{Explanation}");
+        string marker = SemanticOnly ? russian ? " · Найдено по смыслу" : " · Found by meaning" : "";
+        string summary = FormattableString.Invariant($"{rank}. [{RelevanceTier} {Score:F3}]{location}{heading}{marker}");
+        if (Explanation is null)
+        {
+            return $"{summary}{Environment.NewLine}{Snippet}";
+        }
+
+        string lexical = LexicalRank?.ToString(CultureInfo.InvariantCulture) ?? "—";
+        string semantic = SemanticRank?.ToString(CultureInfo.InvariantCulture) ?? "—";
+        string cosine = Similarity?.ToString("F5", CultureInfo.InvariantCulture) ?? "—";
+        string ranks = russian ? $"Словарный ранг {lexical}, смысловой ранг {semantic}, косинус {cosine}"
+            : $"Lexical rank {lexical}, semantic rank {semantic}, cosine {cosine}";
+        return $"{summary}{Environment.NewLine}{Snippet}{Environment.NewLine}{Explanation}{Environment.NewLine}{ranks}";
     }
 
     private static string Explain(MatchExplanation evidence, bool russian)
     {
+        if (evidence.ConceptMatches.IsEmpty && evidence.SemanticSimilarity.HasValue)
+        {
+            return russian ? "Найдено по смыслу" : "Found by meaning";
+        }
+
         string features = russian
             ? FormattableString.Invariant($"BM25 {evidence.Bm25Contribution:F3}, покрытие {evidence.CoverageContribution:F3}, фраза {evidence.PhraseContribution:F3}, близость {evidence.ProximityContribution:F3}, заголовок {evidence.HeadingContribution:F3}, отрицание {evidence.NegationContribution:F3}, штраф за опечатки {evidence.TypoPenalty:F3}")
             : FormattableString.Invariant($"BM25 {evidence.Bm25Contribution:F3}, coverage {evidence.CoverageContribution:F3}, phrase {evidence.PhraseContribution:F3}, proximity {evidence.ProximityContribution:F3}, heading {evidence.HeadingContribution:F3}, negation {evidence.NegationContribution:F3}, typo penalty {evidence.TypoPenalty:F3}");

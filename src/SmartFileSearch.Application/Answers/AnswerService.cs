@@ -86,7 +86,10 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
             yield break;
         }
 
-        var query = new SearchQuery(question, SearchMode.Smart, sensitivity ?? preferences.DefaultSensitivity, ResultCount);
+        var query = new SearchQuery(question, SearchMode.Smart, sensitivity ?? preferences.DefaultSensitivity, ResultCount)
+        {
+            ReservedSemanticResults = 4
+        };
         var found = await search.SearchAsync(documentId, query, recordHistory: false, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         searchTime = clock.GetElapsedTime(start);
@@ -164,7 +167,7 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
             }
 
             raw.Append(updates.Current);
-            string safe = AnswerText.Streaming(raw.ToString(), offered);
+            string safe = AnswerText.Streaming(AnswerText.WithoutThinking(raw.ToString()), offered);
             if (safe.Length > displayed)
             {
                 firstText ??= clock.GetElapsedTime(start);
@@ -175,7 +178,7 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
 
         generationFinish = clock.GetTimestamp();
         model = await generator.GetModelInfoAsync(cancellationToken).ConfigureAwait(false);
-        string text = raw.ToString().Trim();
+        string text = AnswerText.WithoutThinking(raw.ToString()).Trim();
         var validated = AnswerText.Validate(text, offered);
         if (offered.IsEmpty || text.Length == 0 || AnswerText.HasNoAnswerMarker(text) && validated.Citations.IsEmpty)
         {

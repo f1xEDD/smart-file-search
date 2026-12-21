@@ -10,6 +10,21 @@ namespace SmartFileSearch.IntegrationTests.ApplicationServices;
 
 public sealed class AnswerServiceTests
 {
+    [Fact]
+    [Trait("AC", "AC-A5")]
+    public async Task AskAsync_FragmentedThinkingTags_DoNotStreamOrValidateThinking()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = CreateFixture(new FakeGenerator(["<th", "ink>hidden reasoning [99]", "</thi", "nk>Bay A [1]."]));
+        var updates = await ReadAsync(fixture, await IndexAsync(fixture, token), "Where is the calibration sensor?", token);
+
+        Assert.Equal("Bay A [1].", string.Concat(updates.Select(update => update.Text)));
+        var final = updates[^1].Result!;
+        Assert.Equal("Bay A [1].", final.Text);
+        Assert.Equal(0, final.InvalidCitationCount);
+        Assert.Single(final.Citations);
+    }
+
     [Theory]
     [Trait("AC", "AC-A5")]
     [InlineData(true)]

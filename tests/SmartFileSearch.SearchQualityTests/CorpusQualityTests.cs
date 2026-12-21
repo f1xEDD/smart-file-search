@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using SmartFileSearch.Application.Evaluation;
+using SmartFileSearch.Application.Library;
 using SmartFileSearch.Search.Evaluation;
 using UglyToad.PdfPig;
 using Xunit;
@@ -16,6 +17,68 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
         "exact", "morph", "typo", "synonym", "word-order", "natural-question",
         "phrase", "negation", "technical-id-number", "no-answer", "different-meaning"
     ];
+
+    [Fact]
+    [Trait("AC", "AC-S1")]
+    public async Task ParaphraseFixture_ContainsBilingualCasesAndDisjointContentWords()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var document = System.Text.Json.JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(QualityDirectory, "paraphrases.json"), token));
+        var fixture = document.RootElement;
+        var queries = fixture.GetProperty("queries").EnumerateArray().ToArray();
+        var ordinary = queries.Where(query => query.GetProperty("class").GetString() == "paraphrase").ToArray();
+        var hard = queries.Where(query => query.GetProperty("class").GetString() == "hard-paraphrase").ToArray();
+        Assert.True(ordinary.Length >= 15);
+        Assert.True(hard.Length >= 8);
+        Assert.Equal(queries.Length, ordinary.Length + hard.Length);
+        Assert.Equal([8, 8], ordinary.GroupBy(query => query.GetProperty("doc").GetString()).Select(group => group.Count()));
+        Assert.Equal([4, 4], hard.GroupBy(query => query.GetProperty("doc").GetString()).Select(group => group.Count()));
+        var sectionsByDocument = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        foreach (var source in fixture.GetProperty("documents").EnumerateArray())
+        {
+            string path = Path.Combine(QualityDirectory, source.GetProperty("source").GetString()!);
+            string text = await File.ReadAllTextAsync(path, token);
+            sectionsByDocument.Add(source.GetProperty("id").GetString()!, Regex.Split(text, @"(?m)^# "));
+        }
+
+        var stopwords = new HashSet<string>(["a", "the", "for", "i", "do", "to", "in", "с", "в", "и", "у"]);
+        foreach (var query in queries)
+        {
+            string anchor = Assert.Single(query.GetProperty("judgments").EnumerateArray())
+                .GetProperty("anchor").GetString()!;
+            string[] sections = sectionsByDocument[query.GetProperty("doc").GetString()!];
+            string target = Assert.Single(sections, section => section.Contains(anchor, StringComparison.Ordinal));
+            var queryWords = Words(query.GetProperty("text").GetString()!);
+            Assert.Empty(queryWords.Intersect(Words(target)));
+        }
+
+        string directory = Directory.CreateTempSubdirectory("sfs-distractors-").FullName;
+        try
+        {
+            using var library = new LocalSearchLibrary(directory);
+            foreach (var group in hard.GroupBy(query => query.GetProperty("doc").GetString()))
+            {
+                string path = Path.Combine(QualityDirectory, "docs", group.Key + ".md");
+                var indexed = await library.Indexer.IndexAsync(path, new() { BuildSemanticIndex = false }, null, token);
+                foreach (var query in group)
+                {
+                    var lexical = await library.Search.SearchAsync(indexed.Document!.DocumentId,
+                        new(query.GetProperty("text").GetString()!), token);
+                    Assert.True(lexical.Results.Length >= 10, query.GetProperty("id").GetString());
+                    var anchor = query.GetProperty("judgments")[0].GetProperty("anchor").GetString()!;
+                    Assert.DoesNotContain(lexical.Results, hit => hit.Text.Contains(anchor, StringComparison.Ordinal));
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+
+        IEnumerable<string> Words(string text) => Regex.Matches(text.ToLowerInvariant(), @"\p{L}+")
+            .Select(match => match.Value).Where(word => !stopwords.Contains(word));
+    }
 
     [Fact]
     [Trait("AC", "AC-17")]

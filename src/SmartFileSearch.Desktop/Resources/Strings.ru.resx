@@ -280,4 +280,6 @@
   <data name="AnswerUnverified" xml:space="preserve"><value>Ответ не подтверждён ссылками — проверьте фрагменты ниже</value></data>
   <data name="AnswerFailed" xml:space="preserve"><value>Не удалось получить ответ</value></data>
   <data name="AnswerQuestionTooLong" xml:space="preserve"><value>Вопрос слишком длинный для модели ответов</value></data>
+  <data name="SemanticIndexProgress" xml:space="preserve"><value>Смысловой индекс: {0:P0}</value></data>
+  <data name="SearchFoundByMeaning" xml:space="preserve"><value>Найдено по смыслу</value></data>
 </root>

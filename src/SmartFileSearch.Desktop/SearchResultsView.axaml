@@ -130,6 +130,8 @@
                                     </Grid>
                                     <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding HeadingNotice}"
                                                IsVisible="{Binding ShowHeadingNotice}" />
+                                    <TextBlock Classes="muted" Text="{Binding SemanticLabel}"
+                                               IsVisible="{Binding Result.SemanticOnly}" />
                                     <desktop:HighlightedText Classes="documentText contentWrap" Result="{Binding Result}"
                                                              MarkBrush="{DynamicResource Mark}" MarkInkBrush="{DynamicResource MarkInk}"
                                                              MaxLines="3" TextWrapping="WrapWithOverflow" TextTrimming="WordEllipsis" />
@@ -141,13 +143,13 @@
                                     <Border IsVisible="{Binding ShowExplanation}" Background="{DynamicResource Content}"
                                             Padding="10" CornerRadius="8">
                                         <StackPanel Spacing="6">
-                                            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                                            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6" IsVisible="{Binding !Result.SemanticOnly}">
                                                 <TextBlock Classes="explanation section" Text="{Binding Labels[SearchExplainQuery]}" />
                                                 <TextBlock Grid.Column="1" Classes="explanation section" Text="{Binding Labels[SearchExplainText]}" />
                                                 <TextBlock Grid.Column="2" Classes="explanation section" Text="{Binding Labels[SearchExplainKind]}" />
                                                 <TextBlock Grid.Column="3" Classes="explanation section" Text="{Binding Labels[SearchExplainContribution]}" />
                                             </Grid>
-                                            <Border Classes="hairline" />
+                                            <Border Classes="hairline" IsVisible="{Binding !Result.SemanticOnly}" />
                                             <ItemsControl ItemsSource="{Binding Concepts}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="desktop:ExplanationRow">

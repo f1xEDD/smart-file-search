@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
+using SmartFileSearch.Application.Searching;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Infrastructure.Storage;
@@ -13,7 +14,7 @@ namespace SmartFileSearch.Application.Library;
 /// <summary>Coordinates the source fingerprints, registry, and persisted document indexes.</summary>
 public sealed class DocumentLibrary(
     SqliteDocumentRegistry registry, IDocumentFormatDetector formatDetector,
-    IIndexVersionProvider versions, LuceneDocumentIndex indexes) : IDocumentLibrary
+    IIndexVersionProvider versions, LuceneDocumentIndex indexes, SemanticIndex? semanticIndex = null) : IDocumentLibrary
 {
     private const int HeaderLength = 8 * 1024;
     private const int HashBufferLength = 64 * 1024;
@@ -107,6 +108,11 @@ public sealed class DocumentLibrary(
 
     public async Task DeleteAsync(Guid documentId, CancellationToken cancellationToken)
     {
+        if (semanticIndex is not null)
+        {
+            await semanticIndex.StopAsync(documentId, cancellationToken).ConfigureAwait(false);
+        }
+
         await RestoreRegistryIfNeededAsync(cancellationToken).ConfigureAwait(false);
         var document = await registry.GetAsync(documentId, cancellationToken).ConfigureAwait(false);
         await DocumentIndexingService.DeleteAfterBuildAsync(indexes.IndexesDirectory, documentId, document?.FilePath,

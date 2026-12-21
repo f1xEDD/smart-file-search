@@ -8,7 +8,7 @@ namespace SmartFileSearch.Answers;
 public sealed record AnswerModelOptions(string Path, bool CpuOnly = false,
     long MinimumBytes = 1L << 30, long MaximumBytes = 8L << 30)
 {
-    public const string DefaultFileName = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf";
+    public const string DefaultFileName = "Qwen3.5-4B-Q4_K_M.gguf";
 }
 
 internal interface ILoadedAnswerModel : IDisposable

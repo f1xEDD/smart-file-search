@@ -9,6 +9,59 @@ internal static partial class AnswerText
 {
     public static bool HasNoAnswerMarker(string text) => NoAnswerMarker().IsMatch(text);
 
+    public static string WithoutThinking(string text)
+    {
+        const string open = "<think>";
+        const string close = "</think>";
+        var visible = new StringBuilder(text.Length);
+        int start = 0;
+        int depth = 0;
+        while (start < text.Length)
+        {
+            int marker = text.IndexOf('<', start);
+            int end = marker < 0 ? text.Length : marker;
+            if (depth == 0)
+            {
+                visible.Append(text, start, end - start);
+            }
+
+            if (marker < 0)
+            {
+                break;
+            }
+
+            var remainder = text.AsSpan(marker);
+            if (remainder.StartsWith(open, StringComparison.OrdinalIgnoreCase))
+            {
+                depth++;
+                start = marker + open.Length;
+                continue;
+            }
+
+            if (remainder.StartsWith(close, StringComparison.OrdinalIgnoreCase))
+            {
+                depth = Math.Max(0, depth - 1);
+                start = marker + close.Length;
+                continue;
+            }
+
+            if (open.AsSpan().StartsWith(remainder, StringComparison.OrdinalIgnoreCase) ||
+                close.AsSpan().StartsWith(remainder, StringComparison.OrdinalIgnoreCase))
+            {
+                break;
+            }
+
+            if (depth == 0)
+            {
+                visible.Append('<');
+            }
+
+            start = marker + 1;
+        }
+
+        return visible.ToString();
+    }
+
     public static string Streaming(string text, ImmutableArray<AnswerCitation> sources)
     {
         string trimmed = text.TrimStart();

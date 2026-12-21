@@ -25,6 +25,10 @@ public sealed partial class MainWindowViewModel
     private CancellationToken _documentToken;
     private Task _documentWork = Task.CompletedTask;
     private Task _documentCancelTask = Task.CompletedTask;
+    private (Guid Id, DateTimeOffset? IndexedAt)? _semanticDocument;
+    private CancellationTokenSource? _semanticCancellation;
+    private Task _semanticWork = Task.CompletedTask;
+    private double? _semanticFraction;
     private TopLevel? _windowOwner;
     private DocumentRow? _indexingRow;
     private LatestProgress? _latestProgress;
@@ -40,6 +44,9 @@ public sealed partial class MainWindowViewModel
     public bool ShowCard => ShowDocument && !ShowProgress && Card is not null;
     public bool HasDocumentNotice => Notice is not null;
     public bool HasDocumentConfirmation => Confirmation is not null;
+    public bool ShowSemanticIndexProgress => _semanticFraction.HasValue;
+    public string? SemanticIndexProgress => _semanticFraction is double fraction
+        ? Text.Format("SemanticIndexProgress", fraction) : null;
     public bool CanCancelIndexing => ShowProgress && !_documentToken.IsCancellationRequested && _cancelDocument is not null;
     internal IndexingStatus? LastIndexingStatus { get; private set; }
 
@@ -304,7 +311,8 @@ public sealed partial class MainWindowViewModel
         var ticks = UpdateWhileIndexingAsync(timer);
         try
         {
-            outcome = await Task.Run(() => Documents.OpenOrIndexAsync(path, new(force), progress, cancellationToken),
+            outcome = await Task.Run(() => Documents.OpenOrIndexAsync(path,
+                new(force) { BuildSemanticIndex = false }, progress, cancellationToken),
                 cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -491,9 +499,82 @@ public sealed partial class MainWindowViewModel
     {
         OnPropertyChanged(nameof(OpenDocument));
         Card = OpenDocument?.Item is { } item ? CreateCard(item) : null;
+        UpdateSemanticDocument();
+        NotifySemanticProgress();
         OnPropertyChanged(nameof(ShowCard));
         RefreshSearchDocument();
         NotifyDocumentCommands();
+    }
+
+    private void UpdateSemanticDocument()
+    {
+        var document = OpenDocument?.Item?.Document;
+        (Guid Id, DateTimeOffset? IndexedAt)? selected = document is { IndexState: IndexState.Ready }
+            ? (document.DocumentId, document.IndexedAtUtc) : null;
+        if (selected == _semanticDocument)
+        {
+            return;
+        }
+
+        CancelSemanticIndexing();
+        _semanticDocument = selected;
+        if (selected is { } next)
+        {
+            var request = new CancellationTokenSource();
+            _semanticCancellation = request;
+            var progress = new System.Progress<Progress>(value =>
+            {
+                if (ReferenceEquals(_semanticCancellation, request) && value.IsSemantic)
+                {
+                    _semanticFraction = value.Fraction;
+                    NotifySemanticProgress();
+                }
+            });
+            var work = RunSemanticIndexingAsync(next.Id, progress, request);
+            _semanticWork = _semanticWork.IsCompleted ? work : Task.WhenAll(_semanticWork, work);
+        }
+    }
+
+    private async Task RunSemanticIndexingAsync(Guid documentId, IProgress<Progress> progress, CancellationTokenSource request)
+    {
+        try
+        {
+            await Task.Run(() => Documents.BuildSemanticIndexAsync(documentId, progress, request.Token), request.Token);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            Trace.TraceWarning("Semantic indexing stopped ({0}).", exception.GetType().Name);
+        }
+        finally
+        {
+            if (ReferenceEquals(_semanticCancellation, request))
+            {
+                _semanticCancellation = null;
+                _semanticFraction = null;
+                NotifySemanticProgress();
+            }
+
+            request.Dispose();
+        }
+    }
+
+    [RelayCommand]
+    private void CancelSemanticIndexing()
+    {
+        var request = _semanticCancellation;
+        _semanticCancellation = null;
+        request?.Cancel();
+        _semanticFraction = null;
+        NotifySemanticProgress();
+    }
+
+    private void NotifySemanticProgress()
+    {
+        OnPropertyChanged(nameof(ShowSemanticIndexProgress));
+        OnPropertyChanged(nameof(SemanticIndexProgress));
     }
 
     private DocumentCard CreateCard(DocumentListItem item)
