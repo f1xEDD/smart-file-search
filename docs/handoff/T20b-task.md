@@ -1,6 +1,6 @@
 # T20b — поставка 1.0 для Windows (ADR §113, §119)
 
-Ветка `feature/t20b-release` от main после слияния T20a. Исполнитель — Codex (Astra, medium). Один полный прогон
+Ветка `feature/t20b-release` от main `30f4034` (после слияния T20a). Исполнитель — Codex (Astra, medium). Один полный прогон
 тестов в конце.
 
 ## 1. `SmartFileSearch.ModelSetup` (новый проект, консольное приложение + простое окно прогресса)
@@ -38,6 +38,7 @@
 - Скрипты и задания CI для osx-arm64/x64 и linux-x64 (`.dmg`/`.tar.gz` или AppImage) — подготовить, но **не**
   запускать (ADR §119).
 - В `.gitignore` — каталоги вывода публикации.
+- В поставку входят `THIRD-PARTY-NOTICES.md`, `NOTICE` и каталог `licenses/` (в т. ч. `licenses/pdfium/`).
 
 ## 4. Документы (Codex готовит черновики в `artifacts/t20b/`, Lead переносит в репозиторий)
 - `CHANGELOG.md` 1.0.0, раздел README «Установка» (Windows), обновление THIRD-PARTY-NOTICES (лицензии моделей
