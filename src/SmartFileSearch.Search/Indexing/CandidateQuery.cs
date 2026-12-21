@@ -56,6 +56,8 @@ internal static class CandidateQuery
         return result;
     }
 
+    internal const double IdfFloor = 0.5;
+
     public static ImmutableArray<double> GetIdfWeights(
         IndexReader reader, ParsedQuery query, SearchMode mode, bool allowUnexpandedMorphology, CancellationToken cancellationToken)
     {
@@ -83,7 +85,7 @@ internal static class CandidateQuery
                 .Select(term => Idf(documentCount, Math.Clamp(reader.DocFreq(term), 1, documentCount)))
                 .DefaultIfEmpty(Idf(documentCount, 1))
                 .Max();
-            weights.Add(mode == SearchMode.Smart ? Math.Max(weight, 0.5) : weight);
+            weights.Add(mode == SearchMode.Smart ? Math.Max(weight, IdfFloor) : weight);
         }
 
         return weights.MoveToImmutable();

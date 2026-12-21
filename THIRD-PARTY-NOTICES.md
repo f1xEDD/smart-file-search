@@ -29,3 +29,15 @@ Upstream sources and license notices are available from [LLamaSharp](https://git
 ## Qwen3-4B-Instruct-2507
 
 Qwen3-4B-Instruct-2507 by the Qwen Team is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The Q4_K_M GGUF uses the same license and modifies the upstream weights through format conversion and quantization. See the [upstream model and license](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) and the [GGUF distribution](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF).
+
+## Qwen3-Embedding-0.6B
+
+The Qwen Team distributes Qwen3-Embedding-0.6B under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The Q8_0 GGUF is a converted and quantized distribution. [Upstream model and GGUF files](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF)
+
+## BGE-M3
+
+BAAI distributes BGE-M3 under the MIT License. GPUStack provides the Q8_0 GGUF conversion. [Upstream model and license](https://huggingface.co/BAAI/bge-m3), [GGUF distribution](https://huggingface.co/gpustack/bge-m3-GGUF)
+
+## Qwen3.5-4B
+
+The Qwen Team distributes Qwen3.5-4B under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). ggml-org supplies the Q4_K_M GGUF conversion. [Upstream model and license](https://huggingface.co/Qwen/Qwen3.5-4B), [GGUF distribution](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF)

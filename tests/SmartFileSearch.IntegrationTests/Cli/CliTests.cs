@@ -19,6 +19,7 @@ namespace SmartFileSearch.IntegrationTests.Cli;
 public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
 {
     [Theory]
+    [InlineData("search", "file.pdf", "text", "--exact", "--semantic-only")]
     [InlineData("unknown-command")]
     [InlineData("index", "missing.pdf")]
     [InlineData("search", "file.pdf", "text", "--top", "0")]
@@ -267,6 +268,7 @@ public sealed class CliTests(CliBuild cli) : IClassFixture<CliBuild>
         var range = hit.GetProperty("snippetRange");
         Assert.Equal(excerpt[range.GetProperty("start").GetInt32()..range.GetProperty("end").GetInt32()],
             hit.GetProperty("snippet").GetString());
+        Assert.Equal(1, hit.GetProperty("lexicalRank").GetInt32());
         Assert.Contains("покрытие", hit.GetProperty("explanation").GetString(), StringComparison.Ordinal);
 
         var reuse = await cli.RunAsync(["index", pdf.Path, "--data-dir", storage.Path], token);

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartFileSearch.Answers;
 using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Indexing;
+using SmartFileSearch.Application.Searching;
 using SmartFileSearch.Core.Fragments;
 using SmartFileSearch.Core.History;
 using SmartFileSearch.Core.Search;
@@ -20,12 +21,18 @@ public sealed class LocalSearchLibrary : IDisposable
     public LocalSearchLibrary(string? dataDirectory = null) : this(dataDirectory, null) { }
 
     internal LocalSearchLibrary(string? dataDirectory, IIndexVolumeSpace? indexVolumeSpace,
-        string? answerModelPath = null, bool answerCpuOnly = false)
+        string? answerModelPath = null, bool answerCpuOnly = false, string? embeddingModelPath = null,
+        bool embeddingCpuOnly = false, bool enableSemanticSearch = true, string? rerankModelPath = null, bool repairVectors = true)
     {
         var services = new ServiceCollection().AddSmartFileSearch(new SmartFileSearchOptions(dataDirectory)
         {
             AnswerModelPath = answerModelPath,
-            AnswerCpuOnly = answerCpuOnly
+            AnswerCpuOnly = answerCpuOnly,
+            EmbeddingModelPath = embeddingModelPath,
+            RerankModelPath = rerankModelPath,
+            RepairVectors = repairVectors,
+            EmbeddingCpuOnly = embeddingCpuOnly,
+            EnableSemanticSearch = enableSemanticSearch
         });
         if (indexVolumeSpace is not null)
         {
@@ -37,8 +44,13 @@ public sealed class LocalSearchLibrary : IDisposable
     public DocumentLibrary Documents => _services.GetRequiredService<DocumentLibrary>();
     public DocumentIndexingService Indexer => _services.GetRequiredService<DocumentIndexingService>();
     public ISearchEngine Search => _services.GetRequiredService<ISearchEngine>();
+    internal Task<SearchResponse?> SemanticOnlyAsync(Guid documentId, SearchQuery query, CancellationToken cancellationToken) =>
+        Search is HybridSearchEngine hybrid ? hybrid.SemanticOnlyAsync(documentId, query, cancellationToken)
+            : Task.FromResult<SearchResponse?>(null);
+
     public IAnswerService Answers => _services.GetRequiredService<IAnswerService>();
     internal IAnswerGenerator AnswerGenerator => _services.GetRequiredService<IAnswerGenerator>();
+    internal IEmbeddingGenerator EmbeddingGenerator => _services.GetRequiredService<IEmbeddingGenerator>();
     internal IIndexingService Indexing => _services.GetRequiredService<IIndexingService>();
     internal IDocumentService DocumentService => _services.GetRequiredService<IDocumentService>();
     internal IQueryHistory History => _services.GetRequiredService<IQueryHistory>();

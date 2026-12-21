@@ -274,6 +274,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ClearHistoryCommand.Cancel();
         OpenDictionariesCommand.Cancel();
         RequestDocumentCancellation();
+        CancelSemanticIndexing();
         CancelSearch();
         CancelAnswer();
         CancelPreview();
@@ -288,6 +289,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ClearHistoryCommand.ExecutionTask ?? Task.CompletedTask,
             OpenDictionariesCommand.ExecutionTask ?? Task.CompletedTask,
             _documentWork,
+            _semanticWork,
             _searchWork,
             _answerWork,
             _historyWork,

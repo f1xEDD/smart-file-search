@@ -2,7 +2,7 @@ using SmartFileSearch.Core.Answers;
 
 namespace SmartFileSearch.Answers;
 
-public sealed record AnswerPrompt(string System, string User);
+public sealed record AnswerPrompt(string System, string User, int MaxTokens = 1000);
 
 /// <summary>Builds a prompt using the tokenizer of the model that will receive it.</summary>
 public delegate AnswerPrompt? AnswerPromptFactory(Func<string, int> countTokens);

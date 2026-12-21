@@ -14,12 +14,15 @@ public interface IIndexingService
 
 public sealed record IndexingRequest(bool Force = false)
 {
+    public bool BuildSemanticIndex { get; init; } = true;
+
     // The CLI retains its stage-specific byte, page and encoding output.
     internal IProgress<Core.Documents.IndexingProgress>? RawProgress { get; init; }
 }
 
 public sealed record IndexingProgress(IndexingStage Stage, double Fraction, string? Message = null)
 {
+    public bool IsSemantic { get; init; }
     public long ProcessedUnits { get; init; }
     public long? TotalUnits { get; init; }
     public IndexingUnit? Unit { get; init; }
@@ -33,6 +36,7 @@ public enum IndexingStatus { Indexed, Reused, Failed, Cancelled }
 public sealed record IndexingOutcome(IndexingStatus Status, DocumentRecord? Document,
     ImmutableArray<ExtractionWarning> Warnings, DocumentErrorCode? ErrorCode = null, string? FailureMessage = null)
 {
+    public Task<SemanticIndexOutcome>? SemanticIndex { get; init; }
     public bool AlreadyIndexing => ErrorCode == DocumentErrorCode.IndexLocked;
 
     public long? RequiredBytes { get; init; }
@@ -57,4 +61,9 @@ public sealed record IndexingOutcome(IndexingStatus Status, DocumentRecord? Docu
         return new DocumentIndexingResult(Document!, Status == IndexingStatus.Reused, Total, Extraction,
             ExtractedTextBytes, Warnings);
     }
+}
+
+public sealed record SemanticIndexOutcome(bool Ready, TimeSpan BuildTime, long StoredVectorBytes, long InMemoryVectorBytes)
+{
+    public int EmbeddedFragments { get; init; }
 }

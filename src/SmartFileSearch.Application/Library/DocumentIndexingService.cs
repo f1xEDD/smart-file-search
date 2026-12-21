@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using SmartFileSearch.Application.Indexing;
+using SmartFileSearch.Application.Searching;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Core.Extraction;
@@ -22,7 +23,7 @@ namespace SmartFileSearch.Application.Library;
 public sealed class DocumentIndexingService(
     DocumentLibrary library, SqliteDocumentRegistry registry, IIndexVersionProvider versions,
     IDocumentIndexWriter index, IEnumerable<IDocumentExtractor> extractors, IFragmenter fragmenter, StoragePaths paths,
-    IIndexVolumeSpace indexVolumeSpace)
+    IIndexVolumeSpace indexVolumeSpace, SemanticIndex? semanticIndex = null)
     : IIndexingService
 {
     private const long LargeDocumentBytes = 500L * 1024 * 1024;
@@ -62,7 +63,16 @@ public sealed class DocumentIndexingService(
     private static long EstimateIndexBytes(long size) =>
         Math.Max(MinimumIndexSpaceBytes, size > long.MaxValue / 2 ? long.MaxValue : 2 * size);
 
-    public Task<IndexingOutcome> IndexAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
+    public async Task<IndexingOutcome> IndexAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await IndexLexicalAsync(path, request, progress, cancellationToken).ConfigureAwait(false);
+        var semantic = request.BuildSemanticIndex && outcome.Status is IndexingStatus.Indexed or IndexingStatus.Reused &&
+            outcome.Document is { } document ? semanticIndex?.Start(document, progress, cancellationToken) : null;
+        return semantic is null ? outcome : outcome with { SemanticIndex = semantic };
+    }
+
+    private Task<IndexingOutcome> IndexLexicalAsync(string path, IndexingRequest request, IProgress<Progress>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

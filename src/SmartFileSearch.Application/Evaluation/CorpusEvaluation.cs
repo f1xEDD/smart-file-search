@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using SmartFileSearch.Application.Indexing;
 using SmartFileSearch.Application.Library;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Fragments;
@@ -15,12 +17,20 @@ public static class CorpusEvaluation
 {
     private const int ReportDepth = 20;
 
-    public static async Task<EvaluationReport> EvaluateAsync(string manifestPath, string fontPath,
-        IProgress<string>? progress, CancellationToken cancellationToken)
+    public static Task<EvaluationReport> EvaluateAsync(string manifestPath, string fontPath,
+        IProgress<string>? progress, CancellationToken cancellationToken) =>
+        EvaluateAsync(manifestPath, fontPath, null, false, null, progress, cancellationToken);
+
+    internal static async Task<EvaluationReport> EvaluateAsync(string manifestPath, string fontPath,
+        string? embeddingModel, bool embeddingCpuOnly, string? rerankModel, IProgress<string>? progress, CancellationToken cancellationToken)
     {
-        var files = await EvaluationFiles.LoadAsync(manifestPath, cancellationToken).ConfigureAwait(false);
+        var files = await EvaluationFiles.LoadAsync(manifestPath, embeddingModel is not null, cancellationToken).ConfigureAwait(false);
         using var workspace = new EvaluationWorkspace();
-        using var library = new LocalSearchLibrary(Path.Combine(workspace.Path, "index"));
+        using var library = new LocalSearchLibrary(Path.Combine(workspace.Path, "index"), null,
+            embeddingModelPath: embeddingModel, embeddingCpuOnly: embeddingCpuOnly, enableSemanticSearch: embeddingModel is not null,
+            rerankModelPath: rerankModel);
+        var embeddingBuilds = new List<SemanticIndexOutcome>();
+        var searchTimes = new List<double>();
         var documents = new List<DocumentMeasurement>();
         var indexedIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (CorpusDocument doc in files.Documents)
@@ -29,7 +39,13 @@ public static class CorpusEvaluation
             progress?.Report($"Preparing {doc.Id}");
             string path = await PrepareSourceAsync(doc, files.Directory, workspace.Path, documents.Count, fontPath,
                 cancellationToken).ConfigureAwait(false);
-            var indexed = await library.Indexer.IndexAsync(path, false, null, cancellationToken).ConfigureAwait(false);
+            var outcome = await library.Indexing.IndexAsync(path, new() { BuildSemanticIndex = embeddingModel is not null },
+                null, cancellationToken).ConfigureAwait(false);
+            var indexed = outcome.ToResult();
+            if (embeddingModel is not null)
+            {
+                embeddingBuilds.Add(await RequireVectorsAsync(outcome, indexed.Document, cancellationToken).ConfigureAwait(false));
+            }
             if (indexed.Document.Format != doc.Format)
             {
                 throw new EvaluationDataException($"Corpus document '{doc.Id}' is {indexed.Document.Format}, expected {doc.Format}.");
@@ -61,7 +77,7 @@ public static class CorpusEvaluation
                 var unexpectedDocuments = new List<string>();
                 foreach (var doc in documents)
                 {
-                    var response = await library.Search.SearchAsync(indexedIds[doc.Id], request, cancellationToken)
+                    var response = await SearchAsync(indexedIds[doc.Id], request, cancellationToken)
                         .ConfigureAwait(false);
                     if (!response.NoRelevantResults)
                     {
@@ -74,7 +90,7 @@ public static class CorpusEvaluation
                 continue;
             }
 
-            var target = await library.Search.SearchAsync(indexedIds[query.Doc], request, cancellationToken)
+            var target = await SearchAsync(indexedIds[query.Doc], request, cancellationToken)
                 .ConfigureAwait(false);
             RankedExcerpt[] ranked = [.. target.Results.Select(hit => new RankedExcerpt(query.Doc, hit.Text))];
             results.Add(new QueryReport(query.Id, query.Class, query.Doc, false, target.NoRelevantResults,
@@ -94,7 +110,51 @@ public static class CorpusEvaluation
             formats.Add(group.Key, Summarize(group));
         }
 
-        return new EvaluationReport(Summarize(results), classes, [.. results], [.. documents], formats);
+        var report = new EvaluationReport(Summarize(results), classes, [.. results], [.. documents], formats);
+        if (embeddingModel is null)
+        {
+            return report;
+        }
+
+        using var process = Process.GetCurrentProcess();
+        searchTimes.Sort();
+        string backend = library.EmbeddingGenerator.Inspect().Backend?.ToString() ??
+            throw new EvaluationDataException("The embedding backend is unavailable.");
+        return report with
+        {
+            Embedding = new(backend, embeddingBuilds.Sum(build => build.BuildTime.TotalMilliseconds),
+                searchTimes[(int)Math.Ceiling(searchTimes.Count * 0.95) - 1], process.PeakWorkingSet64,
+                embeddingBuilds.Sum(build => build.StoredVectorBytes), embeddingBuilds.Max(build => build.InMemoryVectorBytes))
+        };
+
+        async Task<SearchResponse> SearchAsync(Guid documentId, SearchQuery query, CancellationToken token)
+        {
+            long start = Stopwatch.GetTimestamp();
+            var response = await library.Search.SearchAsync(documentId, query, token).ConfigureAwait(false);
+            if (embeddingModel is not null && query.Mode == SearchMode.Smart)
+            {
+                searchTimes.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            }
+
+            return response;
+        }
+    }
+
+    internal static async Task<SemanticIndexOutcome> RequireVectorsAsync(IndexingOutcome outcome, DocumentRecord document,
+        CancellationToken cancellationToken)
+    {
+        if (document.Stats?.FragmentCount == 0)
+        {
+            return new(true, TimeSpan.Zero, 0, 0);
+        }
+
+        if (outcome.SemanticIndex is not { } work ||
+            await work.WaitAsync(cancellationToken).ConfigureAwait(false) is not { Ready: true } result)
+        {
+            throw new EvaluationDataException("Semantic indexing did not finish. Check the embedding model and backend.");
+        }
+
+        return result;
     }
 
     internal static async Task<string> PrepareSourceAsync(CorpusDocument doc, string directory, string workspace,

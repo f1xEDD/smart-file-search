@@ -303,6 +303,11 @@ public sealed class ShellTests(HeadlessFixture fixture)
             Click(window, Find<RadioButton>(settings, "SetModeExact"));
             Click(window, Find<RadioButton>(settings, "SetSensitivityHigh"));
             Click(window, Find<RadioButton>(settings, "SetResults50"));
+            Assert.True(Find<RadioButton>(settings, "SetAnswerDetailed").IsChecked);
+            var brief = Find<RadioButton>(settings, "SetAnswerBrief");
+            Assert.Equal(viewModel.Text["AnswerBrief"], brief.Content);
+            brief.Command!.Execute(brief.CommandParameter);
+            Assert.True(brief.IsChecked);
             Find<ToggleSwitch>(settings, "SaveHistory").IsChecked = false;
             Assert.False(recent.IsEffectivelyVisible);
             return Task.CompletedTask;
@@ -310,7 +315,7 @@ public sealed class ShellTests(HeadlessFixture fixture)
 
         using var restarted = DesktopHost.Build(new(data.Path));
         Assert.Equal(new AppSettings(DefaultMode: SearchMode.Exact, DefaultSensitivity: SearchSensitivity.High,
-            MaxResults: 50, HistoryEnabled: false), await Settings(restarted).LoadAsync(Token));
+            MaxResults: 50, HistoryEnabled: false, AnswerLength: AnswerLength.Brief), await Settings(restarted).LoadAsync(Token));
         Assert.Equal(10, (await history.ListAsync(Token)).Length);
         await WithWindowAsync(restarted, (window, _) =>
         {

@@ -11,6 +11,8 @@ public sealed record SearchQuery(
     SearchSensitivity Sensitivity = SearchSensitivity.Medium,
     int MaxResults = 20)
 {
+    internal int ReservedSemanticResults { get; init; }
+
     /// <summary>The positive maximum number of results to return.</summary>
     public int MaxResults
     {

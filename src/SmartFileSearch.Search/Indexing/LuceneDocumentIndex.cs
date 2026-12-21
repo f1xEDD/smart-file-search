@@ -38,6 +38,55 @@ public sealed partial class LuceneDocumentIndex(string indexesDirectory)
             return hits.Length == 0 ? null : GetFragment(snapshot, documentId, hits[0].Doc);
         }, cancellationToken), cancellationToken);
 
+    public Task<(Guid Generation, int FragmentCount)> GetFragmentGenerationAsync(Guid documentId,
+        CancellationToken cancellationToken) =>
+        WithSnapshotAsync(documentId, snapshot => (Guid.ParseExact(snapshot.Generation, "N"), snapshot.Reader.NumDocs),
+            cancellationToken);
+
+    public Task<Fragment[]?> ReadFragmentsAsync(Guid documentId, Guid generation, IReadOnlyList<int> ordinals,
+        CancellationToken cancellationToken) => WithSnapshotAsync<Fragment[]?>(documentId, snapshot =>
+    {
+        if (Guid.ParseExact(snapshot.Generation, "N") != generation)
+        {
+            return null;
+        }
+
+        var fragments = new Fragment[ordinals.Count];
+        for (int i = 0; i < ordinals.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int ordinal = ordinals[i];
+            var query = new TermQuery(new Term(FragmentFields.FragmentId, FragmentFields.FormatId(ordinal)));
+            var hits = snapshot.Searcher.Search(query, 1).ScoreDocs;
+            if (hits.Length == 0)
+            {
+                return null;
+            }
+
+            fragments[i] = GetFragment(snapshot, documentId, hits[0].Doc);
+        }
+
+        return fragments;
+    }, cancellationToken);
+
+    public async Task<bool> PublishVectorFileAsync(Guid documentId, Guid generation, string temporaryPath,
+        CancellationToken cancellationToken)
+    {
+        string path = GetIndexPath(documentId);
+        using var pathLock = await IndexPathLocks.EnterAsync(path, cancellationToken).ConfigureAwait(false);
+        using var publicationLock = await AcquirePublicationLockAsync(documentId, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (TryReadGeneration(path) != generation.ToString("N"))
+        {
+            return false;
+        }
+
+        File.Move(temporaryPath, GetVectorPath(documentId), overwrite: true);
+        return true;
+    }
+
+    public string GetVectorPath(Guid documentId) => Path.Combine(GetIndexPath(documentId), "vectors.bin");
+
     public Task<IndexCandidates> FindCandidatesAsync(
         Guid documentId, ParsedQuery query, SearchMode mode, int maxCandidates, CancellationToken cancellationToken)
     {

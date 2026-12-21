@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using SmartFileSearch.Core.Answers;
+using SmartFileSearch.Application.Settings;
 using SmartFileSearch.Core.Search;
 
 namespace SmartFileSearch.Application.Answers;
@@ -36,4 +37,7 @@ public interface IAnswerService
 
     IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, SearchSensitivity sensitivity,
         CancellationToken cancellationToken) => AskAsync(documentId, question, cancellationToken);
+
+    IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, SearchSensitivity sensitivity,
+        AnswerLength length, CancellationToken cancellationToken) => AskAsync(documentId, question, sensitivity, cancellationToken);
 }

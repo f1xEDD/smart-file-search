@@ -119,6 +119,20 @@
                     </Grid>
                     <Border Classes="hairline" Margin="14,0" />
                     <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Text[AnswerLength]}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="segment" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Classes="segment" GroupName="AnswerLength" x:Name="SetAnswerBrief"
+                                             Content="{Binding Text[AnswerBrief]}" IsChecked="{Binding IsBriefAnswer, Mode=OneWay}"
+                                             Command="{Binding SetAnswerLengthCommand}" CommandParameter="{x:Static settings:AnswerLength.Brief}" />
+                                <RadioButton Classes="segment" GroupName="AnswerLength" x:Name="SetAnswerDetailed"
+                                             Content="{Binding Text[AnswerDetailed]}" IsChecked="{Binding IsDetailedAnswer, Mode=OneWay}"
+                                             Command="{Binding SetAnswerLengthCommand}" CommandParameter="{x:Static settings:AnswerLength.Detailed}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Border Classes="hairline" Margin="14,0" />
+                    <Grid Classes="settingsRow" ColumnDefinitions="*,Auto">
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Text[AnswerMaxThreads]}" />
                             <TextBlock Classes="muted contentWrap" Text="{Binding AnswerThreadHint}" />

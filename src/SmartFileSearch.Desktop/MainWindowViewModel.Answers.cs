@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using SmartFileSearch.Application.Answers;
+using SmartFileSearch.Application.Settings;
 using SmartFileSearch.Core.Answers;
 using SmartFileSearch.Core.Search;
 
@@ -30,6 +31,12 @@ public sealed partial class MainWindowViewModel
         get => _settings.AnswersEnabled;
         set => UpdateSettings(_settings with { AnswersEnabled = value });
     }
+
+    public bool IsBriefAnswer => _settings.AnswerLength == AnswerLength.Brief;
+    public bool IsDetailedAnswer => _settings.AnswerLength == AnswerLength.Detailed;
+
+    [RelayCommand]
+    private void SetAnswerLength(AnswerLength length) => UpdateSettings(_settings with { AnswerLength = length });
 
     public int AnswerMaxThreads
     {
@@ -91,11 +98,11 @@ public sealed partial class MainWindowViewModel
         _activeAnswer = request;
         GeneratingAnswer = true;
         NotifyAnswerPresentation();
-        TrackAnswerWork(RunAnswerAsync(service, documentId, QueryText, _sensitivity, _pendingSave, request));
+        TrackAnswerWork(RunAnswerAsync(service, documentId, QueryText, _sensitivity, _settings.AnswerLength, _pendingSave, request));
     }
 
     private async Task RunAnswerAsync(IAnswerService service, Guid documentId, string question,
-        SearchSensitivity sensitivity, Task pendingSave, CancellationTokenSource request)
+        SearchSensitivity sensitivity, AnswerLength length, Task pendingSave, CancellationTokenSource request)
     {
         var token = request.Token;
         var updates = Channel.CreateUnbounded<AnswerUpdate>(
@@ -105,7 +112,7 @@ public sealed partial class MainWindowViewModel
             try
             {
                 await pendingSave.WaitAsync(token).ConfigureAwait(false);
-                await foreach (var update in service.AskAsync(documentId, question, sensitivity, token).ConfigureAwait(false))
+                await foreach (var update in service.AskAsync(documentId, question, sensitivity, length, token).ConfigureAwait(false))
                 {
                     if (!updates.Writer.TryWrite(update))
                     {
@@ -249,6 +256,8 @@ public sealed partial class MainWindowViewModel
     {
         OnPropertyChanged(nameof(AnswersEnabled));
         OnPropertyChanged(nameof(AnswerMaxThreads));
+        OnPropertyChanged(nameof(IsBriefAnswer));
+        OnPropertyChanged(nameof(IsDetailedAnswer));
         OnPropertyChanged(nameof(AnswerThreadHint));
         OnPropertyChanged(nameof(AnswerModelMessage));
         OnPropertyChanged(nameof(CanAskAnswer));

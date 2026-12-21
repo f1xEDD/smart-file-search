@@ -49,6 +49,7 @@ internal sealed class JsonSettingsStore(StoragePaths paths,
             root["maxResults"] = settings.MaxResults;
             root["historyEnabled"] = settings.HistoryEnabled;
             root["answersEnabled"] = settings.AnswersEnabled;
+            root["answerLength"] = EnumText(settings.AnswerLength);
             root["answerMaxThreads"] = settings.AnswerMaxThreads;
             saved = ReadSettings(root);
             root["language"] = EnumText(saved.Language);
@@ -56,6 +57,7 @@ internal sealed class JsonSettingsStore(StoragePaths paths,
             root["defaultMode"] = EnumText(saved.DefaultMode);
             root["defaultSensitivity"] = EnumText(saved.DefaultSensitivity);
             root["maxResults"] = saved.MaxResults;
+            root["answerLength"] = EnumText(saved.AnswerLength);
             root["answerMaxThreads"] = saved.AnswerMaxThreads;
 
             Directory.CreateDirectory(paths.DataDirectory);
@@ -140,7 +142,8 @@ internal sealed class JsonSettingsStore(StoragePaths paths,
             ReadValue(root, "maxResults", Defaults.MaxResults, value => value is >= 1 and <= 100),
             ReadValue(root, "historyEnabled", Defaults.HistoryEnabled, static _ => true),
             ReadValue(root, "answersEnabled", Defaults.AnswersEnabled, static _ => true),
-            ReadValue(root, "answerMaxThreads", Defaults.AnswerMaxThreads, value => value is >= 0 and <= 256));
+            ReadValue(root, "answerMaxThreads", Defaults.AnswerMaxThreads, value => value is >= 0 and <= 256),
+            ReadEnum(root, "answerLength", Defaults.AnswerLength));
     }
 
     private static int ReadSchemaVersion(JsonObject root) =>

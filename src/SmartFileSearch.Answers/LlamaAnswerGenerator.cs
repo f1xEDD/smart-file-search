@@ -8,7 +8,7 @@ namespace SmartFileSearch.Answers;
 public sealed record AnswerModelOptions(string Path, bool CpuOnly = false,
     long MinimumBytes = 1L << 30, long MaximumBytes = 8L << 30)
 {
-    public const string DefaultFileName = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf";
+    public const string DefaultFileName = "Qwen3.5-4B-Q4_K_M.gguf";
 }
 
 internal interface ILoadedAnswerModel : IDisposable
@@ -61,7 +61,7 @@ public sealed class LlamaAnswerGenerator : IAnswerGenerator, IDisposable
                 status = ModelStatus.LoadFailed;
             }
 
-            var backend = file is not null && file == _loaded ? _model?.Backend : null;
+            var backend = file is not null && file.Id == _loaded?.Id ? _model?.Backend : null;
             return new AnswerModelInfo(status, PhysicalCores.DefaultThreads, backend);
         }
     }, cancellationToken);
@@ -247,7 +247,7 @@ public sealed class LlamaAnswerGenerator : IAnswerGenerator, IDisposable
     {
         lock (_gate)
         {
-            if (_loaded == file && _model is { } model)
+            if (_loaded?.Id == file.Id && _model is { } model)
             {
                 return model;
             }
@@ -283,7 +283,7 @@ public sealed class LlamaAnswerGenerator : IAnswerGenerator, IDisposable
         }
     }
 
-    private bool IsCoolingDown(ModelFile file) => _failed is { } failure && file == failure.File &&
+    private bool IsCoolingDown(ModelFile file) => _failed is { } failure && file.Id == failure.File.Id &&
         _clock.GetElapsedTime(failure.Time) < RetryDelay;
 
     private (ModelStatus Status, ModelFile? File) Inspect()
@@ -302,7 +302,7 @@ public sealed class LlamaAnswerGenerator : IAnswerGenerator, IDisposable
                 return (ModelStatus.Invalid, null);
             }
 
-            return (ModelStatus.Ready, new(path, length, File.GetLastWriteTimeUtc(stream.SafeFileHandle)));
+            return (ModelStatus.Ready, new(path, ModelIdentity.Read(stream)));
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -351,5 +351,5 @@ public sealed class LlamaAnswerGenerator : IAnswerGenerator, IDisposable
         }
     }
 
-    private sealed record ModelFile(string Path, long Length, DateTime WriteTimeUtc);
+    private sealed record ModelFile(string Path, string Id);
 }

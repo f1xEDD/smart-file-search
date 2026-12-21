@@ -4,6 +4,7 @@ using System.Text.Json;
 using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Evaluation;
 using SmartFileSearch.Application.Library;
+using SmartFileSearch.Application.Settings;
 using SmartFileSearch.Core.Answers;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
@@ -30,6 +31,18 @@ public static class SfsCli
             Description = "Local library directory (default: LocalApplicationData)."
         };
         root.Options.Add(dataDir);
+        var embeddingModel = new Option<string?>("--embedding-model")
+        {
+            Recursive = true,
+            Description = "Path to a local GGUF embedding model. Opts evaluation into hybrid retrieval."
+        };
+        root.Options.Add(embeddingModel);
+        var rerankModel = new Option<string?>("--rerank-model")
+        {
+            Recursive = true,
+            Description = "Optional local rank-pooling GGUF for Smart questions. Missing models retain fusion order."
+        };
+        root.Options.Add(rerankModel);
         var verbose = new Option<bool>("--verbose") { Recursive = true, Description = "Include exception type and stack frames on errors." };
         root.Options.Add(verbose);
         string? sourcePath = null;
@@ -48,6 +61,11 @@ public static class SfsCli
             var result = indexed.ToResult();
             await output.WriteLineAsync($"{result.Document.DocumentId:D}\t{(result.Reused ? "reused" : "indexed")}\t{result.Document.FilePath}")
                 .ConfigureAwait(false);
+            if (indexed.SemanticIndex is { } semantic)
+            {
+                await semantic.WaitAsync(token).ConfigureAwait(false);
+            }
+
             return 0;
         });
 
@@ -67,10 +85,14 @@ public static class SfsCli
         var lang = new Option<string?>("--lang") { Description = "Explanation language (default: OS culture)." };
         lang.AcceptOnlyFromAmong("ru", "en");
         var explain = new Option<bool>("--explain");
+        var semanticOnly = new Option<bool>("--semantic-only")
+        {
+            Description = "Rank fragments by raw cosine similarity, without lexical fusion or a similarity cutoff."
+        };
         var failOnEmpty = new Option<bool>("--fail-on-empty");
         var searchJson = JsonOption();
         var search = new Command("search", "Search a local document or indexed document ID.")
-            { target, query, exact, top, sensitivity, explain, searchJson, failOnEmpty, lang };
+            { target, query, exact, top, sensitivity, explain, semanticOnly, searchJson, failOnEmpty, lang };
         Add(search, async (parse, token) =>
         {
             string value = parse.GetValue(target)!;
@@ -78,6 +100,12 @@ public static class SfsCli
             if (string.IsNullOrWhiteSpace(text))
             {
                 throw new CliUsageException("Enter a query.");
+            }
+
+            bool cosineOnly = parse.GetValue(semanticOnly);
+            if (cosineOnly && parse.GetValue(exact))
+            {
+                throw new CliUsageException("--semantic-only and --exact cannot be combined.");
             }
 
             Guid? documentId = Guid.TryParse(value, out Guid id) && !File.Exists(value) ? id : null;
@@ -101,9 +129,18 @@ public static class SfsCli
             else
             {
                 var indexed = await library.Indexing.IndexAsync(sourcePath!,
-                    new IndexingRequest { RawProgress = new CliProgress(error) }, null, token)
+                    new IndexingRequest { RawProgress = new CliProgress(error), BuildSemanticIndex = !parse.GetValue(exact) &&
+                        (cosineOnly || parse.GetValue(explain) || parse.GetValue(embeddingModel) is not null) }, null, token)
                     .ConfigureAwait(false);
                 document = indexed.ToResult().Document;
+                if (cosineOnly)
+                {
+                    await CorpusEvaluation.RequireVectorsAsync(indexed, document, token).ConfigureAwait(false);
+                }
+                else if (indexed.SemanticIndex is { } build)
+                {
+                    await build.WaitAsync(token).ConfigureAwait(false);
+                }
             }
 
             var request = new SearchQuery(text, parse.GetValue(exact) ? SearchMode.Exact : SearchMode.Smart,
@@ -114,8 +151,10 @@ public static class SfsCli
                 string term = issue.Term is { Length: > 0 } ? $" '{issue.Term}'" : "";
                 await error.WriteLineAsync($"Dictionary warning: {issue.FilePath}{entry}{term}: {issue.Code}").ConfigureAwait(false);
             }
-            SearchResponse response = await library.Search.SearchAsync(document.DocumentId, request, token)
-                .ConfigureAwait(false);
+            SearchResponse response = cosineOnly
+                ? await library.SemanticOnlyAsync(document.DocumentId, request, token).ConfigureAwait(false)
+                    ?? throw new CliUsageException("Semantic search requires a working embedding model and a ready vector index.")
+                : await library.Search.SearchAsync(document.DocumentId, request, token).ConfigureAwait(false);
             string language = parse.GetValue(lang) ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
             var result = SearchOutput.Create(document.DocumentId, response, parse.GetValue(explain), language == "ru");
             await output.WriteLineAsync(parse.GetValue(searchJson) ? Serialize(result) : result.Format(language == "ru"))
@@ -190,15 +229,34 @@ public static class SfsCli
 
         var corpus = new Argument<string>("corpus.json");
         var baseline = new Option<string?>("--baseline") { Description = "Compare with the saved evaluation baseline." };
+        var writeHybridBaseline = new Option<string?>("--write-hybrid-baseline")
+        {
+            Description = "Save this hybrid evaluation as a separate baseline."
+        };
+        var embeddingBackend = new Option<string?>("--embedding-backend") { Description = "Embedding backend: cpu or vulkan." };
+        embeddingBackend.AcceptOnlyFromAmong("cpu", "vulkan");
         var evalJson = JsonOption();
         Add(new Command("eval", "Evaluate a corpus in temporary storage using the demo dictionary.")
-            { corpus, baseline, evalJson }, async (parse, token) =>
+            { corpus, baseline, writeHybridBaseline, embeddingBackend, evalJson }, async (parse, token) =>
         {
             string? baselinePath = parse.GetValue(baseline);
+            string? model = ResolveEmbeddingModel(parse);
+            string? hybridBaseline = parse.GetValue(writeHybridBaseline);
+            if (hybridBaseline is not null && model is null)
+            {
+                throw new CliUsageException("--write-hybrid-baseline requires --embedding-model.");
+            }
+
             EvaluationBaseline? previous = baselinePath is null ? null :
                 await EvaluationFiles.ReadAsync<EvaluationBaseline>(baselinePath, token).ConfigureAwait(false);
             EvaluationReport report = await CorpusEvaluation.EvaluateAsync(parse.GetValue(corpus)!,
-                FixtureFont, new LineProgress(error), token).ConfigureAwait(false);
+                FixtureFont, model, parse.GetValue(embeddingBackend) == "cpu", parse.GetValue(rerankModel), new LineProgress(error), token).ConfigureAwait(false);
+            if (hybridBaseline is not null)
+            {
+                await File.WriteAllTextAsync(DocumentLibrary.ResolveSourcePath(hybridBaseline), Serialize(report.ToBaseline()) + "\n",
+                    token).ConfigureAwait(false);
+            }
+
             var eval = new EvalOutput(1, report, previous, previous is null ? null : report.ToBaseline().CompareTo(previous));
             // JSON uses a fixed line ending for byte-for-byte comparisons across platforms.
             await (parse.GetValue(evalJson) ? output.WriteAsync(Serialize(eval) + "\n") : output.WriteLineAsync(eval.Format()))
@@ -206,6 +264,9 @@ public static class SfsCli
             return 0;
         });
 
+        var answerLength = new Option<string?>("--answer-length") { Recursive = true, Description = "Answer length (brief or detailed)." };
+        answerLength.AcceptOnlyFromAmong("brief", "detailed");
+        root.Options.Add(answerLength);
         var askFile = new Argument<string>("file");
         var question = new Argument<string>("question");
         var answerModel = new Option<string?>("--model") { Description = "Path to a local GGUF model." };
@@ -222,11 +283,19 @@ public static class SfsCli
             sourcePath = RequireFile(parse.GetValue(askFile)!);
             using var library = await OpenLibraryAsync(parse, token, parse.GetValue(answerModel)).ConfigureAwait(false);
             var indexed = await library.Indexing.IndexAsync(sourcePath,
-                new IndexingRequest { RawProgress = new CliProgress(error) }, null, token).ConfigureAwait(false);
+                new IndexingRequest { RawProgress = new CliProgress(error), BuildSemanticIndex = parse.GetValue(embeddingModel) is not null }, null, token).ConfigureAwait(false);
+            if (parse.GetValue(embeddingModel) is not null)
+            {
+                await CorpusEvaluation.RequireVectorsAsync(indexed, indexed.ToResult().Document, token).ConfigureAwait(false);
+            }
             bool json = parse.GetValue(askJson);
             AnswerResult? result = null;
-            await foreach (var update in library.Answers.AskAsync(indexed.ToResult().Document.DocumentId, text, token)
-                .ConfigureAwait(false))
+            Guid id = indexed.ToResult().Document.DocumentId;
+            var updates = parse.GetValue(answerLength) is { } length
+                ? library.Answers.AskAsync(id, text, SearchSensitivity.Medium,
+                    length == "brief" ? AnswerLength.Brief : AnswerLength.Detailed, token)
+                : library.Answers.AskAsync(id, text, token);
+            await foreach (var update in updates.ConfigureAwait(false))
             {
                 if (update.Result is { } final)
                 {
@@ -278,19 +347,26 @@ public static class SfsCli
 
         var answerSet = new Argument<string>("set.json");
         var evaluationModel = new Option<string>("--model") { Required = true, Description = "Path to a local GGUF model." };
+        var comparisonModel = new Option<string?>("--compare-model")
+        {
+            Description = "Measure another local answer model on the same indexed corpus."
+        };
         var evaluationBackend = new Option<string?>("--backend") { Description = "Measure one backend (cpu or vulkan)." };
         evaluationBackend.AcceptOnlyFromAmong("cpu", "vulkan");
         var answerEval = new Command("answer-eval", "Measure answer quality and resource usage on a local corpus.")
-            { answerSet, evaluationModel, evaluationBackend };
+            { answerSet, evaluationModel, evaluationBackend, comparisonModel };
         Add(answerEval, async (parse, token) =>
         {
             var report = await AnswerEvaluation.RunAsync(parse.GetValue(answerSet)!, parse.GetValue(evaluationModel)!,
-                FixtureFont, parse.GetValue(evaluationBackend) switch
+                FixtureFont, ResolveEmbeddingModel(parse),
+                parse.GetValue(comparisonModel) is { } second ? Path.GetFullPath(RequireFile(second)) : null,
+                parse.GetValue(evaluationBackend) switch
                 {
                     "cpu" => AnswerBackend.Cpu,
                     "vulkan" => AnswerBackend.Vulkan,
                     _ => null
-                }, new LineProgress(error), token).ConfigureAwait(false);
+                }, parse.GetValue(answerLength) == "brief" ? AnswerLength.Brief : AnswerLength.Detailed,
+                new LineProgress(error), token).ConfigureAwait(false);
             await output.WriteAsync(Serialize(report) + "\n").ConfigureAwait(false);
             return 0;
         });
@@ -303,8 +379,10 @@ public static class SfsCli
         var generate = new Option<bool>("--generate") { Description = "Generate a deterministic 1500-page PDF." };
         var queries = new Option<string?>("--queries") { Description = "UTF-8 file with one Smart query per line." };
         var benchJson = JsonOption();
+        var benchEmbeddingBackend = new Option<string?>("--embedding-backend") { Description = "Embedding backend: cpu or vulkan." };
+        benchEmbeddingBackend.AcceptOnlyFromAmong("cpu", "vulkan");
         Add(new Command("bench", "Measure PDF indexing and warm search in temporary storage.")
-            { benchPath, generate, queries, benchJson }, async (parse, token) =>
+            { benchPath, generate, queries, benchEmbeddingBackend, benchJson }, async (parse, token) =>
         {
             string? path = parse.GetValue(benchPath);
             if (parse.GetValue(generate) == (path is not null))
@@ -313,7 +391,8 @@ public static class SfsCli
             }
 
             string? queryPath = parse.GetValue(queries);
-            string[] inputs = queryPath is null ? PdfBenchmark.DefaultQueries() :
+            string? embedding = ResolveEmbeddingModel(parse);
+            string[] inputs = queryPath is null ? PdfBenchmark.DefaultQueries(embedding is not null) :
                 [.. (await File.ReadAllLinesAsync(RequireFile(queryPath), token).ConfigureAwait(false))
                     .Where(line => !string.IsNullOrWhiteSpace(line))];
             if (inputs.Length == 0)
@@ -323,7 +402,7 @@ public static class SfsCli
 
             await LocalSearchLibrary.PreloadDictionariesAsync().WaitAsync(token).ConfigureAwait(false);
             var report = await PdfBenchmark.RunAsync(path is null ? null : RequireFile(path), inputs, FixtureFont,
-                new CliProgress(error), token).ConfigureAwait(false);
+                embedding, parse.GetValue(benchEmbeddingBackend) == "cpu", new CliProgress(error), token).ConfigureAwait(false);
             await output.WriteLineAsync(parse.GetValue(benchJson)
                 ? Serialize(new BenchmarkOutput(1, report)) : BenchmarkOutput.Format(report)).ConfigureAwait(false);
             return 0;
@@ -401,7 +480,8 @@ public static class SfsCli
             LocalSearchLibrary library;
             try
             {
-                library = new LocalSearchLibrary(parse.GetValue(dataDir), indexVolumeSpace, modelPath);
+                library = new LocalSearchLibrary(parse.GetValue(dataDir), indexVolumeSpace, modelPath,
+                    embeddingModelPath: ResolveEmbeddingModel(parse), rerankModelPath: parse.GetValue(rerankModel), repairVectors: false);
             }
             catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
             {
@@ -419,6 +499,9 @@ public static class SfsCli
                 throw;
             }
         }
+
+        string? ResolveEmbeddingModel(ParseResult parse) => parse.GetValue(embeddingModel) is { } model
+            ? Path.GetFullPath(RequireFile(model)) : null;
 
         void Add(Command command, Func<ParseResult, CancellationToken, Task<int>> action, bool preload = true)
         {

@@ -10,6 +10,21 @@ namespace SmartFileSearch.IntegrationTests.ApplicationServices;
 
 public sealed class AnswerServiceTests
 {
+    [Fact]
+    [Trait("AC", "AC-A5")]
+    public async Task AskAsync_FragmentedThinkingTags_DoNotStreamOrValidateThinking()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = CreateFixture(new FakeGenerator(["<th", "ink>hidden reasoning [99]", "</thi", "nk>Bay A [1]."]));
+        var updates = await ReadAsync(fixture, await IndexAsync(fixture, token), "Where is the calibration sensor?", token);
+
+        Assert.Equal("Bay A [1].", string.Concat(updates.Select(update => update.Text)));
+        var final = updates[^1].Result!;
+        Assert.Equal("Bay A [1].", final.Text);
+        Assert.Equal(0, final.InvalidCitationCount);
+        Assert.Single(final.Citations);
+    }
+
     [Theory]
     [Trait("AC", "AC-A5")]
     [InlineData(true)]
@@ -149,6 +164,46 @@ public sealed class AnswerServiceTests
         var updates = await ReadAsync(fixture, await IndexAsync(fixture, token), "Where is the calibration sensor?", token);
         Assert.Equal(AnswerOutcome.Disabled, Assert.Single(updates).Result!.Outcome);
         Assert.Equal(0, generator.Requests);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-A5")]
+    public async Task AskAsync_UnclosedThinkingAndSplitControlTokens_OnlyVisibleAnswerIsCited()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = CreateFixture(new FakeGenerator(["<|im_", "start|>Bay ", "<tool_", "call>A [1].",
+            "<|im_end|>", "<th", "ink>hidden [99]"]));
+        var updates = await ReadAsync(fixture, await IndexAsync(fixture, token), "Where is the calibration sensor?", token);
+        var final = updates[^1].Result!;
+        Assert.Equal("Bay A [1].", final.Text);
+        Assert.Equal(final.Text, string.Concat(updates.Select(update => update.Text)));
+        Assert.Equal(0, final.InvalidCitationCount);
+        Assert.Equal(1, Assert.Single(final.Citations).Number);
+    }
+
+    [Theory]
+    [InlineData(AnswerLength.Brief, 120, 400)]
+    [InlineData(AnswerLength.Detailed, 300, 1000)]
+    public async Task AskAsync_PersistedLength_EnforcesPromptAndStreamLimits(AnswerLength length, int words, int tokens)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var generator = new FakeGenerator([string.Join(' ', Enumerable.Repeat("word", 310))]);
+        using var fixture = CreateFixture(generator);
+        var settings = fixture.Services.GetRequiredService<ISettingsStore>();
+        await File.WriteAllTextAsync(fixture.Paths.SettingsPath, """{"theme":"dark","future":42}""", token);
+        var defaults = await settings.LoadAsync(token);
+        Assert.Equal(AnswerLength.Detailed, defaults.AnswerLength);
+        await settings.SaveAsync(defaults with { AnswerLength = length }, token);
+        using var restarted = fixture.CreateRestartedProvider();
+        Assert.Equal(length, (await restarted.GetRequiredService<ISettingsStore>().LoadAsync(token)).AnswerLength);
+        using var saved = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(fixture.Paths.SettingsPath, token));
+        Assert.Equal(42, saved.RootElement.GetProperty("future").GetInt32());
+        var updates = await ReadAsync(fixture, await IndexAsync(fixture, token), "Where is the calibration sensor?", token);
+        Assert.Equal(tokens, generator.Prompt!.MaxTokens);
+        Assert.Contains(FormattableString.Invariant($"{words} words"), generator.Prompt.System, StringComparison.Ordinal);
+        string expected = string.Join(' ', Enumerable.Repeat("word", words));
+        Assert.Equal(expected, string.Concat(updates.Select(update => update.Text)));
+        Assert.Equal(expected, updates[^1].Result!.Text);
     }
 
     private static ApplicationTestLibrary CreateFixture(FakeGenerator generator) =>

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
+using SmartFileSearch.Application.Searching;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
 using SmartFileSearch.Infrastructure.Storage;
@@ -13,7 +14,7 @@ namespace SmartFileSearch.Application.Library;
 /// <summary>Coordinates the source fingerprints, registry, and persisted document indexes.</summary>
 public sealed class DocumentLibrary(
     SqliteDocumentRegistry registry, IDocumentFormatDetector formatDetector,
-    IIndexVersionProvider versions, LuceneDocumentIndex indexes) : IDocumentLibrary
+    IIndexVersionProvider versions, LuceneDocumentIndex indexes, SemanticIndex? semanticIndex = null) : IDocumentLibrary
 {
     private const int HeaderLength = 8 * 1024;
     private const int HashBufferLength = 64 * 1024;
@@ -107,6 +108,11 @@ public sealed class DocumentLibrary(
 
     public async Task DeleteAsync(Guid documentId, CancellationToken cancellationToken)
     {
+        if (semanticIndex is not null)
+        {
+            await semanticIndex.StopAsync(documentId, cancellationToken).ConfigureAwait(false);
+        }
+
         await RestoreRegistryIfNeededAsync(cancellationToken).ConfigureAwait(false);
         var document = await registry.GetAsync(documentId, cancellationToken).ConfigureAwait(false);
         await DocumentIndexingService.DeleteAfterBuildAsync(indexes.IndexesDirectory, documentId, document?.FilePath,
@@ -122,6 +128,31 @@ public sealed class DocumentLibrary(
         }
 
         var records = await registry.ListAsync(cancellationToken).ConfigureAwait(false);
+        if (Directory.Exists(indexes.IndexesDirectory))
+        {
+            // Only our two-GUID temporary names. A grace period protects other publishers.
+            foreach (string path in Directory.EnumerateFiles(indexes.IndexesDirectory, ".vectors-*.tmp"))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var parts = Path.GetFileNameWithoutExtension(path).Split('-');
+                if (parts.Length == 3 && Guid.TryParseExact(parts[1], "N", out _) &&
+                    Guid.TryParseExact(parts[2], "N", out _))
+                {
+                    try
+                    {
+                        if (File.GetLastWriteTimeUtc(path) < DateTime.UtcNow.AddHours(-1))
+                        {
+                            File.Delete(path);
+                        }
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        System.Diagnostics.Trace.TraceWarning("Stale vector cleanup failed ({0}).", exception.GetType().Name);
+                    }
+                }
+            }
+        }
+
         var stagedIds = Directory.Exists(indexes.IndexesDirectory)
             ? Directory.EnumerateDirectories(indexes.IndexesDirectory, "*.building")
                 .Select(path => Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "D", out Guid id) ? (Guid?)id : null)

@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Library;
+using SmartFileSearch.Application.Settings;
+using SmartFileSearch.Core.Search;
 using SmartFileSearch.Core.Answers;
 using SmartFileSearch.Search.Evaluation;
 
@@ -15,12 +18,17 @@ internal sealed record AnswerBackendMeasurement(string Backend, int Questions, i
     double P50Ms, double P95Ms, double GenerationP50Ms, double GenerationP95Ms, double WarmupMs,
     long PeakWorkingSetBytes, AnswerCaseMeasurement[] Cases);
 internal sealed record AnswerEvaluationReport(int SchemaVersion, long PeakWorkingSetBytes,
-    AnswerBackendMeasurement[] Backends);
+    AnswerBackendMeasurement[] Backends)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AnswerBackendMeasurement[]? ComparisonBackends { get; init; }
+}
 
 internal static class AnswerEvaluation
 {
     public static async Task<AnswerEvaluationReport> RunAsync(string input, string modelPath, string fontPath,
-        AnswerBackend? selectedBackend, IProgress<string>? progress, CancellationToken cancellationToken)
+        string? embeddingModel, string? comparisonModel, AnswerBackend? selectedBackend, AnswerLength length, IProgress<string>? progress,
+        CancellationToken cancellationToken)
     {
         var set = await EvaluationFiles.ReadAsync<AnswerEvaluationSet>(input, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(set.Corpus) || set.Cases is not { Length: > 0 })
@@ -43,27 +51,49 @@ internal static class AnswerEvaluation
         using var workspace = new EvaluationWorkspace();
         string index = Path.Combine(workspace.Path, "index");
         var indexed = new Dictionary<string, Guid>(StringComparer.Ordinal);
-        using (var library = new LocalSearchLibrary(index))
+        using (var library = new LocalSearchLibrary(index, null, embeddingModelPath: embeddingModel,
+            enableSemanticSearch: embeddingModel is not null))
         {
             foreach (string id in set.Cases.Select(item => item.Document).Distinct(StringComparer.Ordinal))
             {
                 string path = await CorpusEvaluation.PrepareSourceAsync(documents[id], files.Directory, workspace.Path,
                     indexed.Count, fontPath, cancellationToken).ConfigureAwait(false);
-                var result = await library.Indexer.IndexAsync(path, false, null, cancellationToken).ConfigureAwait(false);
+                var outcome = await library.Indexing.IndexAsync(path, new() { BuildSemanticIndex = embeddingModel is not null },
+                    null, cancellationToken).ConfigureAwait(false);
+                var result = outcome.ToResult();
+                if (embeddingModel is not null)
+                {
+                    await CorpusEvaluation.RequireVectorsAsync(outcome, result.Document, cancellationToken).ConfigureAwait(false);
+                }
+
                 indexed.Add(id, result.Document.DocumentId);
             }
         }
 
         using var process = Process.GetCurrentProcess();
-        var first = await MeasureAsync(selectedBackend == AnswerBackend.Cpu).ConfigureAwait(false);
-        AnswerBackendMeasurement[] backends = selectedBackend is not null || first.Backend == nameof(AnswerBackend.Cpu)
-            ? [first] : [first, await MeasureAsync(cpuOnly: true).ConfigureAwait(false)];
+        var backends = await MeasureModelAsync(modelPath).ConfigureAwait(false);
+        var comparison = comparisonModel is null ? null : await MeasureModelAsync(comparisonModel).ConfigureAwait(false);
         process.Refresh();
-        return new(2, process.PeakWorkingSet64, backends);
+        return new(2, process.PeakWorkingSet64, backends) { ComparisonBackends = comparison };
 
-        async Task<AnswerBackendMeasurement> MeasureAsync(bool cpuOnly)
+        async Task<AnswerBackendMeasurement[]> MeasureModelAsync(string answerModel)
         {
-            using var library = new LocalSearchLibrary(index, null, modelPath, cpuOnly);
+            var first = await MeasureAsync(answerModel, selectedBackend == AnswerBackend.Cpu).ConfigureAwait(false);
+            return selectedBackend is not null || first.Backend == nameof(AnswerBackend.Cpu)
+                ? [first] : [first, await MeasureAsync(answerModel, cpuOnly: true).ConfigureAwait(false)];
+        }
+
+        async Task<AnswerBackendMeasurement> MeasureAsync(string answerModel, bool cpuOnly)
+        {
+            using var library = new LocalSearchLibrary(index, null, answerModel, cpuOnly, embeddingModel,
+                enableSemanticSearch: embeddingModel is not null);
+            if (embeddingModel is not null &&
+                (library.EmbeddingGenerator.Inspect().ModelId is not string modelId ||
+                    await library.EmbeddingGenerator.EmbedQueryAsync(modelId, "warmup", cancellationToken)
+                        .ConfigureAwait(false) is null))
+            {
+                throw new EvaluationDataException("The embedding model could not generate a vector.");
+            }
             var model = await library.Answers.GetModelInfoAsync(cancellationToken).ConfigureAwait(false);
             if (model.Status != ModelStatus.Ready)
             {
@@ -91,7 +121,7 @@ internal static class AnswerEvaluation
                 cancellationToken.ThrowIfCancellationRequested();
                 progress?.Report(FormattableString.Invariant($"Answer evaluation {cases.Count + 1}/{set.Cases.Length}"));
                 AnswerResult? answer = null;
-                await foreach (var update in library.Answers.AskAsync(indexed[item.Document], item.Question, cancellationToken)
+                await foreach (var update in library.Answers.AskAsync(indexed[item.Document], item.Question, SearchSensitivity.Medium, length, cancellationToken)
                     .ConfigureAwait(false))
                 {
                     answer = update.Result ?? answer;

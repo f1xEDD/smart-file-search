@@ -13,13 +13,13 @@ namespace SmartFileSearch.Answers;
 internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext context, AnswerBackend backend) : ILoadedAnswerModel
 {
     private const int ContextTokens = 8192;
-    private const int AnswerTokens = 400;
-    private const int BatchTokens = 64;
+    private const int BatchTokens = 1024;
     private const uint Seed = 42;
     private static readonly object ConfigurationGate = new();
     private static bool _configured;
 
     public AnswerBackend Backend { get; } = backend;
+    private bool DisableThinking => weights.Metadata.GetValueOrDefault("general.architecture") == "qwen35";
 
     public static async Task<ILoadedAnswerModel> LoadAsync(string path, bool cpuOnly, int threads, CancellationToken cancellationToken)
     {
@@ -86,8 +86,12 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
         template.Add("system", EscapeControlTokens(prompt.System));
         template.Add("user", EscapeControlTokens(prompt.User));
         string text = LLamaTemplate.Encoding.GetString(template.Apply());
+        if (DisableThinking)
+        {
+            text = CompleteEmptyThinkingBlock(text);
+        }
         var tokens = weights.Tokenize(text, true, true, LLamaTemplate.Encoding);
-        if (tokens.Length > ContextTokens - AnswerTokens - 1)
+        if (tokens.Length > ContextTokens - prompt.MaxTokens - 1)
         {
             throw new AnswerInputException();
         }
@@ -96,7 +100,7 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
         context.BatchThreads = threads;
         context.NativeHandle.MemoryClear(false);
         using var sampler = new DefaultSamplingPipeline { Temperature = 0, Seed = Seed, TopK = 1 };
-        var decoder = new StreamingTokenDecoder(context);
+        var decoder = new StreamingTokenDecoder(context) { DecodeSpecialTokens = DisableThinking };
         var batch = new LLamaBatch();
         AbortCallback abort = _ => cancellationToken.IsCancellationRequested;
         NativeApi.llama_set_abort_callback(context.NativeHandle, Marshal.GetFunctionPointerForDelegate(abort), IntPtr.Zero);
@@ -115,7 +119,7 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
                 Decode(context, batch, cancellationToken);
             }
 
-            for (int generated = 0; generated < AnswerTokens; generated++)
+            for (int generated = 0; generated < prompt.MaxTokens; generated++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var token = sampler.Sample(context.NativeHandle, batch.TokenCount - 1);
@@ -126,7 +130,7 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
 
                 decoder.Add(token);
                 yield return decoder.Read();
-                if (generated + 1 < AnswerTokens)
+                if (generated + 1 < prompt.MaxTokens)
                 {
                     batch.Clear();
                     batch.Add(token, tokens.Length + generated, LLamaSeqId.Zero, true);
@@ -152,7 +156,27 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
         }
     }
 
-    internal static string EscapeControlTokens(string text) => text.Replace("<|", "< |", StringComparison.Ordinal);
+    internal static string EscapeControlTokens(string text) => text.Replace("<|", "< |", StringComparison.Ordinal)
+        .Replace("<think>", "< think>", StringComparison.OrdinalIgnoreCase)
+        .Replace("</think>", "< /think>", StringComparison.OrdinalIgnoreCase)
+        .Replace("<tool_call>", "< tool_call>", StringComparison.OrdinalIgnoreCase)
+        .Replace("</tool_call>", "< /tool_call>", StringComparison.OrdinalIgnoreCase)
+        .Replace("<tool_response>", "< tool_response>", StringComparison.OrdinalIgnoreCase)
+        .Replace("</tool_response>", "< /tool_response>", StringComparison.OrdinalIgnoreCase)
+        .Replace("<tts_", "< tts_", StringComparison.OrdinalIgnoreCase);
+
+    internal static string CompleteEmptyThinkingBlock(string prompt)
+    {
+        string trimmed = prompt.TrimEnd();
+        if (trimmed.EndsWith("</think>", StringComparison.Ordinal))
+        {
+            return prompt;
+        }
+
+        return trimmed.EndsWith("<think>", StringComparison.Ordinal)
+            ? trimmed + "\n\n</think>\n\n"
+            : prompt + "<think>\n\n</think>\n\n";
+    }
 
     private static async Task<NativeAnswerModel?> TryGpuAsync(string path, string cpuDevice, string gpuDevice,
         AnswerBackend backend, int threads, int layers, CancellationToken cancellationToken)
@@ -195,6 +219,8 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
         GpuLayerCount = gpuDevice is null ? 0 : layers,
         OpOffload = gpuDevice is not null,
         NoKqvOffload = gpuDevice is null,
+        // The Vulkan flash kernel on RDNA2 takes ~9x longer on a 6k prompt. Keep auto on CPU/Metal.
+        FlashAttention = gpuDevice?.StartsWith("Vulkan", StringComparison.OrdinalIgnoreCase) == true ? false : null,
         ContextSize = ContextTokens,
         BatchSize = BatchTokens,
         UBatchSize = BatchTokens,
@@ -202,7 +228,7 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
         BatchThreads = threads
     };
 
-    private static void Configure()
+    internal static void Configure()
     {
         lock (ConfigurationGate)
         {
@@ -220,7 +246,7 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
         }
     }
 
-    private static string? FindDevice(string prefix)
+    internal static string? FindDevice(string prefix)
     {
         for (nuint index = 0; index < NativeApi.ggml_backend_dev_count(); index++)
         {
@@ -243,5 +269,5 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     [return: MarshalAs(UnmanagedType.U1)]
-    private delegate bool AbortCallback(IntPtr data);
+    internal delegate bool AbortCallback(IntPtr data);
 }

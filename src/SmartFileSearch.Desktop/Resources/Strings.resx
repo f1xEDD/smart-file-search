@@ -268,6 +268,9 @@
   <data name="AnswerTitle" xml:space="preserve"><value>Answer</value></data>
   <data name="AnswerRequest" xml:space="preserve"><value>Get answer</value></data>
   <data name="AnswersEnabled" xml:space="preserve"><value>Answers to questions</value></data>
+  <data name="AnswerLength" xml:space="preserve"><value>Answer length</value></data>
+  <data name="AnswerBrief" xml:space="preserve"><value>Brief</value></data>
+  <data name="AnswerDetailed" xml:space="preserve"><value>Detailed</value></data>
   <data name="AnswerMaxThreads" xml:space="preserve"><value>Maximum threads</value></data>
   <data name="AnswerThreadHint" xml:space="preserve"><value>0 uses the automatic limit of {0}.</value></data>
   <data name="AnswerModelReady" xml:space="preserve"><value>Answer model is available</value></data>
@@ -280,4 +283,6 @@
   <data name="AnswerUnverified" xml:space="preserve"><value>The answer has no verified citations. Check the excerpts below.</value></data>
   <data name="AnswerFailed" xml:space="preserve"><value>Could not generate an answer</value></data>
   <data name="AnswerQuestionTooLong" xml:space="preserve"><value>The question is too long for the answer model</value></data>
+  <data name="SemanticIndexProgress" xml:space="preserve"><value>Semantic index: {0:P0}</value></data>
+  <data name="SearchFoundByMeaning" xml:space="preserve"><value>Found by meaning</value></data>
 </root>
