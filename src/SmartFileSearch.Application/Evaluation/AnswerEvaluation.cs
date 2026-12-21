@@ -10,7 +10,7 @@ using SmartFileSearch.Search.Evaluation;
 namespace SmartFileSearch.Application.Evaluation;
 
 internal sealed record AnswerEvaluationCase(string Id, string Document, string Question, string[] Support,
-    AnswerOutcome? Expected = null);
+    AnswerOutcome? Expected = null, bool AllowRefusal = false);
 internal sealed record AnswerEvaluationSet(string Corpus, AnswerEvaluationCase[] Cases);
 internal sealed record AnswerCaseMeasurement(string Id, bool ExpectedNoAnswer, bool Supported, bool NoAnswer,
     int InvalidCitations, double TotalMs, double GenerationMs, double? FirstTextMs, string Outcome, bool ExpectedPartial,
@@ -47,6 +47,7 @@ internal static class AnswerEvaluation
         if (set.Cases.Any(item => item is null || string.IsNullOrWhiteSpace(item.Id) || !identifiers.Add(item.Id) ||
             string.IsNullOrWhiteSpace(item.Document) || !documents.ContainsKey(item.Document) ||
             string.IsNullOrWhiteSpace(item.Question) || item.Support is null || item.Support.Any(string.IsNullOrWhiteSpace) ||
+            item.AllowRefusal && item.Expected != AnswerOutcome.Partial ||
             item.Expected is not null && (item.Support.Length == 0
                 ? item.Expected != AnswerOutcome.NoAnswer
                 : item.Expected is not (AnswerOutcome.Completed or AnswerOutcome.Partial))))
@@ -151,7 +152,7 @@ internal static class AnswerEvaluation
         bool supported = !answer.NoAnswer && item.Support.Length > 0 && answer.Citations.Any(citation =>
             item.Support.Any(anchor => AnchorScoring.NormalizeAnchor(citation.Source.Text)
                 .Contains(AnchorScoring.NormalizeAnchor(anchor), StringComparison.Ordinal)));
-        bool? partialOrRefusalPassed = item.Id == "p05" && item.Expected == AnswerOutcome.Partial
+        bool? partialOrRefusalPassed = item.AllowRefusal && item.Expected == AnswerOutcome.Partial
             ? answer.NoAnswer || answer.Outcome == AnswerOutcome.Partial && supported : null;
         return new(item.Id, item.Support.Length == 0, supported, answer.NoAnswer, answer.InvalidCitationCount,
             (answer.Timings.Search + answer.Timings.Generation).TotalMilliseconds, answer.Timings.Generation.TotalMilliseconds,

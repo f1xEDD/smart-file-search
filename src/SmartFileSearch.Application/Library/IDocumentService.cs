@@ -30,6 +30,9 @@ public interface IDocumentService
         CancellationToken cancellationToken);
 
     Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
+        bool allowCpu, CancellationToken cancellationToken) => BuildSemanticIndexAsync(documentId, progress, cancellationToken);
+
+    Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
         CancellationToken cancellationToken) => Task.FromResult<SemanticIndexOutcome?>(null);
 }
 
@@ -63,11 +66,14 @@ internal sealed class DocumentService(IDocumentLibrary library, IIndexingService
         CancellationToken cancellationToken) =>
         indexing.IndexAsync(path, request, progress, cancellationToken);
 
+    public Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
+        CancellationToken cancellationToken) => BuildSemanticIndexAsync(documentId, progress, true, cancellationToken);
+
     public async Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
-        CancellationToken cancellationToken)
+        bool allowCpu, CancellationToken cancellationToken)
     {
         var document = await library.GetAsync(documentId, cancellationToken).ConfigureAwait(false);
-        if (document is null || semanticIndex.Start(document, progress, cancellationToken) is not { } work)
+        if (document is null || semanticIndex.Start(document, progress, allowCpu, cancellationToken) is not { } work)
         {
             return null;
         }

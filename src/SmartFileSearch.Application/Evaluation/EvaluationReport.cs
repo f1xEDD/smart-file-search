@@ -12,11 +12,20 @@ public sealed record DocumentMeasurement(string Id, int? PageCount, int Fragment
     int SectionsWithMultipleFragments, string[] SameSectionContrastQueries, string Format);
 public sealed record RankChange(string Id, int PreviousRank, int? CurrentRank);
 
+public sealed record HeldOutMeasurement(int Questions, int Documents, int High, int Medium, int Low, int Lexical)
+{
+    public int HighPairs { get; init; }
+    public int MediumPairs { get; init; }
+}
+
 public sealed record EvaluationReport(MeasurementSummary Overall, SortedDictionary<string, MeasurementSummary> Classes,
     QueryReport[] Queries, DocumentMeasurement[] Documents, SortedDictionary<string, MeasurementSummary> Formats)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public EmbeddingMeasurement? Embedding { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HeldOutMeasurement? HeldOut { get; init; }
 
     public EvaluationBaseline ToBaseline() => new(Overall, Classes, new SortedDictionary<string, int?>(
         Queries.Where(query => !query.ExpectedNoAnswer).ToDictionary(query => query.Id,

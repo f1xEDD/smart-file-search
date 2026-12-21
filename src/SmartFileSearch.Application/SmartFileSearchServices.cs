@@ -123,7 +123,7 @@ public interface IAppInitializer
     Task InitializeAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class AppInitializer(DocumentLibrary library, ISettingsStore settings) : IAppInitializer
+internal sealed class AppInitializer(DocumentLibrary library, ISettingsStore settings, StoragePaths paths) : IAppInitializer
 {
     private readonly object _gate = new();
     private Task? _initialization;
@@ -137,6 +137,7 @@ internal sealed class AppInitializer(DocumentLibrary library, ISettingsStore set
             {
                 _initialization = Task.Run(async () =>
                 {
+                    Preview.PreviewScratch.Cleanup(paths.DataDirectory);
                     await library.RecoverInterruptedBuildsAsync(CancellationToken.None).ConfigureAwait(false);
                     await settings.LoadAsync(CancellationToken.None).ConfigureAwait(false);
                     _ = PreloadDictionariesAsync();

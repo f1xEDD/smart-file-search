@@ -6,8 +6,25 @@ namespace SmartFileSearch.Answers;
 
 internal static class ModelIdentity
 {
-    // Bounded work on every inspection, including replacements preserving the path and timestamp.
+    private static readonly Lock Gate = new();
+    private static readonly Dictionary<string, (long Size, DateTime Written, string Id)> Cache = new(StringComparer.Ordinal);
     public static string Read(FileStream stream)
+    {
+        // Small files are cheaper to read and can be rewritten with a preserved timestamp.
+        if (stream.Length <= 64 * 1024) return Hash(stream);
+        var written = File.GetLastWriteTimeUtc(stream.SafeFileHandle);
+        lock (Gate)
+        {
+            if (Cache.TryGetValue(stream.Name, out var item) && item.Size == stream.Length && item.Written == written)
+                return item.Id;
+            string id = Hash(stream);
+            if (Cache.Count >= 16) Cache.Clear();
+            Cache[stream.Name] = (stream.Length, written, id);
+            return id;
+        }
+    }
+
+    private static string Hash(FileStream stream)
     {
         int length = (int)Math.Min(stream.Length, 64 * 1024);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(length + sizeof(long));

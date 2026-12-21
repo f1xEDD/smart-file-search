@@ -22,6 +22,7 @@ public sealed record IndexingRequest(bool Force = false)
 
 public sealed record IndexingProgress(IndexingStage Stage, double Fraction, string? Message = null)
 {
+    public TimeSpan? EstimatedRemaining { get; init; }
     public bool IsSemantic { get; init; }
     public long ProcessedUnits { get; init; }
     public long? TotalUnits { get; init; }
@@ -65,5 +66,6 @@ public sealed record IndexingOutcome(IndexingStatus Status, DocumentRecord? Docu
 
 public sealed record SemanticIndexOutcome(bool Ready, TimeSpan BuildTime, long StoredVectorBytes, long InMemoryVectorBytes)
 {
+    public bool NeedsCpuApproval { get; init; }
     public int EmbeddedFragments { get; init; }
 }

@@ -52,6 +52,15 @@ internal sealed class TestDocumentService : IDocumentService
 
     public Task<DocumentInspection> InspectAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Inspection);
 
+    public bool? CpuAllowed { get; private set; }
+
+    public Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
+        bool allowCpu, CancellationToken cancellationToken)
+    {
+        CpuAllowed = allowCpu;
+        return BuildSemanticIndexAsync(documentId, progress, cancellationToken);
+    }
+
     public Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
         CancellationToken cancellationToken) => BuildSemantic?.Invoke(progress, cancellationToken) ??
         Task.FromResult<SemanticIndexOutcome?>(null);

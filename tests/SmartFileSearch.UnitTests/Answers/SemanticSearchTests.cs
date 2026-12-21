@@ -65,14 +65,99 @@ public sealed class SemanticSearchTests
         Assert.Equal("missing parcel", HybridSearchEngine.UnmatchedTerms(concepts, partial));
         Assert.Null(HybridSearchEngine.UnmatchedTerms(concepts, partial[1..]));
         Assert.Null(HybridSearchEngine.UnmatchedTerms(concepts[..2], partial));
+        Assert.Equal("IP ID", HybridSearchEngine.UnmatchedTerms([.. concepts[..2],
+            new("IP", ConceptKind.Term, false, []), new("to", ConceptKind.Term, false, []),
+            new("ID", ConceptKind.Term, false, []), new("how", ConceptKind.Term, false, [])], partial));
     }
 
     [Fact]
-    public void Fuse_SemanticOnly_AssignsTiersBySimilarity()
+    [Trait("AC", "AC-S4")]
+    public async Task ResumeAsync_TornTail_RestoresVerifiedPrefixOnlyForSameModelAndGeneration()
     {
-        var hits = HybridSearchEngine.Fuse([], [NewFragment(0, "a"), NewFragment(1, "b"), NewFragment(2, "c")],
-            [.65f, .45f, .44f], 3, conceptCount: 1);
-        Assert.Equal([RelevanceTier.High, RelevanceTier.Medium, RelevanceTier.Low], hits.Select(hit => hit.RelevanceTier));
+        using var directory = new VectorDirectory();
+        var token = TestContext.Current.CancellationToken;
+        Guid generation = Guid.NewGuid();
+        var file = new VectorIndexFile(2, 4);
+        file.Set(0, [1, 0]);
+        file.Set(1, [0, 1]);
+        await using (var output = File.Create(directory.Path))
+        {
+            await file.AppendBatchAsync(output, generation, "model", 0, 2, token);
+            await file.AppendBatchAsync(output, generation, "model", 2, 2, token);
+            output.SetLength(output.Length - 1);
+        }
+
+        await using var input = File.Open(directory.Path, FileMode.Open);
+        var resumed = await VectorIndexFile.ResumeAsync(input, generation, "model", 4, token);
+        Assert.Equal(2, resumed.Completed);
+        Assert.Equal(1f, resumed.File!.Similarity(1, [0, 1]));
+        Assert.Null((await VectorIndexFile.ResumeAsync(input, generation, "other", 4, token)).File);
+        Assert.Equal(0, input.Length);
+        await file.AppendBatchAsync(input, generation, "model", 0, 2, token);
+        Assert.Null((await VectorIndexFile.ResumeAsync(input, Guid.NewGuid(), "model", 4, token)).File);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-S1")]
+    public void MergeNeighbors_FocusOverlap_AssignsUniqueRanksAndUsesFullCosine()
+    {
+        var a = NewFragment(0, "A");
+        var b = NewFragment(1, "B");
+        var c = NewFragment(2, "C");
+        var file = new VectorIndexFile(2, 3);
+        file.Set(1, [.5f, .866f]);
+        file.Set(2, [0, 1]);
+        var merged = HybridSearchEngine.MergeNeighbors([(0, .8f), (1, .5f)], [(1, .9f), (2, .8f)], file, [1, 0]);
+        Assert.Equal([1, 2, 0], merged.Select(hit => hit.Ordinal));
+        var hits = HybridSearchEngine.Fuse([], [b, c, a], [.. merged.Select(hit => hit.Similarity)], 3, reservedSemantic: 2);
+        Assert.Equal([1, 2, 3], hits.Select(hit => hit.Explanation.SemanticRank));
+        Assert.Equal(.5f, hits[0].Explanation.SemanticSimilarity);
+        Assert.Equal(RelevanceTier.Low, hits[0].RelevanceTier);
+        Assert.Equal(1d / 5, hits[0].Score, 6);
+    }
+
+    [Theory]
+    [Trait("AC", "AC-S7")]
+    [InlineData(.5499f, RelevanceTier.Low)]
+    [InlineData(.55f, RelevanceTier.Medium)]
+    [InlineData(.6999f, RelevanceTier.Medium)]
+    [InlineData(.70f, RelevanceTier.High)]
+    public void Fuse_SemanticOnly_AssignsTiersBySimilarity(float similarity, RelevanceTier expected)
+    {
+        var hit = Assert.Single(HybridSearchEngine.Fuse([], [NewFragment(0, "a")], [similarity], 1));
+        Assert.Equal(expected, hit.RelevanceTier);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-S7")]
+    public void ApplyQuestionTiers_StrongerSemanticNeighbor_CapsOnlyUnsupportedHighWithoutReordering()
+    {
+        var fused = HybridSearchEngine.Fuse([Lexical(0), Lexical(1), Lexical(2)],
+            [NewFragment(3, "a"), NewFragment(2, "b"), NewFragment(1, "c")], [.66f, .55f, .5499f], 4);
+        var hits = HybridSearchEngine.ApplyQuestionTiers(fused, .66f);
+        Assert.Equal(fused.Select(hit => (hit.FragmentIds, hit.Score)), hits.Select(hit => (hit.FragmentIds, hit.Score)));
+        Assert.Equal(RelevanceTier.Medium, hits.Single(hit => hit.FragmentIds[0] == 0).RelevanceTier);
+        Assert.Equal(RelevanceTier.Medium, hits.Single(hit => hit.FragmentIds[0] == 1).RelevanceTier);
+        Assert.Equal(RelevanceTier.High, hits.Single(hit => hit.FragmentIds[0] == 2).RelevanceTier);
+        Assert.Equal(RelevanceTier.Medium, hits.Single(hit => hit.SemanticOnly).RelevanceTier);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-S7")]
+    public void ApplyQuestionTiers_NoStrongerNeighbor_PreservesLexicalHigh()
+    {
+        var fused = HybridSearchEngine.Fuse([Lexical(0)], [NewFragment(0, "a")], [.5f], 1);
+        Assert.Equal(RelevanceTier.High, Assert.Single(HybridSearchEngine.ApplyQuestionTiers(fused, .5f)).RelevanceTier);
+        Assert.Equal(RelevanceTier.High, Assert.Single(HybridSearchEngine.ApplyQuestionTiers([Lexical(0)], null)).RelevanceTier);
+    }
+
+    [Fact]
+    public void DeleteCheckpoint_InaccessiblePath_DoesNotFailCleanup()
+    {
+        using var directory = new VectorDirectory();
+        string path = Path.GetDirectoryName(directory.Path)!;
+        SemanticIndex.DeleteCheckpoint(path);
+        Assert.True(Directory.Exists(path));
     }
 
     [Fact]

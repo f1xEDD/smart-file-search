@@ -1,6 +1,9 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.Threading;
+using SmartFileSearch.Application.Searching;
+using SmartFileSearch.Application.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +32,40 @@ public sealed partial class MainWindowViewModel
     private CancellationTokenSource? _semanticCancellation;
     private Task _semanticWork = Task.CompletedTask;
     private double? _semanticFraction;
+    private TimeSpan? _remaining;
+    private SemanticIndex? _semanticIndex;
+
+    [ObservableProperty]
+    public partial bool ShowCpuPrompt { get; private set; }
+
+    public bool CpuAsk => _settings.CpuIndexing == CpuIndexing.Ask;
+    public bool CpuBuild => _settings.CpuIndexing == CpuIndexing.Build;
+    public bool CpuNever => _settings.CpuIndexing == CpuIndexing.Never;
+
+    [RelayCommand]
+    private void SetCpuIndexing(CpuIndexing mode)
+    {
+        if (mode == _settings.CpuIndexing) return;
+        UpdateSettings(_settings with { CpuIndexing = mode });
+        RestartSemanticIndexing();
+    }
+
+    [RelayCommand]
+    private void ApproveCpu() => RestartSemanticIndexing(true);
+
+    private void RestartSemanticIndexing(bool approved = false)
+    {
+        CancelSemanticIndexing();
+        _semanticDocument = null;
+        UpdateSemanticDocument(approved);
+    }
+
+    private void OnRepairRequested(Guid id) => Dispatcher.UIThread.Post(() =>
+    {
+        if (_semanticIndex is not null && _semanticDocument?.Id == id && _semanticCancellation is null)
+            RestartSemanticIndexing();
+    });
+
     private TopLevel? _windowOwner;
     private DocumentRow? _indexingRow;
     private LatestProgress? _latestProgress;
@@ -46,7 +83,8 @@ public sealed partial class MainWindowViewModel
     public bool HasDocumentConfirmation => Confirmation is not null;
     public bool ShowSemanticIndexProgress => _semanticFraction.HasValue;
     public string? SemanticIndexProgress => _semanticFraction is double fraction
-        ? Text.Format("SemanticIndexProgress", fraction) : null;
+        ? Text.Format("SemanticIndexProgress", fraction) + (_remaining is { } time
+            ? Text.Format("SemanticEta", Math.Max(1, Math.Ceiling(time.TotalMinutes))) : "") : null;
     public bool CanCancelIndexing => ShowProgress && !_documentToken.IsCancellationRequested && _cancelDocument is not null;
     internal IndexingStatus? LastIndexingStatus { get; private set; }
 
@@ -506,7 +544,7 @@ public sealed partial class MainWindowViewModel
         NotifyDocumentCommands();
     }
 
-    private void UpdateSemanticDocument()
+    private void UpdateSemanticDocument(bool approved = false)
     {
         var document = OpenDocument?.Item?.Document;
         (Guid Id, DateTimeOffset? IndexedAt)? selected = document is { IndexState: IndexState.Ready }
@@ -520,26 +558,34 @@ public sealed partial class MainWindowViewModel
         _semanticDocument = selected;
         if (selected is { } next)
         {
+            if (_semanticIndex is null && _services.GetService<SemanticIndex>() is { } semantic)
+            {
+                _semanticIndex = semantic;
+                semantic.RepairRequested += OnRepairRequested;
+            }
             var request = new CancellationTokenSource();
             _semanticCancellation = request;
             var progress = new System.Progress<Progress>(value =>
             {
                 if (ReferenceEquals(_semanticCancellation, request) && value.IsSemantic)
                 {
+                    _remaining = value.EstimatedRemaining;
                     _semanticFraction = value.Fraction;
                     NotifySemanticProgress();
                 }
             });
-            var work = RunSemanticIndexingAsync(next.Id, progress, request);
+            var work = RunSemanticIndexingAsync(next.Id, progress, approved || CpuBuild, request);
             _semanticWork = _semanticWork.IsCompleted ? work : Task.WhenAll(_semanticWork, work);
         }
     }
 
-    private async Task RunSemanticIndexingAsync(Guid documentId, IProgress<Progress> progress, CancellationTokenSource request)
+    private async Task RunSemanticIndexingAsync(Guid documentId, IProgress<Progress> progress, bool allowCpu, CancellationTokenSource request)
     {
         try
         {
-            await Task.Run(() => Documents.BuildSemanticIndexAsync(documentId, progress, request.Token), request.Token);
+            var outcome = await Task.Run(() => Documents.BuildSemanticIndexAsync(documentId, progress, allowCpu, request.Token), request.Token);
+            if (ReferenceEquals(_semanticCancellation, request) && outcome?.NeedsCpuApproval == true && CpuAsk)
+                ShowCpuPrompt = true;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -564,6 +610,8 @@ public sealed partial class MainWindowViewModel
     [RelayCommand]
     private void CancelSemanticIndexing()
     {
+        ShowCpuPrompt = false;
+        _remaining = null;
         var request = _semanticCancellation;
         _semanticCancellation = null;
         request?.Cancel();

@@ -29,25 +29,17 @@ internal sealed class PreviewBlocks(CancellationToken lifetime) : IReadOnlyList<
 
         if (_file is null)
         {
-            string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-            var options = new FileStreamOptions
-            {
-                Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, Share = FileShare.None,
-                Options = FileOptions.RandomAccess | (OperatingSystem.IsWindows() ? FileOptions.DeleteOnClose : FileOptions.None)
-            };
-            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            var stream = new FileStream(path, options);
-            try
-            {
-                if (!OperatingSystem.IsWindows()) File.Delete(path);
-            }
-            catch { stream.Dispose(); throw; }
+            var stream = PreviewScratch.Create();
             _file = stream;
             lifetime.Register(static handle => ((FileStream)handle!).Dispose(), stream);
         }
         lifetime.ThrowIfCancellationRequested();
         byte[] buffer = JsonSerializer.SerializeToUtf8Bytes(block);
-        RandomAccess.Write(_file.SafeFileHandle, buffer, _position);
+        try { RandomAccess.Write(_file.SafeFileHandle, buffer, _position); }
+        catch (ObjectDisposedException) when (lifetime.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(lifetime);
+        }
         Append(new(block.Offset, null, _position, buffer.Length));
         _position += buffer.Length;
     }

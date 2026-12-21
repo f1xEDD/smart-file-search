@@ -20,6 +20,9 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
     private const double GenericHitWeight = 0.12;
     private const float QuestionSimilarity = 0.33f;
     private const float QuestionMargin = 0.12f;
+    // ADR 0001 §120: confidence and the question gate share a boundary independent of retrieval.
+    private const float MediumSimilarity = 0.55f;
+    private const float HighSimilarity = 0.70f;
     private const float KeywordSimilarity = 0.55f;
     private const int SnippetLength = 240;
     private readonly QueryParser _parser = new();
@@ -46,21 +49,25 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
         float minimum = isQuestion ? QuestionSimilarity : KeywordSimilarity;
         var embedding = await generator.EmbedQueryAsync(ready.ModelId, query.Text, cancellationToken).ConfigureAwait(false);
         var neighbors = embedding is null ? [] : ready.File.Top(embedding, Depth, minimum, cancellationToken);
-        if (neighbors.Length == 0)
+        if (embedding is null || neighbors.Length == 0)
         {
-            return await lexical.SearchAsync(documentId, query, cancellationToken).ConfigureAwait(false);
+            var response = await lexical.SearchAsync(documentId, query, cancellationToken).ConfigureAwait(false);
+            return isQuestion && embedding is not null && generator.Inspect().ModelId == ready.ModelId
+                ? response with { Results = ApplyQuestionTiers(response.Results, null) }
+                : response;
         }
 
         var baseline = await lexical.SearchAsync(documentId, query with { MaxResults = Math.Max(Depth, query.MaxResults) },
             cancellationToken).ConfigureAwait(false);
         double weight = isQuestion ? SemanticWeight : KeywordSemanticWeight;
+        (int Ordinal, float Similarity)[] focused = [];
         if (isQuestion)
         {
             // When many partial matches omit the subject, give the remaining original
             // concepts their own weight in the query vector. Never generate new terms.
             string? focus = UnmatchedTerms(parsed.Concepts, baseline.Results);
             if (focus is not null && await generator.EmbedQueryAsync(ready.ModelId, focus, cancellationToken)
-                .ConfigureAwait(false) is { } subject && subject.Length == embedding!.Length)
+                .ConfigureAwait(false) is { } subject && subject.Length == embedding.Length)
             {
                 var combined = new float[subject.Length];
                 TensorPrimitives.MultiplyAdd(embedding, 0.25f, subject, combined);
@@ -68,17 +75,18 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
                 if (norm > 0)
                 {
                     TensorPrimitives.Divide(combined, norm, combined);
-                    var focused = ready.File.Top(combined, Depth, minimum, cancellationToken);
-                    if (focused.Length > 0)
-                    {
-                        neighbors = focused;
-                        // Prefer the subject over an equally ranked partial lexical match.
-                        weight = 1.05;
-                    }
+                    focused = WithinQuestionMargin(ready.File.Top(combined, Depth, minimum, cancellationToken));
                 }
             }
 
             neighbors = WithinQuestionMargin(neighbors);
+        }
+
+        float bestSimilarity = neighbors[0].Similarity;
+        bool hasFocus = focused.Length > 0;
+        if (hasFocus)
+        {
+            neighbors = MergeNeighbors(neighbors, focused, ready.File, embedding);
         }
 
         Fragment[]? fragments;
@@ -100,7 +108,12 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
         // Keyword queries retain their lexical order when a match is available. Natural questions
         // give semantic evidence more influence over the ranking.
         var fused = Fuse(baseline.Results, fragments, [.. neighbors.Select(neighbor => neighbor.Similarity)], int.MaxValue,
-            weight, conceptCount: parsed.Concepts.Length);
+            weight, conceptCount: parsed.Concepts.Length, hasFocus: hasFocus);
+        if (isQuestion)
+        {
+            fused = ApplyQuestionTiers(fused, bestSimilarity);
+        }
+
         if (isQuestion && reranker is not null && fused.Length > 1)
         {
             var candidates = fused.Take(Depth).ToArray();
@@ -119,6 +132,37 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
             Results = fused, NoRelevantResults = fused.IsEmpty,
             Diagnostics = baseline.Diagnostics with { Total = Stopwatch.GetElapsedTime(start) }
         };
+    }
+
+    internal static ImmutableArray<SearchResult> ApplyQuestionTiers(ImmutableArray<SearchResult> hits, float? best)
+    {
+        bool lowerLexical = (best is null or < MediumSimilarity) &&
+            !hits.Any(hit => !hit.SemanticOnly && hit.RelevanceTier == RelevanceTier.High);
+        return [.. hits.Select(hit =>
+        {
+            if (hit.SemanticOnly) return hit;
+            if (lowerLexical) return hit with { RelevanceTier = RelevanceTier.Low };
+            if (best.HasValue && hit.RelevanceTier == RelevanceTier.High &&
+                (hit.Explanation.SemanticSimilarity is not float similarity ||
+                    (similarity < MediumSimilarity && similarity < best.Value)))
+            {
+                return hit with { RelevanceTier = RelevanceTier.Medium };
+            }
+
+            return hit;
+        })];
+    }
+
+    // A focus exists only for a subject missing across many lexical results. Give
+    // those neighbors priority, then retain every other full-question candidate.
+    // One sequence supplies unique ranks to both RRF and answer reservation.
+    internal static (int Ordinal, float Similarity)[] MergeNeighbors(
+        (int Ordinal, float Similarity)[] primary, (int Ordinal, float Similarity)[] focused,
+        VectorIndexFile file, float[] query)
+    {
+        var seen = new HashSet<int>();
+        return [.. focused.Where(hit => seen.Add(hit.Ordinal)).Select(hit => (hit.Ordinal, file.Similarity(hit.Ordinal, query))),
+            .. primary.Where(hit => seen.Add(hit.Ordinal))];
     }
 
     internal static (int Ordinal, float Similarity)[] WithinQuestionMargin((int Ordinal, float Similarity)[] sorted) =>
@@ -162,7 +206,11 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
             return null;
         }
 
-        return string.Join(' ', concepts.Where((_, i) => !matched.Contains(i)).Select(concept => concept.Original));
+        // QueryParser has already removed language-specific stop words.
+        string focus = string.Join(' ', concepts.Where((concept, i) => !matched.Contains(i) &&
+            (concept.Original.Length >= 3 || concept.Original.Length == 2 && concept.Original.All(char.IsUpper)) &&
+            !IsQuestionWord(concept.Original)).Select(concept => concept.Original));
+        return focus.Length == 0 ? null : focus;
     }
 
     internal static bool IsQuestion(string text)
@@ -174,14 +222,16 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
         }
 
         var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        return words.Length >= 3 && words[0].ToLowerInvariant() is "how" or "what" or "where" or "when" or "who" or "why" or
+        return words.Length >= 3 && IsQuestionWord(words[0]);
+    }
+
+    private static bool IsQuestionWord(string word) => word.ToLowerInvariant() is "how" or "what" or "where" or "when" or "who" or "why" or
             "which" or "can" or "could" or "should" or "как" or "что" or "где" or "когда" or "кто" or "почему" or
             "чем" or "куда" or "откуда" or "зачем" or "отчего" or "какой" or "какая" or "какие";
-    }
 
     internal static ImmutableArray<SearchResult> Fuse(ImmutableArray<SearchResult> lexical,
         IReadOnlyList<Fragment> semantic, IReadOnlyList<float> similarities, int limit, double semanticWeight = SemanticWeight,
-        int reservedSemantic = 0, int conceptCount = int.MaxValue)
+        int reservedSemantic = 0, int conceptCount = int.MaxValue, bool hasFocus = false)
     {
         var entries = new List<RankedHit>(lexical.Length + semantic.Count);
         var fragmentToEntry = new Dictionary<int, int>();
@@ -191,7 +241,10 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
             bool generic = semanticWeight > KeywordSemanticWeight && !evidence.ConceptMatches.IsEmpty &&
                 evidence.ConceptMatches.Length < conceptCount &&
                 evidence.ConceptMatches.All(match => match.AtIdfFloor);
-            entries.Add(new(lexical[i] with { Explanation = evidence }, (generic ? GenericHitWeight : 1) / (RankConstant + i + 1), i));
+            // The focus consists entirely of concepts absent from every lexical
+            // candidate. Treat that common partial evidence like other generic hits.
+            double score = (generic || hasFocus ? GenericHitWeight : 1) / (RankConstant + i + 1);
+            entries.Add(new(lexical[i] with { Explanation = evidence }, score, i));
             foreach (int ordinal in lexical[i].FragmentIds)
             {
                 fragmentToEntry.TryAdd(ordinal, i);
@@ -201,8 +254,9 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
         var ranked = new HashSet<int>();
         for (int i = 0; i < semantic.Count; i++)
         {
+            int rank = i + 1;
             var fragment = semantic[i];
-            double score = semanticWeight / (RankConstant + i + 1);
+            double score = semanticWeight / (RankConstant + rank);
             if (fragmentToEntry.TryGetValue(fragment.FragmentId, out int position))
             {
                 // A merged lexical excerpt gets one contribution at its highest semantic rank.
@@ -214,7 +268,11 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
                         Score = hit.Score + score,
                         Result = hit.Result with
                         {
-                            Explanation = hit.Result.Explanation with { SemanticRank = i + 1, SemanticSimilarity = similarities[i] }
+                            Explanation = hit.Result.Explanation with
+                            {
+                                SemanticRank = hit.Result.Explanation.SemanticRank ?? rank,
+                                SemanticSimilarity = hit.Result.Explanation.SemanticSimilarity ?? similarities[i]
+                            }
                         }
                     };
                 }
@@ -222,7 +280,9 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
                 continue;
             }
 
-            entries.Add(new(SemanticResult(fragment, i + 1, similarities[i], score), score, lexical.Length + i));
+            fragmentToEntry.Add(fragment.FragmentId, entries.Count);
+            ranked.Add(entries.Count);
+            entries.Add(new(SemanticResult(fragment, rank, similarities[i], score), score, lexical.Length + i));
         }
 
         var ordered = entries.OrderByDescending(hit => hit.Score).ThenBy(hit => hit.Order)
@@ -260,8 +320,8 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
         return new SearchResult([fragment.FragmentId], fragment.Text, new TextRange(0, end), [],
             fragment.Location, fragment.SectionPath, score, similarity switch
             {
-                >= 0.65f => RelevanceTier.High,
-                >= 0.45f => RelevanceTier.Medium,
+                >= HighSimilarity => RelevanceTier.High,
+                >= MediumSimilarity => RelevanceTier.Medium,
                 _ => RelevanceTier.Low
             }, explanation) { SemanticOnly = true };
     }

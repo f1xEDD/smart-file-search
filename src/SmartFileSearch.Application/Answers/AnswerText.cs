@@ -31,7 +31,7 @@ internal static partial class AnswerText
         return text;
     }
 
-    public static string WithoutThinking(string text)
+    public static string WithoutThinking(string text, bool streaming = false)
     {
         const string open = "<think>";
         const string close = "</think>";
@@ -72,7 +72,10 @@ internal static partial class AnswerText
                 int tokenEnd = remainder.IndexOf("|>", StringComparison.Ordinal);
                 if (tokenEnd < 0)
                 {
-                    break;
+                    if (streaming && !remainder.ContainsAny(' ', '\n', '\r')) break;
+                    if (depth == 0) visible.Append("<|");
+                    start = marker + 2;
+                    continue;
                 }
 
                 start = marker + tokenEnd + 2;
@@ -121,7 +124,7 @@ internal static partial class AnswerText
         int BeforeFilter) Parse(
         string raw, ImmutableArray<AnswerCitation> sources, int wordLimit, bool streaming)
     {
-        string text = WithoutThinking(raw).TrimStart();
+        string text = WithoutThinking(raw, streaming).TrimStart();
         if (streaming)
         {
             text = HideIncompleteMarker(IncompleteCitation().Replace(text, string.Empty));
@@ -189,7 +192,7 @@ internal static partial class AnswerText
         }
 
         string[] sentences = Sentences(visible).ToArray();
-        marked |= sentences.Length > 0 && !CitationPattern().IsMatch(sentences[0]) && IsAbsence(sentences[0]);
+        marked |= sentences.Length > 0 && IsAbsence(sentences[0]);
         if (sources.IsEmpty || sentences.Length == 0 || marked && !sentences.Any(HasCitedFact))
         {
             return (string.Empty, [], invalid, AnswerOutcome.NoAnswer, beforeFilter);
@@ -398,7 +401,7 @@ internal static partial class AnswerText
     private static partial Regex MissingInformation();
 
     [GeneratedRegex(@"\b(?:документ(?:е|ах|ы|а|ов)?|фрагмент(?:е|ах|ы|а|ов)?|предоставленн\p{L}+|" +
-        @"руководств\p{L}*|материалах|источниках|documents?|excerpts?|fragments?|manual|provided\s+(?:text|sources?|materials?|context|passages?))\b",
+        @"руководств\p{L}*|материалах|источниках|documents?|excerpts?|fragments?|manual(?=\s+(?:lacks|does|contains|has|provides|includes|is|mentions|describes|states|reports)\b|[.,:]|\s*\[|$)|provided\s+(?:text|sources?|materials?|context|passages?))\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DocumentContext();
 

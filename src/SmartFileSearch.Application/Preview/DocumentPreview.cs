@@ -16,6 +16,8 @@ using Format = SmartFileSearch.Core.Documents.DocumentFormat;
 
 namespace SmartFileSearch.Application.Preview;
 
+public sealed class FigureTooLargeException : NotSupportedException;
+
 public sealed record PreviewBlock(int Index, long Offset, string Text, BlockKind Kind, int? Heading, PreviewStyle? Style);
 public readonly record struct PreviewMatch(int Index, int Start, int End);
 public readonly record struct PageMark(double X, double Y, double Width, double Height, bool Selected, bool Cited, int Hit);
@@ -43,6 +45,7 @@ public sealed class DocumentPreview
     private readonly SearchResult _result;
     private readonly string _queryText;
     private DateTime _modified;
+    private DocumentRecord? _record;
     private string _digest = "";
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Task Completion { get; private set; } = Task.CompletedTask;
@@ -100,6 +103,7 @@ public sealed class DocumentPreview
     {
         _blocks = previous._blocks;
         _modified = previous._modified;
+        _record = previous._record;
         _digest = previous._digest;
         Completion = previous.Completion;
         Matches = query == previous._queryText && expanded == previous._query
@@ -118,7 +122,11 @@ public sealed class DocumentPreview
         OpenAsync(record, query, result, citation, null, cancellationToken);
 
     public static Task<DocumentPreview?> OpenAsync(DocumentRecord record, string query, SearchResult result,
-        SearchResult? citation, SearchResponse? response, CancellationToken cancellationToken) => Task.Run(async () =>
+        SearchResult? citation, SearchResponse? response, CancellationToken cancellationToken) =>
+        OpenAsync(record, query, result, citation, response, null, cancellationToken);
+
+    public static Task<DocumentPreview?> OpenAsync(DocumentRecord record, string query, SearchResult result,
+        SearchResult? citation, SearchResponse? response, string? dataDirectory, CancellationToken cancellationToken) => Task.Run(async () =>
     {
         bool verified = false;
         try
@@ -131,10 +139,11 @@ public sealed class DocumentPreview
             if (!Convert.ToHexString(digest).Equals(record.ContentSha256, StringComparison.OrdinalIgnoreCase)) return null;
 
             verified = true;
-            var rasterizer = record.Format == Format.Pdf ? new PdfRasterizer(file) : null;
+            var rasterizer = record.Format == Format.Pdf ? new PdfRasterizer(file,
+                dataDirectory ?? new Infrastructure.Storage.StoragePaths().DataDirectory, cancellationToken) : null;
             if (rasterizer is not null) cancellationToken.Register(static state => ((IPdfRasterizer)state!).Dispose(), rasterizer);
             var preview = new DocumentPreview(rasterizer, path, record.Format, query, result, citation,
-                response?.PreviewQuery, cancellationToken) { _modified = modified, _digest = record.ContentSha256 };
+                response?.PreviewQuery, cancellationToken) { _record = record, _modified = modified, _digest = record.ContentSha256 };
             if (rasterizer is not null)
             {
                 int pages = rasterizer.PageCount;
@@ -197,15 +206,24 @@ public sealed class DocumentPreview
     public Stream OpenImage(string reference, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Format == Format.Docx) return PreviewImage.Open(_path, reference, cancellationToken);
+        if (Format == Format.Docx)
+        {
+            if (_record is null || !IsCurrent(_record)) throw new IOException();
+            using var package = File.OpenRead(_path);
+            if (package.Length != _record.SizeBytes || File.GetLastWriteTimeUtc(package.SafeFileHandle) != _modified)
+                throw new IOException();
+            try { return PreviewImage.Open(package, reference, cancellationToken); }
+            catch (ImageTooLargeException) { throw new FigureTooLargeException(); }
+        }
         string directory = Path.GetDirectoryName(_path)!;
         string decoded = Uri.UnescapeDataString(reference);
         if (Path.IsPathRooted(decoded) || decoded.Contains(':') || decoded.Split('/', '\\').Contains(".."))
             throw new InvalidDataException();
         string? path = DocumentLibrary.TryGetExistingSourcePath(Path.Combine(directory, decoded));
         if (path is null || Path.GetRelativePath(directory, path).StartsWith("..", StringComparison.Ordinal) ||
-            Path.IsPathRooted(Path.GetRelativePath(directory, path)) || new FileInfo(path).Length > 32 * 1024 * 1024)
+            Path.IsPathRooted(Path.GetRelativePath(directory, path)))
             throw new InvalidDataException();
+        if (new FileInfo(path).Length > 32 * 1024 * 1024) throw new FigureTooLargeException();
         return File.OpenRead(path);
     }
 

@@ -300,6 +300,13 @@ public sealed partial class SearchResultsView
                         stack.Children.Add(new Image { Source = bitmap, Stretch = Stretch.Uniform, MaxHeight = 520,
                             MaxWidth = bitmap.PixelSize.Width / dpi, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left });
                     }
+                    catch (NotSupportedException exception)
+                    {
+                        stack.Children.Add(new TextBlock
+                        {
+                            Text = _model?.Text[exception is FigureTooLargeException ? "FigureTooLarge" : "UnsupportedFigure"], Margin = new(8), TextWrapping = TextWrapping.Wrap
+                        });
+                    }
                     catch (Exception e) when (e is not OperationCanceledException) { stack.Children.Add(Error()); }
                 }
             }
@@ -316,6 +323,18 @@ public sealed partial class SearchResultsView
 
     internal static Bitmap DecodeImage(Stream stream, int pixels, CancellationToken token)
     {
+        // Placeable/standard WMF and EMF have no Skia decoder. Distinguish them
+        // from a damaged raster image, which retains the normal block error.
+        Span<byte> header = stackalloc byte[44];
+        int bytes = (int)Math.Min(stream.Length, header.Length);
+        stream.ReadExactly(header[..bytes]);
+        stream.Position = 0;
+        if (bytes >= 4 && (header[..4].SequenceEqual("\u0001\0\u0009\0"u8) ||
+            header[..4].SequenceEqual("\u0002\0\u0009\0"u8) ||
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header) == 0x9AC6CDD7 ||
+            bytes >= 44 && header[40..44].SequenceEqual(" EMF"u8)))
+            throw new NotSupportedException();
+
         using var codec = SkiaSharp.SKCodec.Create(new SkiaSharp.SKManagedStream(stream, false))
             ?? throw new InvalidDataException();
         var info = codec.Info;
@@ -326,7 +345,7 @@ public sealed partial class SearchResultsView
         var size = codec.GetScaledDimensions((float)scale);
         if ((long)size.Width * size.Height > 4_000_000)
         {
-            if (codec.EncodedFormat != SkiaSharp.SKEncodedImageFormat.Png) throw new InvalidDataException();
+            if (codec.EncodedFormat != SkiaSharp.SKEncodedImageFormat.Png) throw new NotSupportedException();
             return LargePng.Decode(stream, info, width, height, token);
         }
         var native = new SkiaSharp.SKImageInfo(size.Width, size.Height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul);

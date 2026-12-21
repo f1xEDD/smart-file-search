@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
+using SmartFileSearch.Application.Settings;
 using SmartFileSearch.Answers;
 using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Indexing;
@@ -48,6 +49,7 @@ public sealed class LocalSearchLibrary : IDisposable
         Search is HybridSearchEngine hybrid ? hybrid.SemanticOnlyAsync(documentId, query, cancellationToken)
             : Task.FromResult<SearchResponse?>(null);
 
+    internal ISettingsStore Settings => _services.GetRequiredService<ISettingsStore>();
     public IAnswerService Answers => _services.GetRequiredService<IAnswerService>();
     internal IAnswerGenerator AnswerGenerator => _services.GetRequiredService<IAnswerGenerator>();
     internal IEmbeddingGenerator EmbeddingGenerator => _services.GetRequiredService<IEmbeddingGenerator>();

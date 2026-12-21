@@ -14,6 +14,141 @@ namespace SmartFileSearch.IntegrationTests.ApplicationServices;
 
 public sealed class HybridSearchTests
 {
+    [Theory]
+    [Trait("AC", "AC-S7")]
+    [InlineData(.5499f, RelevanceTier.Low)]
+    [InlineData(.55f, RelevanceTier.Medium)]
+    public async Task SearchAsync_IncidentalVocabulary_AppliesQuestionBoundary(float cosine, RelevanceTier expected)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = new Embeddings { QueryVector = [cosine, MathF.Sqrt(1 - cosine * cosine)] };
+        using var fixture = new ApplicationTestLibrary(services => services.AddSingleton<IEmbeddingGenerator>(fake));
+        string path = await fixture.WriteTextAsync("synthetic.txt", "Check the pressure gauge.", token);
+        var indexed = await fixture.Indexing.IndexAsync(path, new(), null, token);
+        Assert.True((await indexed.SemanticIndex!).Ready);
+        var query = new SearchQuery("Pressure gauge calibration schedule?");
+        var result = await fixture.Search.SearchAsync(indexed.Document!.DocumentId, query, token);
+        var hit = Assert.Single(result.Response!.Results);
+        Assert.False(hit.SemanticOnly);
+        Assert.Equal(1, hit.Explanation.LexicalRank);
+        Assert.Equal(expected, hit.RelevanceTier);
+        Assert.Equal(cosine, hit.Explanation.SemanticSimilarity);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-S4")]
+    public async Task BuildSemanticIndexAsync_CancelledCpuBuild_ResumesAtLastCompleteRow()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var fake = new Embeddings { Backend = AnswerBackend.Cpu };
+        using var fixture = new ApplicationTestLibrary(services => services.AddSingleton<IEmbeddingGenerator>(fake));
+        string path = await fixture.WriteTextAsync("resume.md", "# Alpha\n\nFirst.\n\n# Beta\n\nSecond.", token);
+        var indexed = await fixture.Indexing.IndexAsync(path, new() { BuildSemanticIndex = false }, null, token);
+        Guid id = indexed.Document!.DocumentId;
+        var progress = new CancelAfterFirst(stop);
+        Assert.False((await fixture.Documents.BuildSemanticIndexAsync(id, progress, stop.Token))!.Ready);
+        Assert.True(progress.Estimated);
+        var resumed = await fixture.Documents.BuildSemanticIndexAsync(id, null, token);
+        Assert.True(resumed!.Ready);
+        Assert.Equal(1, resumed.EmbeddedFragments);
+        Assert.Equal(2, fake.EmbeddedFragments);
+    }
+
+    private sealed class CancelAfterFirst(CancellationTokenSource stop) : IProgress<IndexingProgress>
+    {
+        public bool Estimated { get; private set; }
+
+        public void Report(IndexingProgress value)
+        {
+            if (value.ProcessedUnits != 1) return;
+            Estimated = value.EstimatedRemaining.HasValue;
+            stop.Cancel();
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "AC-S4")]
+    public async Task BuildSemanticIndexAsync_CpuRequiresConsent_BuildsOnlyAfterApproval()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = new Embeddings { Backend = AnswerBackend.Cpu };
+        using var fixture = new ApplicationTestLibrary(services => services.AddSingleton<IEmbeddingGenerator>(fake));
+        string path = await fixture.WriteTextAsync("synthetic.txt", "Rotate the valve.", token);
+        var indexed = await fixture.Indexing.IndexAsync(path, new() { BuildSemanticIndex = false }, null, token);
+        Guid id = indexed.Document!.DocumentId;
+        Assert.True((await fixture.Documents.BuildSemanticIndexAsync(id, null, false, token))!.NeedsCpuApproval);
+        Assert.Equal(0, fake.EmbeddedFragments);
+        Assert.Equal(0, fake.Warmups);
+        Assert.True((await fixture.Documents.BuildSemanticIndexAsync(id, null, true, token))!.Ready);
+        Assert.True((await fixture.Documents.BuildSemanticIndexAsync(id, null, false, token))!.Ready);
+        Assert.Equal(1, fake.EmbeddedFragments);
+        Assert.Equal(0, fake.Warmups);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-S4")]
+    public async Task IndexAsync_CancelDuringInference_ImmediatelyReplacesLexicalIndex()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var fake = new Embeddings { Pause = true, DelayCancellation = true, Backend = AnswerBackend.Cpu };
+        using var fixture = new ApplicationTestLibrary(services => services.AddSingleton<IEmbeddingGenerator>(fake));
+        string path = await fixture.WriteTextAsync("replace.md", "# First\n\nInitial sample.", token);
+        var first = await fixture.Indexing.IndexAsync(path, new(), null, stop.Token);
+        await fake.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+        try
+        {
+            await stop.CancelAsync();
+            Assert.Single(Directory.GetFiles(fixture.Paths.IndexesDirectory, ".vectors-*.partial"));
+            await File.WriteAllTextAsync(path, "# Second\n\nReplacement sample.", token);
+            var next = await fixture.Indexing.IndexAsync(path, new(Force: true) { BuildSemanticIndex = false }, null, token);
+            Assert.Equal(IndexingStatus.Indexed, next.Status);
+            Assert.Equal(first.Document!.DocumentId, next.Document!.DocumentId);
+            Assert.False(first.SemanticIndex!.IsCompleted);
+        }
+        finally { fake.Release.TrySetResult(); }
+        Assert.False((await first.SemanticIndex!).Ready);
+        Assert.True((await fixture.Documents.BuildSemanticIndexAsync(first.Document!.DocumentId, null, token))!.Ready);
+        Assert.Empty(Directory.GetFiles(fixture.Paths.IndexesDirectory, ".vectors-*.partial"));
+    }
+
+    [Fact]
+    [Trait("AC", "AC-S7")]
+    public async Task SearchAsync_QuestionWithoutNeighbors_LowersMediumAndPreservesScore()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var fake = new Embeddings { QueryVector = [0, 1] };
+        using var fixture = new ApplicationTestLibrary(services => services.AddSingleton<IEmbeddingGenerator>(fake));
+        string path = await fixture.WriteTextAsync("synthetic.txt", "Check the pressure gauge.", token);
+        var indexed = await fixture.Indexing.IndexAsync(path, new() { BuildSemanticIndex = false }, null, token);
+        Guid id = indexed.Document!.DocumentId;
+        var query = new SearchQuery("Pressure gauge calibration schedule?");
+        var before = Assert.Single((await fixture.Search.SearchAsync(id, query, token)).Response!.Results);
+        Assert.True((await fixture.Documents.BuildSemanticIndexAsync(id, null, token))!.Ready);
+        var after = Assert.Single((await fixture.Search.SearchAsync(id, query, token)).Response!.Results);
+        Assert.Equal(RelevanceTier.Medium, before.RelevanceTier);
+        Assert.Equal(RelevanceTier.Low, after.RelevanceTier);
+        Assert.Equal(before.Score, after.Score);
+        Assert.Null(after.Explanation.SemanticRank);
+        Assert.False(after.SemanticOnly);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_OrphanedSnapshots_RemovesOnlyAppPdfFiles()
+    {
+        using var fixture = new ApplicationTestLibrary();
+        string temp = Directory.CreateDirectory(Path.Combine(fixture.Paths.DataDirectory, "temp")).FullName;
+        string orphan = Path.Combine(temp, $"pdf-{Guid.NewGuid():N}.tmp");
+        string other = Path.Combine(temp, "pdf-unrelated.tmp");
+        File.WriteAllBytes(orphan, []);
+        File.WriteAllBytes(other, []);
+        await fixture.Services.GetRequiredService<SmartFileSearch.Application.IAppInitializer>()
+            .InitializeAsync(TestContext.Current.CancellationToken);
+        Assert.False(File.Exists(orphan));
+        Assert.True(File.Exists(other));
+    }
+
     [Fact]
     [Trait("AC", "AC-S4")]
     public async Task IndexAsync_RepeatedInputsAcrossBatches_EmbedsOnceAndRetainsEveryOrdinal()
@@ -225,10 +360,13 @@ public sealed class HybridSearchTests
             return Task.CompletedTask;
         }
 
+        public bool DelayCancellation { get; init; }
         public bool Pause { get; set; }
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public EmbeddingModelInfo Inspect() => new(Status, ModelId);
+        public float[]? QueryVector { get; init; }
+        public AnswerBackend? Backend { get; init; }
+        public EmbeddingModelInfo Inspect() => new(Status, ModelId, Backend);
 
         public async Task<float[][]?> EmbedFragmentsAsync(string modelId, IReadOnlyList<Fragment> fragments,
             CancellationToken cancellationToken)
@@ -237,7 +375,8 @@ public sealed class HybridSearchTests
             Entered.TrySetResult();
             if (Pause)
             {
-                await Release.Task.WaitAsync(cancellationToken);
+                await Release.Task.WaitAsync(TimeSpan.FromSeconds(30), DelayCancellation ? CancellationToken.None : cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             return fragments.Select(fragment => fragment.SectionPath.Headings.Contains("Beta")
@@ -245,6 +384,6 @@ public sealed class HybridSearchTests
         }
 
         public Task<float[]?> EmbedQueryAsync(string modelId, string query, CancellationToken cancellationToken) =>
-            Task.FromResult<float[]?>(query == "orthogonal" ? [0, 1] : [1, 0]);
+            Task.FromResult<float[]?>(QueryVector ?? (query == "orthogonal" ? [0, 1] : [1, 0]));
     }
 }

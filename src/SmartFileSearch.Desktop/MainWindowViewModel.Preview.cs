@@ -19,10 +19,21 @@ public sealed partial class MainWindowViewModel
     // Closing the window must also drain cancelled native renders, which cannot stop mid-call.
     internal void TrackPreviewWork(Task work)
     {
-        if (work.IsCompletedSuccessfully) return;
-        _previewWork.RemoveWhere(task => task.IsCompletedSuccessfully);
-        _previewWork.Add(work);
+        _previewWork.RemoveWhere(task => task.IsCompleted);
+        var observed = ObservePreviewAsync(work);
+        if (!observed.IsCompleted) _previewWork.Add(observed);
     }
+
+    private static async Task ObservePreviewAsync(Task work)
+    {
+        try { await work.ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        catch (Exception exception)
+        {
+            Trace.TraceWarning("Preview work failed ({0}).", exception.GetType().Name);
+        }
+    }
+
     private Fragment? _steppedFragment;
     private Fragment? _previousFragment;
     private Fragment? _nextFragment;
@@ -121,7 +132,7 @@ public sealed partial class MainWindowViewModel
                 CloseSource();
                 var cancellation = new CancellationTokenSource();
                 _sourceLoading = cancellation;
-                _opening = DocumentPreview.OpenAsync(document, query, result, citation, response, _sourceLoading.Token);
+                _opening = DocumentPreview.OpenAsync(document, query, result, citation, response, DataDirectory, _sourceLoading.Token);
                 preview = await _opening;
             }
             if (version != _previewVersion) return;

@@ -4,6 +4,8 @@ namespace SmartFileSearch.Application.Settings;
 
 public enum AppLanguage { System, Ru, En }
 
+public enum CpuIndexing { Ask, Build, Never }
+
 public enum AnswerLength { Detailed, Brief }
 
 public enum AppTheme { System, Light, Dark }
@@ -17,7 +19,8 @@ public sealed record AppSettings(
     bool HistoryEnabled = true,
     bool AnswersEnabled = true,
     int AnswerMaxThreads = 0,
-    AnswerLength AnswerLength = AnswerLength.Detailed);
+    AnswerLength AnswerLength = AnswerLength.Detailed,
+    CpuIndexing CpuIndexing = CpuIndexing.Ask);
 
 public interface ISettingsStore
 {
