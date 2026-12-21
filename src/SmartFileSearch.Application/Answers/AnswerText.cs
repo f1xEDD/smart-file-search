@@ -7,7 +7,27 @@ namespace SmartFileSearch.Application.Answers;
 
 internal static partial class AnswerText
 {
+    private static readonly string[] ControlTags =
+    [
+        "<tool_call>", "</tool_call>", "<tool_response>", "</tool_response>",
+        "<tts_pad>", "<tts_text_bos>", "<tts_text_eod>", "<tts_text_bos_single>"
+    ];
+
     public static bool HasNoAnswerMarker(string text) => NoAnswerMarker().IsMatch(text);
+
+    public static string LimitWords(string text, int limit)
+    {
+        int words = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (!char.IsWhiteSpace(text[i]) && (i == 0 || char.IsWhiteSpace(text[i - 1])) && ++words > limit)
+            {
+                return text[..i].TrimEnd();
+            }
+        }
+
+        return text;
+    }
 
     public static string WithoutThinking(string text)
     {
@@ -42,6 +62,39 @@ internal static partial class AnswerText
             {
                 depth = Math.Max(0, depth - 1);
                 start = marker + close.Length;
+                continue;
+            }
+
+            if (remainder.StartsWith("<|", StringComparison.Ordinal))
+            {
+                int tokenEnd = remainder.IndexOf("|>", StringComparison.Ordinal);
+                if (tokenEnd < 0)
+                {
+                    break;
+                }
+
+                start = marker + tokenEnd + 2;
+                continue;
+            }
+
+            int skip = 0;
+            foreach (string tag in ControlTags)
+            {
+                if (remainder.StartsWith(tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    skip = tag.Length;
+                    break;
+                }
+
+                if (tag.AsSpan().StartsWith(remainder, StringComparison.OrdinalIgnoreCase))
+                {
+                    return visible.ToString();
+                }
+            }
+
+            if (skip > 0)
+            {
+                start = marker + skip;
                 continue;
             }
 

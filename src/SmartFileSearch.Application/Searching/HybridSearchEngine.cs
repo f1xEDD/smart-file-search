@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Numerics.Tensors;
 using SmartFileSearch.Answers;
 using SmartFileSearch.Core.Fragments;
 using SmartFileSearch.Core.Search;
@@ -10,13 +11,13 @@ using SmartFileSearch.Search.Query;
 namespace SmartFileSearch.Application.Searching;
 
 internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex semantic, IEmbeddingGenerator generator,
-    LuceneDocumentIndex index, IThesaurusProvider thesaurus) : ISearchEngine
+    LuceneDocumentIndex index, IThesaurusProvider thesaurus, LlamaReranker? reranker = null) : ISearchEngine
 {
     private const int Depth = 50;
     private const double RankConstant = 4;
     private const double SemanticWeight = 1;
     private const double KeywordSemanticWeight = 0.002;
-    private const double GenericHitWeight = 0.18;
+    private const double GenericHitWeight = 0.12;
     private const float QuestionSimilarity = 0.33f;
     private const float QuestionMargin = 0.12f;
     private const float KeywordSimilarity = 0.55f;
@@ -50,13 +51,36 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
             return await lexical.SearchAsync(documentId, query, cancellationToken).ConfigureAwait(false);
         }
 
+        var baseline = await lexical.SearchAsync(documentId, query with { MaxResults = Math.Max(Depth, query.MaxResults) },
+            cancellationToken).ConfigureAwait(false);
+        double weight = isQuestion ? SemanticWeight : KeywordSemanticWeight;
         if (isQuestion)
         {
+            // When many partial matches omit the subject, give the remaining original
+            // concepts their own weight in the query vector. Never generate new terms.
+            string? focus = UnmatchedTerms(parsed.Concepts, baseline.Results);
+            if (focus is not null && await generator.EmbedQueryAsync(ready.ModelId, focus, cancellationToken)
+                .ConfigureAwait(false) is { } subject && subject.Length == embedding!.Length)
+            {
+                var combined = new float[subject.Length];
+                TensorPrimitives.MultiplyAdd(embedding, 0.25f, subject, combined);
+                float norm = TensorPrimitives.Norm(combined);
+                if (norm > 0)
+                {
+                    TensorPrimitives.Divide(combined, norm, combined);
+                    var focused = ready.File.Top(combined, Depth, minimum, cancellationToken);
+                    if (focused.Length > 0)
+                    {
+                        neighbors = focused;
+                        // Prefer the subject over an equally ranked partial lexical match.
+                        weight = 1.05;
+                    }
+                }
+            }
+
             neighbors = WithinQuestionMargin(neighbors);
         }
 
-        var baseline = await lexical.SearchAsync(documentId, query with { MaxResults = Math.Max(Depth, query.MaxResults) },
-            cancellationToken).ConfigureAwait(false);
         Fragment[]? fragments;
         try
         {
@@ -75,9 +99,21 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
 
         // Keyword queries retain their lexical order when a match is available. Natural questions
         // give semantic evidence more influence over the ranking.
-        double weight = isQuestion ? SemanticWeight : KeywordSemanticWeight;
-        var fused = Fuse(baseline.Results, fragments, [.. neighbors.Select(neighbor => neighbor.Similarity)], query.MaxResults,
-            weight, query.ReservedSemanticResults, parsed.Concepts.Length);
+        var fused = Fuse(baseline.Results, fragments, [.. neighbors.Select(neighbor => neighbor.Similarity)], int.MaxValue,
+            weight, conceptCount: parsed.Concepts.Length);
+        if (isQuestion && reranker is not null && fused.Length > 1)
+        {
+            var candidates = fused.Take(Depth).ToArray();
+            string[] passages = [.. candidates.Select(hit => string.Join('\n', hit.SectionPath.Headings.Append(hit.Text)))];
+            if (await reranker.ScoreAsync(query.Text, passages, cancellationToken).ConfigureAwait(false) is { } scores)
+            {
+                // Stable ties retain fused order. Only the candidate prefix is reordered.
+                fused = [.. candidates.Select((hit, i) => hit with { Score = scores[i] })
+                    .OrderByDescending(hit => hit.Score), .. fused.Skip(candidates.Length)];
+            }
+        }
+
+        fused = SelectResults(fused, query.MaxResults, query.ReservedSemanticResults);
         return baseline with
         {
             Results = fused, NoRelevantResults = fused.IsEmpty,
@@ -112,7 +148,24 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
         return new(results, results.IsEmpty, new(default, default, default, default, Stopwatch.GetElapsedTime(start)));
     }
 
-    private static bool IsQuestion(string text)
+    internal static string? UnmatchedTerms(ImmutableArray<Concept> concepts, ImmutableArray<SearchResult> results)
+    {
+        if (results.Length < 10)
+        {
+            return null;
+        }
+
+        var matched = results.SelectMany(hit => hit.Explanation.ConceptMatches)
+            .Select(match => match.ConceptIndex).ToHashSet();
+        if (matched.Count < 2 || matched.Count >= concepts.Length)
+        {
+            return null;
+        }
+
+        return string.Join(' ', concepts.Where((_, i) => !matched.Contains(i)).Select(concept => concept.Original));
+    }
+
+    internal static bool IsQuestion(string text)
     {
         var trimmed = text.AsSpan().Trim();
         if (trimmed.EndsWith("?", StringComparison.Ordinal))
@@ -120,9 +173,8 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
             return true;
         }
 
-        int separator = trimmed.IndexOfAny(" \t\r\n");
-        var firstWord = separator < 0 ? trimmed : trimmed[..separator];
-        return firstWord.ToString().ToLowerInvariant() is "how" or "what" or "where" or "when" or "who" or "why" or
+        var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return words.Length >= 3 && words[0].ToLowerInvariant() is "how" or "what" or "where" or "when" or "who" or "why" or
             "which" or "can" or "could" or "should" or "как" or "что" or "где" or "когда" or "кто" or "почему" or
             "чем" or "куда" or "откуда" or "зачем" or "отчего" or "какой" or "какая" or "какие";
     }
@@ -133,17 +185,13 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
     {
         var entries = new List<RankedHit>(lexical.Length + semantic.Count);
         var fragmentToEntry = new Dictionary<int, int>();
-        // A concept matched by nearly every candidate is weak evidence for choosing between them.
-        var common = semanticWeight > KeywordSemanticWeight && lexical.Length >= 10
-            ? lexical.SelectMany(hit => hit.Explanation.ConceptMatches.Select(match => match.ConceptIndex).Distinct())
-                .GroupBy(id => id).Where(group => group.Count() >= 0.8 * lexical.Length).Select(group => group.Key).ToHashSet()
-            : [];
         for (int i = 0; i < lexical.Length; i++)
         {
             var evidence = lexical[i].Explanation with { LexicalRank = i + 1 };
-            bool generic = !evidence.ConceptMatches.IsEmpty && evidence.ConceptMatches.Length < conceptCount &&
-                evidence.ConceptMatches.All(match => common.Contains(match.ConceptIndex));
-            entries.Add(new(lexical[i] with { Explanation = evidence }, 1 / (RankConstant + i + 1), i, generic));
+            bool generic = semanticWeight > KeywordSemanticWeight && !evidence.ConceptMatches.IsEmpty &&
+                evidence.ConceptMatches.Length < conceptCount &&
+                evidence.ConceptMatches.All(match => match.AtIdfFloor);
+            entries.Add(new(lexical[i] with { Explanation = evidence }, (generic ? GenericHitWeight : 1) / (RankConstant + i + 1), i));
             foreach (int ordinal in lexical[i].FragmentIds)
             {
                 fragmentToEntry.TryAdd(ordinal, i);
@@ -177,21 +225,24 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
             entries.Add(new(SemanticResult(fragment, i + 1, similarities[i], score), score, lexical.Length + i));
         }
 
-        // Common wording also raises cosine for distractors. Discount the combined evidence once,
-        // never penalizing complete lexical matches or hits with a distinguishing term.
-        var ordered = entries.Select(hit => hit.Generic ? hit with { Score = hit.Score * GenericHitWeight } : hit)
-            .OrderByDescending(hit => hit.Score).ThenBy(hit => hit.Order).ToArray();
+        var ordered = entries.OrderByDescending(hit => hit.Score).ThenBy(hit => hit.Order)
+            .Select(hit => hit.Result with { Score = hit.Score }).ToImmutableArray();
+        return SelectResults(ordered, limit, reservedSemantic);
+    }
+
+    private static ImmutableArray<SearchResult> SelectResults(ImmutableArray<SearchResult> ordered, int limit, int reservedSemantic)
+    {
         if (reservedSemantic > 0 && ordered.Length > limit)
         {
             int prefix = Math.Max(0, limit - reservedSemantic);
             var remaining = ordered.Skip(prefix).ToArray();
-            var reserved = remaining.Where(hit => hit.Result.Explanation.SemanticRank.HasValue)
-                .OrderBy(hit => hit.Result.Explanation.SemanticRank).Take(reservedSemantic).ToArray();
-            var selected = reserved.Select(hit => hit.Order).ToHashSet();
-            ordered = [.. ordered.Take(prefix), .. reserved, .. remaining.Where(hit => !selected.Contains(hit.Order))];
+            var reserved = remaining.Where(hit => hit.Explanation.SemanticRank.HasValue)
+                .OrderBy(hit => hit.Explanation.SemanticRank).Take(reservedSemantic).ToArray();
+            var selected = reserved.ToHashSet();
+            ordered = [.. ordered.Take(prefix), .. reserved, .. remaining.Where(hit => !selected.Contains(hit))];
         }
 
-        return [.. ordered.Take(limit).Select(hit => hit.Result with { Score = hit.Score })];
+        return ordered.Length <= limit ? ordered : ordered[..limit];
     }
 
     private static SearchResult SemanticResult(Fragment fragment, int rank, float similarity, double score)
@@ -207,8 +258,13 @@ internal sealed class HybridSearchEngine(ISearchEngine lexical, SemanticIndex se
         }
 
         return new SearchResult([fragment.FragmentId], fragment.Text, new TextRange(0, end), [],
-            fragment.Location, fragment.SectionPath, score, RelevanceTier.Medium, explanation) { SemanticOnly = true };
+            fragment.Location, fragment.SectionPath, score, similarity switch
+            {
+                >= 0.65f => RelevanceTier.High,
+                >= 0.45f => RelevanceTier.Medium,
+                _ => RelevanceTier.Low
+            }, explanation) { SemanticOnly = true };
     }
 
-    private sealed record RankedHit(SearchResult Result, double Score, int Order, bool Generic = false);
+    private sealed record RankedHit(SearchResult Result, double Score, int Order);
 }

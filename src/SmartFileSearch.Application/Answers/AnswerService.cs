@@ -32,13 +32,17 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
     }
 
     public IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, CancellationToken cancellationToken) =>
-        AskAsync(documentId, question, sensitivity: null, cancellationToken);
+        StartAsync(documentId, question, null, null, cancellationToken);
 
     public IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, SearchSensitivity sensitivity,
-        CancellationToken cancellationToken) => AskAsync(documentId, question, (SearchSensitivity?)sensitivity, cancellationToken);
+        CancellationToken cancellationToken) => StartAsync(documentId, question, sensitivity, null, cancellationToken);
 
-    private async IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, SearchSensitivity? sensitivity,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, SearchSensitivity sensitivity,
+        AnswerLength length, CancellationToken cancellationToken) =>
+        StartAsync(documentId, question, sensitivity, length, cancellationToken);
+
+    private async IAsyncEnumerable<AnswerUpdate> StartAsync(Guid documentId, string question, SearchSensitivity? sensitivity,
+        AnswerLength? length, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(question);
         cancellationToken.ThrowIfCancellationRequested();
@@ -51,7 +55,7 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
 
         try
         {
-            await foreach (var update in AskCoreAsync(documentId, question.Trim(), sensitivity, request.Token).ConfigureAwait(false))
+            await foreach (var update in AskCoreAsync(documentId, question.Trim(), sensitivity, length, request.Token).ConfigureAwait(false))
             {
                 request.Token.ThrowIfCancellationRequested();
                 yield return update;
@@ -70,7 +74,7 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
     }
 
     private async IAsyncEnumerable<AnswerUpdate> AskCoreAsync(Guid documentId, string question, SearchSensitivity? sensitivity,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        AnswerLength? length, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         long start = clock.GetTimestamp();
         TimeSpan searchTime = TimeSpan.Zero;
@@ -79,6 +83,8 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
         TimeSpan? firstText = null;
         ImmutableArray<AnswerCitation> offered = [];
         var preferences = await settings.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var answerLength = length ?? preferences.AnswerLength;
+        int wordLimit = answerLength == AnswerLength.Brief ? 120 : 300;
         var model = await generator.GetModelInfoAsync(cancellationToken).ConfigureAwait(false);
         if (!preferences.AnswersEnabled)
         {
@@ -121,7 +127,7 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
 
         AnswerPrompt? CreatePrompt(Func<string, int> count)
         {
-            var result = AnswerPromptBuilder.Build(question, sources, count, AnswerPromptBuilder.FragmentBudget, cancellationToken);
+            var result = AnswerPromptBuilder.Build(question, sources, count, AnswerPromptBuilder.FragmentBudget, answerLength, cancellationToken);
             offered = result.Citations;
             return result.Prompt;
         }
@@ -167,7 +173,7 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
             }
 
             raw.Append(updates.Current);
-            string safe = AnswerText.Streaming(AnswerText.WithoutThinking(raw.ToString()), offered);
+            string safe = AnswerText.Streaming(AnswerText.LimitWords(AnswerText.WithoutThinking(raw.ToString()), wordLimit), offered);
             if (safe.Length > displayed)
             {
                 firstText ??= clock.GetElapsedTime(start);
@@ -178,7 +184,7 @@ internal sealed class AnswerService(ISearchService search, IFragmentService frag
 
         generationFinish = clock.GetTimestamp();
         model = await generator.GetModelInfoAsync(cancellationToken).ConfigureAwait(false);
-        string text = AnswerText.WithoutThinking(raw.ToString()).Trim();
+        string text = AnswerText.LimitWords(AnswerText.WithoutThinking(raw.ToString()), wordLimit).Trim();
         var validated = AnswerText.Validate(text, offered);
         if (offered.IsEmpty || text.Length == 0 || AnswerText.HasNoAnswerMarker(text) && validated.Citations.IsEmpty)
         {

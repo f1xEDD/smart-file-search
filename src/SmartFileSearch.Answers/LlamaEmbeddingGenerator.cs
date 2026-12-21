@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Numerics.Tensors;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using LLama;
 using LLama.Exceptions;
@@ -15,9 +14,28 @@ namespace SmartFileSearch.Answers;
 public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<string, string> resolvePath,
     TimeProvider clock) : IEmbeddingGenerator, IDisposable
 {
+    private readonly PooledModel _model = new(options, resolvePath, clock, rank: false);
+
+    public EmbeddingModelInfo Inspect() => _model.Inspect();
+    public Task WarmUpAsync(string modelId, CancellationToken cancellationToken) =>
+        _model.EmbedAsync(modelId, [], query: true, cancellationToken);
+
+    public Task<float[][]?> EmbedFragmentsAsync(string modelId, IReadOnlyList<Fragment> fragments,
+        CancellationToken cancellationToken) => _model.EmbedFragmentsAsync(modelId, fragments, cancellationToken);
+
+    public async Task<float[]?> EmbedQueryAsync(string modelId, string query, CancellationToken cancellationToken) =>
+        (await _model.EmbedAsync(modelId, [query], query: true, cancellationToken).ConfigureAwait(false))?[0];
+
+    public void Dispose() => _model.Dispose();
+}
+
+internal sealed class PooledModel(EmbeddingModelOptions options, Func<string, string> resolvePath,
+    TimeProvider clock, bool rank) : IDisposable
+{
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(1);
     private readonly SemaphoreSlim _inference = new(1, 1);
+    private readonly SemaphoreSlim _builders = new(1, 1);
     private readonly Lock _state = new();
     private LoadedModel? _model;
     private ITimer? _timer;
@@ -40,14 +58,40 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
         }
     }
 
-    public Task<float[][]?> EmbedFragmentsAsync(string modelId, IReadOnlyList<Fragment> fragments,
-        CancellationToken cancellationToken) => EmbedAsync(modelId,
-            [.. fragments.Select(IEmbeddingGenerator.FragmentInput)], query: false, cancellationToken);
+    public async Task<float[][]?> EmbedFragmentsAsync(string modelId, IReadOnlyList<Fragment> fragments,
+        CancellationToken cancellationToken)
+    {
+        var result = new List<float[]>(fragments.Count);
+        // Keep at most one build batch queued. Interactive callers bypass this gate and
+        // enter the inference queue before the next four-fragment slice.
+        await _builders.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            foreach (var slice in fragments.Chunk(4))
+            {
+                var vectors = await EmbedAsync(modelId, [.. slice.Select(IEmbeddingGenerator.FragmentInput)],
+                    query: false, cancellationToken).ConfigureAwait(false);
+                if (vectors is null)
+                {
+                    return null;
+                }
 
-    public async Task<float[]?> EmbedQueryAsync(string modelId, string query, CancellationToken cancellationToken) =>
-        (await EmbedAsync(modelId, [query], query: true, cancellationToken).ConfigureAwait(false))?[0];
+                result.AddRange(vectors);
+            }
 
-    private Task<float[][]?> EmbedAsync(string modelId, string[] inputs, bool query, CancellationToken cancellationToken) =>
+            return [.. result];
+        }
+        finally
+        {
+            _builders.Release();
+        }
+    }
+
+    public Task<float[][]?> EmbedAsync(string modelId, string[] inputs, bool query, CancellationToken cancellationToken) =>
+        RunAsync(modelId, inputs, query, null, cancellationToken);
+
+    public Task<float[][]?> RunAsync(string modelId, string[] inputs, bool query, string? rankQuestion,
+        CancellationToken cancellationToken) =>
         Task.Run(async () =>
         {
             await _inference.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -79,7 +123,8 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
                 {
                     try
                     {
-                        model = await LoadAsync(file, cancellationToken).ConfigureAwait(false);
+                        // The load belongs to the generator, not to the current keystroke.
+                        model = await LoadAsync(file, CancellationToken.None).ConfigureAwait(false);
                         lock (_state)
                         {
                             _model = model;
@@ -94,18 +139,19 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
                             _failedAt = clock.GetTimestamp();
                         }
 
-                        Trace.TraceWarning("Local embedding model could not be loaded ({0}).", exception.GetType().Name);
+                        Trace.TraceWarning("Local pooled model could not be loaded ({0}).", exception.GetType().Name);
                         return null;
                     }
                 }
 
                 try
                 {
-                    return model.Embed(inputs, query, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return model.Embed(inputs, query, rankQuestion, cancellationToken);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    Trace.TraceWarning("Local embedding inference failed ({0}).", exception.GetType().Name);
+                    Trace.TraceWarning("Local pooled inference failed ({0}).", exception.GetType().Name);
                     return null;
                 }
             }
@@ -139,16 +185,16 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
         {
             try
             {
-                return await LoadedModel.OpenAsync(file, cpu, gpu, backend, cancellationToken).ConfigureAwait(false);
+                return await LoadedModel.OpenAsync(rank, file, cpu, gpu, backend, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is LoadWeightsFailedException or RuntimeError or InvalidOperationException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                Trace.TraceWarning("Local embedding GPU initialization failed. Using CPU.");
+                Trace.TraceWarning("Local pooled GPU initialization failed. Using CPU.");
             }
         }
 
-        return await LoadedModel.OpenAsync(file, cpu, null, AnswerBackend.Cpu, cancellationToken).ConfigureAwait(false);
+        return await LoadedModel.OpenAsync(rank, file, cpu, null, AnswerBackend.Cpu, cancellationToken).ConfigureAwait(false);
     }
 
     private (ModelStatus Status, ModelFile? File) ReadModel()
@@ -164,9 +210,7 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
                 return (ModelStatus.Invalid, null);
             }
 
-            long stamp = File.GetLastWriteTimeUtc(stream.SafeFileHandle).Ticks;
-            string identity = FormattableString.Invariant($"{path}\n{stream.Length}\n{stamp}");
-            return (ModelStatus.Ready, new(path, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))));
+            return (ModelStatus.Ready, new(path, ModelIdentity.Read(stream)));
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -226,7 +270,8 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
     private sealed class LoadedModel(string id, LLamaWeights weights, LLamaContext context, AnswerBackend backend)
         : IDisposable
     {
-        private const int TokenCapacity = 2048;
+        private const int TokenCapacity = 1024;
+        private const int BatchCapacity = 2048;
         private const int SequenceCapacity = 4;
         private const string QueryInstruction = "Instruct: Given a question, retrieve a passage that answers the question\nQuery: ";
         private readonly LLamaBatch _batch = new();
@@ -234,7 +279,7 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
         public string Id { get; } = id;
         public AnswerBackend Backend { get; } = backend;
 
-        public static async Task<LoadedModel> OpenAsync(ModelFile file, string cpu, string? gpu, AnswerBackend backend,
+        public static async Task<LoadedModel> OpenAsync(bool rank, ModelFile file, string cpu, string? gpu, AnswerBackend backend,
             CancellationToken cancellationToken)
         {
             var parameters = NativeAnswerModel.BuildParameters(file.Path, cpu, gpu,
@@ -243,14 +288,17 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
             parameters.ContextSize = TokenCapacity * SequenceCapacity;
             parameters.SeqMax = SequenceCapacity;
             parameters.KVUnified = false;
-            parameters.BatchSize = TokenCapacity;
-            parameters.UBatchSize = TokenCapacity;
+            parameters.BatchSize = BatchCapacity;
+            parameters.UBatchSize = BatchCapacity;
             parameters.Embeddings = true;
             var weights = await LLamaWeights.LoadFromFileAsync(parameters, cancellationToken).ConfigureAwait(false);
             try
             {
                 var context = weights.CreateContext(parameters);
-                if (context.NativeHandle.PoolingType is LLamaPoolingType.None or LLamaPoolingType.Unspecified or LLamaPoolingType.Rank)
+                var pooling = context.NativeHandle.PoolingType;
+                if (pooling is LLamaPoolingType.None or LLamaPoolingType.Unspecified ||
+                    (pooling == LLamaPoolingType.Rank) != rank ||
+                    (rank && !weights.Metadata.ContainsKey("tokenizer.chat_template.rerank")))
                 {
                     context.Dispose();
                     throw new InvalidOperationException("The model does not provide pooled embeddings.");
@@ -265,7 +313,25 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
             }
         }
 
-        public float[][] Embed(string[] inputs, bool query, CancellationToken cancellationToken)
+        private LLamaToken[] RankTokens(string question, string document, int limit)
+        {
+            string template = weights.Metadata["tokenizer.chat_template.rerank"];
+            int split = template.IndexOf("{document}", StringComparison.Ordinal);
+            string prefix = template[..split].Replace("{query}", NativeAnswerModel.EscapeControlTokens(question),
+                StringComparison.Ordinal);
+            var head = weights.Tokenize(prefix, true, true, Encoding.UTF8);
+            var body = weights.Tokenize(document, false, false, Encoding.UTF8);
+            var tail = weights.Tokenize(template[(split + "{document}".Length)..], false, true, Encoding.UTF8);
+            int room = limit - head.Length - tail.Length;
+            if (room <= 0)
+            {
+                throw new AnswerInputException();
+            }
+
+            return [.. head, .. body.AsSpan(0, Math.Min(body.Length, room)), .. tail];
+        }
+
+        public float[][] Embed(string[] inputs, bool query, string? rankQuestion, CancellationToken cancellationToken)
         {
             var outputs = new float[inputs.Length][];
             int maxTokens = Math.Min(TokenCapacity, (int)weights.ContextSize);
@@ -279,9 +345,10 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
                 foreach (string input in inputs)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var tokens = weights.Tokenize(query && _queryInstruction ? QueryInstruction + input : input,
+                    var tokens = rankQuestion is not null ? RankTokens(rankQuestion, input, maxTokens) :
+                        weights.Tokenize(query && _queryInstruction ? QueryInstruction + input : input,
                         true, false, Encoding.UTF8);
-                    if (sequences == SequenceCapacity || _batch.TokenCount + Math.Min(maxTokens, tokens.Length) > TokenCapacity)
+                    if (sequences == SequenceCapacity || _batch.TokenCount + Math.Min(maxTokens, tokens.Length) > BatchCapacity)
                     {
                         Flush();
                     }
@@ -323,7 +390,19 @@ public sealed class LlamaEmbeddingGenerator(EmbeddingModelOptions options, Func<
 
                 for (int sequence = 0; sequence < sequences; sequence++)
                 {
-                    float[] vector = context.NativeHandle.GetEmbeddingsSeq((LLamaSeqId)sequence).ToArray();
+                    var pooled = context.NativeHandle.GetEmbeddingsSeq((LLamaSeqId)sequence);
+                    if (rankQuestion is not null)
+                    {
+                        if (pooled.IsEmpty || !float.IsFinite(pooled[0]))
+                        {
+                            throw new InvalidOperationException("Invalid rank score.");
+                        }
+
+                        outputs[submitted++] = [pooled[0]];
+                        continue;
+                    }
+
+                    float[] vector = pooled.ToArray();
                     float norm = TensorPrimitives.Norm(vector);
                     if (norm <= 0 || !float.IsFinite(norm))
                     {

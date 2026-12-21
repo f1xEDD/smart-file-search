@@ -63,4 +63,7 @@ public sealed record IndexingOutcome(IndexingStatus Status, DocumentRecord? Docu
     }
 }
 
-public sealed record SemanticIndexOutcome(bool Ready, TimeSpan BuildTime, long StoredVectorBytes, long InMemoryVectorBytes);
+public sealed record SemanticIndexOutcome(bool Ready, TimeSpan BuildTime, long StoredVectorBytes, long InMemoryVectorBytes)
+{
+    public int EmbeddedFragments { get; init; }
+}

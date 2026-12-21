@@ -40,7 +40,9 @@ public sealed record SmartFileSearchOptions
     public long AnswerModelMinimumBytes { get; init; } = 1L << 30;
     public long AnswerModelMaximumBytes { get; init; } = 8L << 30;
     public string? EmbeddingModelPath { get; init; }
+    public string? RerankModelPath { get; init; }
     public bool EmbeddingCpuOnly { get; init; }
+    public bool RepairVectors { get; init; } = true;
     public bool EnableSemanticSearch { get; init; } = true;
 }
 
@@ -72,11 +74,17 @@ public static class SmartFileSearchServices
         services.AddSingleton<IEmbeddingGenerator>(_ => new LlamaEmbeddingGenerator(
             new EmbeddingModelOptions(options.EmbeddingModelPath ?? Path.Combine(AppContext.BaseDirectory, "models",
                 EmbeddingModelOptions.DefaultFileName), options.EmbeddingCpuOnly), LocalPath.Resolve, TimeProvider.System));
+        if (options.RerankModelPath is { } rerankPath)
+        {
+            services.AddSingleton(_ => new LlamaReranker(new(rerankPath, options.EmbeddingCpuOnly),
+                LocalPath.Resolve, TimeProvider.System));
+        }
+
         services.AddSingleton<SemanticIndex>();
         services.AddSingleton<ISearchEngine>(provider => options.EnableSemanticSearch
             ? new HybridSearchEngine(provider.GetRequiredService<SearchEngine>(), provider.GetRequiredService<SemanticIndex>(),
                 provider.GetRequiredService<IEmbeddingGenerator>(), provider.GetRequiredService<LuceneDocumentIndex>(),
-                provider.GetRequiredService<IThesaurusProvider>())
+                provider.GetRequiredService<IThesaurusProvider>(), provider.GetService<LlamaReranker>())
             : provider.GetRequiredService<SearchEngine>());
         services.AddSingleton<DocumentLibrary>();
         services.AddSingleton<IDocumentLibrary>(provider => provider.GetRequiredService<DocumentLibrary>());

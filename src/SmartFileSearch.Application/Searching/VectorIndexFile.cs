@@ -48,12 +48,9 @@ internal sealed class VectorIndexFile(int dimension, int count)
         {
             cancellationToken.ThrowIfCancellationRequested();
             int offset = ordinal * dimension;
-            for (int i = 0; i < dimension; i++)
-            {
-                vector[i] = (float)_vectors[offset + i];
-            }
-
-            float similarity = TensorPrimitives.CosineSimilarity(query, vector);
+            TensorPrimitives.ConvertToSingle(_vectors.AsSpan(offset, dimension), vector);
+            // Both inputs are L2-normalized by the generator before half-precision storage.
+            float similarity = Math.Clamp(TensorPrimitives.Dot(query, vector), -1f, 1f);
             if (similarity >= minimum)
             {
                 var priority = (similarity, -ordinal);

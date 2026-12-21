@@ -119,7 +119,11 @@ public static class EvaluationPdf
     internal const int DefaultPages = 1500;
     internal const int DefaultSeed = 9327;
 
-    internal static async Task GenerateLargeAsync(string path, int pages, int seed, string fontPath, CancellationToken cancellationToken)
+    internal static Task GenerateLargeAsync(string path, int pages, int seed, string fontPath,
+        CancellationToken cancellationToken) => GenerateLargeAsync(path, pages, seed, fontPath, false, cancellationToken);
+
+    internal static async Task GenerateLargeAsync(string path, int pages, int seed, string fontPath, bool uniquePages,
+        CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pages);
         await using var stream = File.Open(path, FileMode.Create, FileAccess.ReadWrite);
@@ -142,7 +146,9 @@ public static class EvaluationPdf
                 {
                     int template = (int)((unchecked((uint)seed) + (uint)number + (uint)line) % Statements.Length);
                     int code = 4100 + (number + line) % 10;
-                    entry = FormattableString.Invariant($"SON-{code}: {Statements[template]}");
+                    entry = uniquePages && line == 5
+                        ? FormattableString.Invariant($"Log {number:D4}. SON-{code}: {Statements[template]}")
+                        : FormattableString.Invariant($"SON-{code}: {Statements[template]}");
                 }
 
                 AddText(page, font, entry, 38, 726 - 20.5 * line, 8);
@@ -234,6 +240,6 @@ public static class EvaluationPdf
         }
     }
 
-    private sealed record GeneratedPdfSettings(int Pages, int Seed);
+    internal sealed record GeneratedPdfSettings(int Pages, int Seed);
 }
 

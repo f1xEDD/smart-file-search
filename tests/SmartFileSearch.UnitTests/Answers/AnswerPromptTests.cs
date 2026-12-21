@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using SmartFileSearch.Application.Answers;
+using SmartFileSearch.Application.Settings;
 using SmartFileSearch.Core.Extraction;
 using SmartFileSearch.Core.Search;
 using Xunit;
@@ -76,6 +77,20 @@ public sealed class AnswerPromptTests
         Assert.InRange(excerpts.Length, 1, 6000);
         Assert.Equal(Enumerable.Range(1, 10), built.Citations.Select(citation => citation.Number));
         Assert.Equal(10, excerpts.Split(evidence, StringSplitOptions.None).Length - 1);
+    }
+
+    [Theory]
+    [InlineData(AnswerLength.Brief, "120 слов", 400)]
+    [InlineData(AnswerLength.Detailed, "300 слов", 1000)]
+    public void Build_MaximumQuestion_RetainsSourcesWithinWindow(AnswerLength length, string words, int maxTokens)
+    {
+        var source = Hit(new string('я', 1800));
+        var built = AnswerPromptBuilder.Build(new string('а', 2200), Enumerable.Repeat(source, 10).ToArray(),
+            text => text.Length, AnswerPromptBuilder.FragmentBudget, length, TestContext.Current.CancellationToken);
+        Assert.Equal(10, built.Citations.Length);
+        Assert.Equal(maxTokens, built.Prompt!.MaxTokens);
+        Assert.Contains(words, built.Prompt.System, StringComparison.Ordinal);
+        Assert.True(built.Prompt.User.Length + built.Prompt.System.Length + built.Prompt.MaxTokens < 8192);
     }
 
     [Fact]

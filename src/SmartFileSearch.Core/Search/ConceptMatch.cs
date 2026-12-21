@@ -15,4 +15,8 @@ public sealed record ConceptMatch(
 {
     /// <summary>Whether the explained match comes from the heading rather than the fragment body.</summary>
     public bool InHeading { get; init; }
+
+    /// <summary>Whether the index-derived smart IDF was at the floor for this concept.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool AtIdfFloor { get; init; }
 }

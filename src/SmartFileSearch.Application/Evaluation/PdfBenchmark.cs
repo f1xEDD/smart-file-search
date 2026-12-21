@@ -14,7 +14,7 @@ public sealed record BenchmarkReport(int? PageCount, int FragmentCount, int Quer
     public SemanticBenchmark? Semantic { get; init; }
 }
 
-public sealed record SemanticBenchmark(string Backend, double BuildMs, long DiskBytes, long MemoryBytes);
+public sealed record SemanticBenchmark(string Backend, double BuildMs, long DiskBytes, long MemoryBytes, int EmbeddedFragments);
 
 public static class PdfBenchmark
 {
@@ -45,12 +45,18 @@ public static class PdfBenchmark
             if (path is null)
             {
                 await EvaluationPdf.GenerateLargeAsync(pdf, EvaluationPdf.DefaultPages, EvaluationPdf.DefaultSeed, fontPath,
-                    cancellationToken).ConfigureAwait(false);
+                    embeddingModel is not null, cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                await EvaluationPdf.GenerateFromSourceAsync(path, CorpusLayout.Plain, pdf, fontPath, cancellationToken)
-                    .ConfigureAwait(false);
+                var recipe = await EvaluationFiles.ReadAsync<EvaluationPdf.GeneratedPdfSettings>(path, cancellationToken).ConfigureAwait(false);
+                if (recipe.Pages <= 0)
+                {
+                    throw new EvaluationDataException("Page count must be positive.");
+                }
+
+                await EvaluationPdf.GenerateLargeAsync(pdf, recipe.Pages, recipe.Seed, fontPath, embeddingModel is not null,
+                    cancellationToken).ConfigureAwait(false);
             }
             path = pdf;
         }
@@ -67,7 +73,7 @@ public static class PdfBenchmark
             var vectors = await CorpusEvaluation.RequireVectorsAsync(outcome, build.Document, cancellationToken).ConfigureAwait(false);
             semantic = new(library.EmbeddingGenerator.Inspect().Backend?.ToString() ??
                 throw new EvaluationDataException("The embedding backend is unavailable."),
-                vectors.BuildTime.TotalMilliseconds, vectors.StoredVectorBytes, vectors.InMemoryVectorBytes);
+                vectors.BuildTime.TotalMilliseconds, vectors.StoredVectorBytes, vectors.InMemoryVectorBytes, vectors.EmbeddedFragments);
             using var process = Process.GetCurrentProcess();
             peakWorkingSet = Math.Max(peakWorkingSet, process.PeakWorkingSet64);
         }

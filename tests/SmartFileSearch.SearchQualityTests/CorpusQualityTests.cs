@@ -33,7 +33,7 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
         Assert.True(hard.Length >= 8);
         Assert.Equal(queries.Length, ordinary.Length + hard.Length);
         Assert.Equal([8, 8], ordinary.GroupBy(query => query.GetProperty("doc").GetString()).Select(group => group.Count()));
-        Assert.Equal([4, 4], hard.GroupBy(query => query.GetProperty("doc").GetString()).Select(group => group.Count()));
+        Assert.Equal([4, 4, 4, 4], hard.GroupBy(query => query.GetProperty("doc").GetString()).Select(group => group.Count()));
         var sectionsByDocument = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var source in fixture.GetProperty("documents").EnumerateArray())
         {
@@ -42,7 +42,7 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
             sectionsByDocument.Add(source.GetProperty("id").GetString()!, Regex.Split(text, @"(?m)^# "));
         }
 
-        var stopwords = new HashSet<string>(["a", "the", "for", "i", "do", "to", "in", "с", "в", "и", "у"]);
+        var stopwords = new HashSet<string>(["a", "an", "the", "for", "i", "do", "to", "in", "с", "в", "и", "у"]);
         foreach (var query in queries)
         {
             string anchor = Assert.Single(query.GetProperty("judgments").EnumerateArray())
@@ -50,7 +50,17 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
             string[] sections = sectionsByDocument[query.GetProperty("doc").GetString()!];
             string target = Assert.Single(sections, section => section.Contains(anchor, StringComparison.Ordinal));
             var queryWords = Words(query.GetProperty("text").GetString()!);
-            Assert.Empty(queryWords.Intersect(Words(target)));
+            var overlap = queryWords.Intersect(Words(target));
+            if (query.GetProperty("doc").GetString()!.StartsWith("mixed-", StringComparison.Ordinal))
+            {
+                string common = Assert.Single(overlap);
+                Assert.InRange(sections.Count(section => Words(section).Contains(common)), 19, 21);
+                Assert.InRange(sections.Count(section => Words(section).Any(word => word is "card" or "карточку")), 15, 21);
+            }
+            else
+            {
+                Assert.Empty(overlap);
+            }
         }
 
         string directory = Directory.CreateTempSubdirectory("sfs-distractors-").FullName;
@@ -67,7 +77,10 @@ public sealed class CorpusQualityTests(ITestOutputHelper output)
                         new(query.GetProperty("text").GetString()!), token);
                     Assert.True(lexical.Results.Length >= 10, query.GetProperty("id").GetString());
                     var anchor = query.GetProperty("judgments")[0].GetProperty("anchor").GetString()!;
-                    Assert.DoesNotContain(lexical.Results, hit => hit.Text.Contains(anchor, StringComparison.Ordinal));
+                    if (!group.Key!.StartsWith("mixed-", StringComparison.Ordinal))
+                    {
+                        Assert.DoesNotContain(lexical.Results, hit => hit.Text.Contains(anchor, StringComparison.Ordinal));
+                    }
                 }
             }
         }

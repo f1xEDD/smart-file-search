@@ -4,6 +4,8 @@ namespace SmartFileSearch.Application.Settings;
 
 public enum AppLanguage { System, Ru, En }
 
+public enum AnswerLength { Detailed, Brief }
+
 public enum AppTheme { System, Light, Dark }
 
 public sealed record AppSettings(
@@ -14,7 +16,8 @@ public sealed record AppSettings(
     int MaxResults = 20,
     bool HistoryEnabled = true,
     bool AnswersEnabled = true,
-    int AnswerMaxThreads = 0);
+    int AnswerMaxThreads = 0,
+    AnswerLength AnswerLength = AnswerLength.Detailed);
 
 public interface ISettingsStore
 {

@@ -128,6 +128,31 @@ public sealed class DocumentLibrary(
         }
 
         var records = await registry.ListAsync(cancellationToken).ConfigureAwait(false);
+        if (Directory.Exists(indexes.IndexesDirectory))
+        {
+            // Only our two-GUID temporary names. A grace period protects other publishers.
+            foreach (string path in Directory.EnumerateFiles(indexes.IndexesDirectory, ".vectors-*.tmp"))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var parts = Path.GetFileNameWithoutExtension(path).Split('-');
+                if (parts.Length == 3 && Guid.TryParseExact(parts[1], "N", out _) &&
+                    Guid.TryParseExact(parts[2], "N", out _))
+                {
+                    try
+                    {
+                        if (File.GetLastWriteTimeUtc(path) < DateTime.UtcNow.AddHours(-1))
+                        {
+                            File.Delete(path);
+                        }
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        System.Diagnostics.Trace.TraceWarning("Stale vector cleanup failed ({0}).", exception.GetType().Name);
+                    }
+                }
+            }
+        }
+
         var stagedIds = Directory.Exists(indexes.IndexesDirectory)
             ? Directory.EnumerateDirectories(indexes.IndexesDirectory, "*.building")
                 .Select(path => Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "D", out Guid id) ? (Guid?)id : null)

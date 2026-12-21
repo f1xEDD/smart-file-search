@@ -13,7 +13,6 @@ namespace SmartFileSearch.Answers;
 internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext context, AnswerBackend backend) : ILoadedAnswerModel
 {
     private const int ContextTokens = 8192;
-    private const int AnswerTokens = 400;
     private const int BatchTokens = 1024;
     private const uint Seed = 42;
     private static readonly object ConfigurationGate = new();
@@ -92,7 +91,7 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
             text = CompleteEmptyThinkingBlock(text);
         }
         var tokens = weights.Tokenize(text, true, true, LLamaTemplate.Encoding);
-        if (tokens.Length > ContextTokens - AnswerTokens - 1)
+        if (tokens.Length > ContextTokens - prompt.MaxTokens - 1)
         {
             throw new AnswerInputException();
         }
@@ -120,7 +119,7 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
                 Decode(context, batch, cancellationToken);
             }
 
-            for (int generated = 0; generated < AnswerTokens; generated++)
+            for (int generated = 0; generated < prompt.MaxTokens; generated++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var token = sampler.Sample(context.NativeHandle, batch.TokenCount - 1);
@@ -131,7 +130,7 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
 
                 decoder.Add(token);
                 yield return decoder.Read();
-                if (generated + 1 < AnswerTokens)
+                if (generated + 1 < prompt.MaxTokens)
                 {
                     batch.Clear();
                     batch.Add(token, tokens.Length + generated, LLamaSeqId.Zero, true);
@@ -157,7 +156,14 @@ internal sealed class NativeAnswerModel(LLamaWeights weights, LLamaContext conte
         }
     }
 
-    internal static string EscapeControlTokens(string text) => text.Replace("<|", "< |", StringComparison.Ordinal);
+    internal static string EscapeControlTokens(string text) => text.Replace("<|", "< |", StringComparison.Ordinal)
+        .Replace("<think>", "< think>", StringComparison.OrdinalIgnoreCase)
+        .Replace("</think>", "< /think>", StringComparison.OrdinalIgnoreCase)
+        .Replace("<tool_call>", "< tool_call>", StringComparison.OrdinalIgnoreCase)
+        .Replace("</tool_call>", "< /tool_call>", StringComparison.OrdinalIgnoreCase)
+        .Replace("<tool_response>", "< tool_response>", StringComparison.OrdinalIgnoreCase)
+        .Replace("</tool_response>", "< /tool_response>", StringComparison.OrdinalIgnoreCase)
+        .Replace("<tts_", "< tts_", StringComparison.OrdinalIgnoreCase);
 
     internal static string CompleteEmptyThinkingBlock(string prompt)
     {

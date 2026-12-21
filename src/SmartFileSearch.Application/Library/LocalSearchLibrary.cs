@@ -22,13 +22,15 @@ public sealed class LocalSearchLibrary : IDisposable
 
     internal LocalSearchLibrary(string? dataDirectory, IIndexVolumeSpace? indexVolumeSpace,
         string? answerModelPath = null, bool answerCpuOnly = false, string? embeddingModelPath = null,
-        bool embeddingCpuOnly = false, bool enableSemanticSearch = true)
+        bool embeddingCpuOnly = false, bool enableSemanticSearch = true, string? rerankModelPath = null, bool repairVectors = true)
     {
         var services = new ServiceCollection().AddSmartFileSearch(new SmartFileSearchOptions(dataDirectory)
         {
             AnswerModelPath = answerModelPath,
             AnswerCpuOnly = answerCpuOnly,
             EmbeddingModelPath = embeddingModelPath,
+            RerankModelPath = rerankModelPath,
+            RepairVectors = repairVectors,
             EmbeddingCpuOnly = embeddingCpuOnly,
             EnableSemanticSearch = enableSemanticSearch
         });

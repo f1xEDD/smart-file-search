@@ -4,6 +4,7 @@ using System.Text.Json;
 using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Evaluation;
 using SmartFileSearch.Application.Library;
+using SmartFileSearch.Application.Settings;
 using SmartFileSearch.Core.Answers;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
@@ -36,6 +37,12 @@ public static class SfsCli
             Description = "Path to a local GGUF embedding model. Opts evaluation into hybrid retrieval."
         };
         root.Options.Add(embeddingModel);
+        var rerankModel = new Option<string?>("--rerank-model")
+        {
+            Recursive = true,
+            Description = "Optional local rank-pooling GGUF for Smart questions. Missing models retain fusion order."
+        };
+        root.Options.Add(rerankModel);
         var verbose = new Option<bool>("--verbose") { Recursive = true, Description = "Include exception type and stack frames on errors." };
         root.Options.Add(verbose);
         string? sourcePath = null;
@@ -122,14 +129,15 @@ public static class SfsCli
             else
             {
                 var indexed = await library.Indexing.IndexAsync(sourcePath!,
-                    new IndexingRequest { RawProgress = new CliProgress(error), BuildSemanticIndex = !parse.GetValue(exact) }, null, token)
+                    new IndexingRequest { RawProgress = new CliProgress(error), BuildSemanticIndex = !parse.GetValue(exact) &&
+                        (cosineOnly || parse.GetValue(explain) || parse.GetValue(embeddingModel) is not null) }, null, token)
                     .ConfigureAwait(false);
                 document = indexed.ToResult().Document;
                 if (cosineOnly)
                 {
                     await CorpusEvaluation.RequireVectorsAsync(indexed, document, token).ConfigureAwait(false);
                 }
-                else if (indexed.SemanticIndex is { } build && (parse.GetValue(explain) || parse.GetValue(embeddingModel) is not null))
+                else if (indexed.SemanticIndex is { } build)
                 {
                     await build.WaitAsync(token).ConfigureAwait(false);
                 }
@@ -242,7 +250,7 @@ public static class SfsCli
             EvaluationBaseline? previous = baselinePath is null ? null :
                 await EvaluationFiles.ReadAsync<EvaluationBaseline>(baselinePath, token).ConfigureAwait(false);
             EvaluationReport report = await CorpusEvaluation.EvaluateAsync(parse.GetValue(corpus)!,
-                FixtureFont, model, parse.GetValue(embeddingBackend) == "cpu", new LineProgress(error), token).ConfigureAwait(false);
+                FixtureFont, model, parse.GetValue(embeddingBackend) == "cpu", parse.GetValue(rerankModel), new LineProgress(error), token).ConfigureAwait(false);
             if (hybridBaseline is not null)
             {
                 await File.WriteAllTextAsync(DocumentLibrary.ResolveSourcePath(hybridBaseline), Serialize(report.ToBaseline()) + "\n",
@@ -256,6 +264,9 @@ public static class SfsCli
             return 0;
         });
 
+        var answerLength = new Option<string?>("--answer-length") { Recursive = true, Description = "Answer length (brief or detailed)." };
+        answerLength.AcceptOnlyFromAmong("brief", "detailed");
+        root.Options.Add(answerLength);
         var askFile = new Argument<string>("file");
         var question = new Argument<string>("question");
         var answerModel = new Option<string?>("--model") { Description = "Path to a local GGUF model." };
@@ -272,15 +283,19 @@ public static class SfsCli
             sourcePath = RequireFile(parse.GetValue(askFile)!);
             using var library = await OpenLibraryAsync(parse, token, parse.GetValue(answerModel)).ConfigureAwait(false);
             var indexed = await library.Indexing.IndexAsync(sourcePath,
-                new IndexingRequest { RawProgress = new CliProgress(error) }, null, token).ConfigureAwait(false);
+                new IndexingRequest { RawProgress = new CliProgress(error), BuildSemanticIndex = parse.GetValue(embeddingModel) is not null }, null, token).ConfigureAwait(false);
             if (parse.GetValue(embeddingModel) is not null)
             {
                 await CorpusEvaluation.RequireVectorsAsync(indexed, indexed.ToResult().Document, token).ConfigureAwait(false);
             }
             bool json = parse.GetValue(askJson);
             AnswerResult? result = null;
-            await foreach (var update in library.Answers.AskAsync(indexed.ToResult().Document.DocumentId, text, token)
-                .ConfigureAwait(false))
+            Guid id = indexed.ToResult().Document.DocumentId;
+            var updates = parse.GetValue(answerLength) is { } length
+                ? library.Answers.AskAsync(id, text, SearchSensitivity.Medium,
+                    length == "brief" ? AnswerLength.Brief : AnswerLength.Detailed, token)
+                : library.Answers.AskAsync(id, text, token);
+            await foreach (var update in updates.ConfigureAwait(false))
             {
                 if (update.Result is { } final)
                 {
@@ -350,7 +365,8 @@ public static class SfsCli
                     "cpu" => AnswerBackend.Cpu,
                     "vulkan" => AnswerBackend.Vulkan,
                     _ => null
-                }, new LineProgress(error), token).ConfigureAwait(false);
+                }, parse.GetValue(answerLength) == "brief" ? AnswerLength.Brief : AnswerLength.Detailed,
+                new LineProgress(error), token).ConfigureAwait(false);
             await output.WriteAsync(Serialize(report) + "\n").ConfigureAwait(false);
             return 0;
         });
@@ -465,7 +481,7 @@ public static class SfsCli
             try
             {
                 library = new LocalSearchLibrary(parse.GetValue(dataDir), indexVolumeSpace, modelPath,
-                    embeddingModelPath: ResolveEmbeddingModel(parse));
+                    embeddingModelPath: ResolveEmbeddingModel(parse), rerankModelPath: parse.GetValue(rerankModel), repairVectors: false);
             }
             catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
             {

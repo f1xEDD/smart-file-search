@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text.Json.Serialization;
 using SmartFileSearch.Application.Answers;
 using SmartFileSearch.Application.Library;
+using SmartFileSearch.Application.Settings;
+using SmartFileSearch.Core.Search;
 using SmartFileSearch.Core.Answers;
 using SmartFileSearch.Search.Evaluation;
 
@@ -25,7 +27,7 @@ internal sealed record AnswerEvaluationReport(int SchemaVersion, long PeakWorkin
 internal static class AnswerEvaluation
 {
     public static async Task<AnswerEvaluationReport> RunAsync(string input, string modelPath, string fontPath,
-        string? embeddingModel, string? comparisonModel, AnswerBackend? selectedBackend, IProgress<string>? progress,
+        string? embeddingModel, string? comparisonModel, AnswerBackend? selectedBackend, AnswerLength length, IProgress<string>? progress,
         CancellationToken cancellationToken)
     {
         var set = await EvaluationFiles.ReadAsync<AnswerEvaluationSet>(input, cancellationToken).ConfigureAwait(false);
@@ -119,7 +121,7 @@ internal static class AnswerEvaluation
                 cancellationToken.ThrowIfCancellationRequested();
                 progress?.Report(FormattableString.Invariant($"Answer evaluation {cases.Count + 1}/{set.Cases.Length}"));
                 AnswerResult? answer = null;
-                await foreach (var update in library.Answers.AskAsync(indexed[item.Document], item.Question, cancellationToken)
+                await foreach (var update in library.Answers.AskAsync(indexed[item.Document], item.Question, SearchSensitivity.Medium, length, cancellationToken)
                     .ConfigureAwait(false))
                 {
                     answer = update.Result ?? answer;

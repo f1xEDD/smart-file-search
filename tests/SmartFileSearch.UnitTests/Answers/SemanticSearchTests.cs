@@ -12,6 +12,91 @@ public sealed class SemanticSearchTests
 {
     private static readonly int[] SemanticOrdinals = [1, 18, 19, 20, 21, 22];
 
+    [Theory]
+    [InlineData("как", false)]
+    [InlineData("how to", false)]
+    [InlineData("how   to\tsearch", true)]
+    [InlineData("как настроить поиск", true)]
+    [InlineData("keyword search", false)]
+    [InlineData("valve? ", true)]
+    public void IsQuestion_WordCountOrPunctuation_DistinguishesKeywords(string text, bool expected) =>
+        Assert.Equal(expected, HybridSearchEngine.IsQuestion(text));
+
+    [Fact]
+    [Trait("AC", "AC-S1")]
+    public void Fuse_CommonConceptOnly_ReducesOnlyLexicalPartAndKeepsCompleteMatches()
+    {
+        var common = Lexical(0);
+        var complete = Lexical(1) with
+        {
+            Explanation = common.Explanation with
+            {
+                ConceptMatches = [common.Explanation.ConceptMatches[0],
+                    new(1, "other", "other", MatchKind.Exact, 1) { AtIdfFloor = true }]
+            }
+        };
+        var rare = Lexical(2) with
+        {
+            Explanation = common.Explanation with
+            {
+                ConceptMatches = [common.Explanation.ConceptMatches[0] with { AtIdfFloor = false }]
+            }
+        };
+        var hits = HybridSearchEngine.Fuse([common, complete, rare], [NewFragment(0, "target")],
+            [0.8f], 3, conceptCount: 2);
+        Assert.Equal(0, Assert.Single(hits[0].FragmentIds));
+        Assert.Equal(1d / 5 + 0.12 / 5, hits[0].Score, 12);
+        Assert.Equal(1d / 6, hits[1].Score, 12);
+        Assert.Equal(1d / 7, hits[2].Score, 12);
+    }
+
+    [Fact]
+    public void UnmatchedTerms_RepeatedPartialMatches_KeepsOnlyMissingOriginalConceptsInOrder()
+    {
+        ImmutableArray<Concept> concepts = [new("register", ConceptKind.Term, false, []),
+            new("incident", ConceptKind.Term, false, []), new("missing", ConceptKind.Term, false, []),
+            new("parcel", ConceptKind.Term, false, [])];
+        var first = Lexical(0);
+        var second = Lexical(1) with
+        {
+            Explanation = first.Explanation with { ConceptMatches = [first.Explanation.ConceptMatches[0] with { ConceptIndex = 1 }] }
+        };
+        ImmutableArray<SearchResult> partial = [.. Enumerable.Repeat(first, 9), second];
+        Assert.Equal("missing parcel", HybridSearchEngine.UnmatchedTerms(concepts, partial));
+        Assert.Null(HybridSearchEngine.UnmatchedTerms(concepts, partial[1..]));
+        Assert.Null(HybridSearchEngine.UnmatchedTerms(concepts[..2], partial));
+    }
+
+    [Fact]
+    public void Fuse_SemanticOnly_AssignsTiersBySimilarity()
+    {
+        var hits = HybridSearchEngine.Fuse([], [NewFragment(0, "a"), NewFragment(1, "b"), NewFragment(2, "c")],
+            [.65f, .45f, .44f], 3, conceptCount: 1);
+        Assert.Equal([RelevanceTier.High, RelevanceTier.Medium, RelevanceTier.Low], hits.Select(hit => hit.RelevanceTier));
+    }
+
+    [Fact]
+    public async Task Inspect_MovedModelPreservesIdentity_MetadataChangeInvalidatesIt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var a = new VectorDirectory();
+        using var b = new VectorDirectory();
+        byte[] bytes = new byte[128];
+        "GGUF"u8.CopyTo(bytes);
+        bytes[4] = 3;
+        await File.WriteAllBytesAsync(a.Path, bytes, token);
+        File.Copy(a.Path, b.Path);
+        using var first = new LlamaEmbeddingGenerator(new(a.Path), Path.GetFullPath, TimeProvider.System);
+        using var second = new LlamaEmbeddingGenerator(new(b.Path), Path.GetFullPath, TimeProvider.System);
+        string id = Assert.IsType<string>(first.Inspect().ModelId);
+        Assert.Equal(id, second.Inspect().ModelId);
+        var stamp = File.GetLastWriteTimeUtc(b.Path);
+        bytes[100]++;
+        await File.WriteAllBytesAsync(b.Path, bytes, token);
+        File.SetLastWriteTimeUtc(b.Path, stamp);
+        Assert.NotEqual(id, second.Inspect().ModelId);
+    }
+
     [Fact]
     public void BuildParameters_Vulkan_DisablesSlowFlashKernelAndUsesFullBatch()
     {
@@ -31,7 +116,7 @@ public sealed class SemanticSearchTests
         var lexical = Enumerable.Range(0, 20).Select(Lexical).ToImmutableArray();
         var neighbors = new[] { NewFragment(20, "target") }
             .Concat(Enumerable.Range(0, 20).Select(i => NewFragment(i, "generic"))).ToArray();
-        var fused = HybridSearchEngine.Fuse(lexical, neighbors, Enumerable.Repeat(0.41f, 21).ToArray(), 10);
+        var fused = HybridSearchEngine.Fuse(lexical, neighbors, Enumerable.Repeat(0.41f, 21).ToArray(), 10, conceptCount: 3);
         Assert.Equal(20, Assert.Single(fused[0].FragmentIds));
         Assert.True(fused[0].SemanticOnly);
         Assert.Null(fused[0].Explanation.LexicalRank);
@@ -46,7 +131,7 @@ public sealed class SemanticSearchTests
         var lexical = Enumerable.Range(0, 20).Select(Lexical).ToImmutableArray();
         var neighbors = SemanticOrdinals.Select(i => NewFragment(i, "candidate")).ToArray();
         var fused = HybridSearchEngine.Fuse(lexical, neighbors, [1, .9f, .8f, .7f, .6f, .5f], 10,
-            semanticWeight: 0.002, reservedSemantic: 4);
+            semanticWeight: 0.002, reservedSemantic: 4, conceptCount: 2);
         Assert.Equal([0, 1, 2, 3, 4, 5, 18, 19, 20, 21], fused.Select(hit => Assert.Single(hit.FragmentIds)));
     }
 
@@ -62,7 +147,7 @@ public sealed class SemanticSearchTests
 
     private static SearchResult Lexical(int ordinal) => new([ordinal], "generic", new(0, 7), [new(0, 7)],
         new(0, 7), new([]), 10, RelevanceTier.High,
-        new([new(0, "generic", "generic", MatchKind.Exact, 1)], 1, 1, 0, 0, 0, 0, false, 0));
+        new([new(0, "generic", "generic", MatchKind.Exact, 1) { AtIdfFloor = true }], 1, 1, 0, 0, 0, 0, false, 0));
 
     [Fact]
     [Trait("AC", "AC-S4")]
@@ -81,6 +166,10 @@ public sealed class SemanticSearchTests
         Assert.Null(await VectorIndexFile.ReadAsync(directory.Path, generation, "other-model", 2, token));
 
         byte[] bytes = await File.ReadAllBytesAsync(directory.Path, token);
+        await File.WriteAllBytesAsync(directory.Path, bytes[..^1], token);
+        Assert.Null(await VectorIndexFile.ReadAsync(directory.Path, generation, "test-model", 2, token));
+        await File.WriteAllBytesAsync(directory.Path, bytes.Concat(new byte[1]).ToArray(), token);
+        Assert.Null(await VectorIndexFile.ReadAsync(directory.Path, generation, "test-model", 2, token));
         bytes[4]++;
         await File.WriteAllBytesAsync(directory.Path, bytes, token);
         Assert.Null(await VectorIndexFile.ReadAsync(directory.Path, generation, "test-model", 2, token));
@@ -99,7 +188,7 @@ public sealed class SemanticSearchTests
         var lexical = new SearchResult([4, 5], fragment.Text, new(0, 12), [new(0, 6)], location,
             new([]), 10, RelevanceTier.High, new([], 1, 1, 0, 0, 0, 0, false, 0));
         var hits = HybridSearchEngine.Fuse([lexical],
-            [NewFragment(2, "turn the tap"), fragment, NewFragment(5, "open spigot")], [0.98f, 0.9f, 0.8f], 10);
+            [NewFragment(2, "turn the tap"), fragment, NewFragment(5, "open spigot")], [0.98f, 0.9f, 0.8f], 10, conceptCount: 2);
         Assert.Collection(hits,
             hit =>
             {

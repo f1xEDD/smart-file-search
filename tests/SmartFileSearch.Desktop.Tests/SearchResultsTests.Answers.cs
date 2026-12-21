@@ -112,12 +112,16 @@ public sealed partial class SearchResultsTests
         await InWindowAsync(host, async (_, vm) =>
         {
             SelectFirst(vm);
+            Assert.True(vm.IsDetailedAnswer);
+            vm.SetAnswerLengthCommand.Execute(AnswerLength.Brief);
+            Assert.True(vm.IsBriefAnswer);
             vm.ChangeSearchSensitivityCommand.Execute(SearchSensitivity.High);
             vm.QueryText = "Calibration";
             vm.SubmitQuery();
             await vm.FinishPendingWorkAsync();
 
             Assert.Equal(SearchSensitivity.High, fake.Sensitivity);
+            Assert.Equal(AnswerLength.Brief, fake.Length);
         }, new(DefaultSensitivity: SearchSensitivity.Low));
     }
 
@@ -280,6 +284,7 @@ public sealed partial class SearchResultsTests
         public ModelStatus Model { get; init; } = ModelStatus.Ready;
         public bool RanOnUiThread { get; private set; }
         public AnswerResult Result { get; init; } = Final(AnswerOutcome.NoAnswer);
+        public AnswerLength? Length { get; private set; }
         public SearchSensitivity? Sensitivity { get; private set; }
         public int Unloads { get; private set; }
         public int Resets { get; private set; }
@@ -299,6 +304,13 @@ public sealed partial class SearchResultsTests
 
         public IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, CancellationToken cancellationToken) =>
             AskAsync(documentId, question, SearchSensitivity.Medium, cancellationToken);
+
+        public IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, SearchSensitivity sensitivity,
+            AnswerLength length, CancellationToken cancellationToken)
+        {
+            Length = length;
+            return AskAsync(documentId, question, sensitivity, cancellationToken);
+        }
 
         public async IAsyncEnumerable<AnswerUpdate> AskAsync(Guid documentId, string question, SearchSensitivity sensitivity,
             [EnumeratorCancellation] CancellationToken cancellationToken)

@@ -1,17 +1,17 @@
 {
   "overall": {
-    "answerableQueries": 98,
+    "answerableQueries": 106,
     "noAnswerQueries": 8,
     "metrics": {
-      "precisionAt5": 0.3142857142857137,
-      "recallAt10": 0.9455782312925171,
-      "mrrAt10": 0.9498299319727891,
-      "ndcgAt10": 0.931028791498065,
-      "precisionAt5Normalized": 0.9363945578231292
+      "precisionAt5": 0.3075471698113203,
+      "recallAt10": 0.9591194968553459,
+      "mrrAt10": 0.9693396226415094,
+      "ndcgAt10": 0.9503851091208525,
+      "precisionAt5Normalized": 0.95062893081761
     },
     "noAnswerRate": 1,
-    "precisionAt5Ceiling": 0.3530612244897959,
-    "successAt5": 0.9795918367346939,
+    "precisionAt5Ceiling": 0.3415094339622643,
+    "successAt5": 0.9905660377358491,
     "distractorsAboveRelevant": 3
   },
   "classes": {
@@ -46,18 +46,18 @@
       "distractorsAboveRelevant": 0
     },
     "hard-paraphrase": {
-      "answerableQueries": 8,
+      "answerableQueries": 16,
       "noAnswerQueries": 0,
       "metrics": {
-        "precisionAt5": 0.175,
-        "recallAt10": 0.875,
-        "mrrAt10": 0.7916666666666666,
-        "ndcgAt10": 0.8125,
-        "precisionAt5Normalized": 0.875
+        "precisionAt5": 0.20000000000000004,
+        "recallAt10": 1,
+        "mrrAt10": 1,
+        "ndcgAt10": 1,
+        "precisionAt5Normalized": 1
       },
       "noAnswerRate": null,
-      "precisionAt5Ceiling": 0.19999999999999998,
-      "successAt5": 0.875,
+      "precisionAt5Ceiling": 0.20000000000000004,
+      "successAt5": 1,
       "distractorsAboveRelevant": 0
     },
     "morph": {
@@ -223,11 +223,19 @@
     "exact-04": 1,
     "exact-05": 1,
     "exact-06": 1,
+    "hard-mixed-en-01": 1,
+    "hard-mixed-en-02": 1,
+    "hard-mixed-en-03": 1,
+    "hard-mixed-en-04": 1,
+    "hard-mixed-ru-01": 1,
+    "hard-mixed-ru-02": 1,
+    "hard-mixed-ru-03": 1,
+    "hard-mixed-ru-04": 1,
     "hard-paraphrase-en-01": 1,
     "hard-paraphrase-en-02": 1,
-    "hard-paraphrase-en-03": null,
+    "hard-paraphrase-en-03": 1,
     "hard-paraphrase-en-04": 1,
-    "hard-paraphrase-ru-01": 3,
+    "hard-paraphrase-ru-01": 1,
     "hard-paraphrase-ru-02": 1,
     "hard-paraphrase-ru-03": 1,
     "hard-paraphrase-ru-04": 1,

@@ -13,12 +13,14 @@ using Progress = SmartFileSearch.Application.Indexing.IndexingProgress;
 
 namespace SmartFileSearch.Application.Searching;
 
-public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator generator) : IDisposable
+public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator generator,
+    SmartFileSearchOptions? options = null) : IDisposable
 {
     private const int BatchSize = 16;
     private static readonly SemanticIndexOutcome Unavailable = new(false, TimeSpan.Zero, 0, 0);
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, Build> _builds = [];
+    private readonly Dictionary<Guid, (Guid Generation, string ModelId, FileStamp Stamp)> _invalid = [];
     private CachedVectors? _cache;
     private bool _disposed;
 
@@ -58,6 +60,7 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
         Task? work;
         lock (_gate)
         {
+            _invalid.Remove(documentId);
             var build = _builds.GetValueOrDefault(documentId);
             build?.Cancellation.Cancel();
             work = build?.Work;
@@ -83,7 +86,7 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
         try
         {
             var (generation, count) = await index.GetFragmentGenerationAsync(documentId, cancellationToken).ConfigureAwait(false);
-            return await GetFileAsync(documentId, generation, count, modelId, cancellationToken).ConfigureAwait(false);
+            return await GetFileAsync(documentId, generation, count, modelId, fromSearch: true, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (IsVectorFailure(exception))
         {
@@ -92,34 +95,56 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
     }
 
     private async Task<CachedVectors?> GetFileAsync(Guid documentId, Guid generation, int count, string modelId,
-        CancellationToken cancellationToken)
+        bool fromSearch, CancellationToken cancellationToken)
     {
-        lock (_gate)
-        {
-            if (_cache is { } cached && cached.DocumentId == documentId && cached.Generation == generation &&
-                cached.ModelId == modelId)
-            {
-                return cached;
-            }
-        }
-
-        var file = await VectorIndexFile.ReadAsync(index.GetVectorPath(documentId), generation, modelId, count, cancellationToken)
-            .ConfigureAwait(false);
-        if (file is null)
+        string path = index.GetVectorPath(documentId);
+        var stamp = FileStamp.Read(path);
+        if (stamp is null)
         {
             return null;
         }
 
-        var loaded = new CachedVectors(documentId, generation, modelId, file);
+        var key = (generation, modelId, stamp.Value);
         lock (_gate)
         {
-            if (!_disposed)
+            if (_cache is { } cached && cached.DocumentId == documentId && cached.Generation == generation &&
+                cached.ModelId == modelId && cached.Stamp == stamp)
             {
-                _cache = loaded;
+                return cached;
+            }
+
+            if (_invalid.GetValueOrDefault(documentId) == key)
+            {
+                return null;
             }
         }
 
-        return loaded;
+        var file = await VectorIndexFile.ReadAsync(path, generation, modelId, count, cancellationToken)
+            .ConfigureAwait(false);
+        lock (_gate)
+        {
+            if (_disposed || FileStamp.Read(path) != stamp)
+            {
+                return null;
+            }
+
+            if (file is null)
+            {
+                _invalid[documentId] = key;
+                if (fromSearch && options?.RepairVectors != false && !_builds.ContainsKey(documentId))
+                {
+                    // The repair belongs to the document, independent of the current search.
+                    var repair = new Build(null, modelId, new CancellationTokenSource());
+                    _builds.Add(documentId, repair);
+                    repair.Work = Task.Run(() => RunAsync(documentId, repair, null, null));
+                }
+
+                return null;
+            }
+
+            _invalid.Remove(documentId);
+            return _cache = new(documentId, generation, modelId, file, stamp.Value);
+        }
     }
 
     private async Task<SemanticIndexOutcome> RunAsync(Guid documentId, Build build, Task? previous,
@@ -140,14 +165,17 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
                 return Unavailable;
             }
 
-            if (await GetFileAsync(documentId, generation, count, build.ModelId, cancellationToken).ConfigureAwait(false) is { } existing)
+            if (await GetFileAsync(documentId, generation, count, build.ModelId, fromSearch: false, cancellationToken)
+                .ConfigureAwait(false) is { } existing)
             {
+                await generator.WarmUpAsync(build.ModelId, cancellationToken).ConfigureAwait(false);
                 return new(true, TimeSpan.Zero, existing.File.StoredBytes, existing.File.MemoryBytes);
             }
 
             var elapsed = Stopwatch.StartNew();
             Report(0);
             VectorIndexFile? file = null;
+            int embedded = 0;
             // Keep only fingerprints and row numbers for repeated inputs, scoped to this generation.
             var seen = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int offset = 0; offset < count; offset += BatchSize)
@@ -186,6 +214,7 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
                         return Unavailable;
                     }
 
+                    embedded += vectors.Length;
                     file ??= new VectorIndexFile(vectors[0].Length, count);
                     for (int i = 0; i < unique.Count; i++)
                     {
@@ -221,12 +250,16 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
             {
                 if (!_disposed && !cancellationToken.IsCancellationRequested)
                 {
-                    _cache = new(documentId, generation, build.ModelId, file);
+                    _invalid.Remove(documentId);
+                    if (FileStamp.Read(index.GetVectorPath(documentId)) is { } stamp)
+                    {
+                        _cache = new(documentId, generation, build.ModelId, file, stamp);
+                    }
                 }
             }
 
             Report(count, published: true);
-            return new(true, elapsed.Elapsed, file.StoredBytes, file.MemoryBytes);
+            return new(true, elapsed.Elapsed, file.StoredBytes, file.MemoryBytes) { EmbeddedFragments = embedded };
 
             void Report(int processed, bool published = false) => progress?.Report(new Progress(IndexingStage.Indexing,
                 published ? 1 : Math.Min(0.99, processed / (double)count))
@@ -282,7 +315,16 @@ public sealed class SemanticIndex(LuceneDocumentIndex index, IEmbeddingGenerator
         }
     }
 
-    internal sealed record CachedVectors(Guid DocumentId, Guid Generation, string ModelId, VectorIndexFile File);
+    internal readonly record struct FileStamp(long Size, DateTime Written)
+    {
+        public static FileStamp? Read(string path)
+        {
+            var info = new FileInfo(path);
+            return info.Exists ? new(info.Length, info.LastWriteTimeUtc) : null;
+        }
+    }
+
+    internal sealed record CachedVectors(Guid DocumentId, Guid Generation, string ModelId, VectorIndexFile File, FileStamp Stamp);
 
     private sealed record Build(DateTimeOffset? IndexedAt, string ModelId, CancellationTokenSource Cancellation)
     {

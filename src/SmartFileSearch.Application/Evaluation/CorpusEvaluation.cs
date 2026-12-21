@@ -19,15 +19,16 @@ public static class CorpusEvaluation
 
     public static Task<EvaluationReport> EvaluateAsync(string manifestPath, string fontPath,
         IProgress<string>? progress, CancellationToken cancellationToken) =>
-        EvaluateAsync(manifestPath, fontPath, null, false, progress, cancellationToken);
+        EvaluateAsync(manifestPath, fontPath, null, false, null, progress, cancellationToken);
 
     internal static async Task<EvaluationReport> EvaluateAsync(string manifestPath, string fontPath,
-        string? embeddingModel, bool embeddingCpuOnly, IProgress<string>? progress, CancellationToken cancellationToken)
+        string? embeddingModel, bool embeddingCpuOnly, string? rerankModel, IProgress<string>? progress, CancellationToken cancellationToken)
     {
         var files = await EvaluationFiles.LoadAsync(manifestPath, embeddingModel is not null, cancellationToken).ConfigureAwait(false);
         using var workspace = new EvaluationWorkspace();
         using var library = new LocalSearchLibrary(Path.Combine(workspace.Path, "index"), null,
-            embeddingModelPath: embeddingModel, embeddingCpuOnly: embeddingCpuOnly, enableSemanticSearch: embeddingModel is not null);
+            embeddingModelPath: embeddingModel, embeddingCpuOnly: embeddingCpuOnly, enableSemanticSearch: embeddingModel is not null,
+            rerankModelPath: rerankModel);
         var embeddingBuilds = new List<SemanticIndexOutcome>();
         var searchTimes = new List<double>();
         var documents = new List<DocumentMeasurement>();

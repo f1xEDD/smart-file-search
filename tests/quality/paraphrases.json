@@ -27,6 +27,20 @@
       "language": "en",
       "layout": "plain",
       "format": "markdown"
+    },
+    {
+      "id": "mixed-paraphrases-ru",
+      "source": "docs/mixed-paraphrases-ru.md",
+      "language": "ru",
+      "layout": "plain",
+      "format": "markdown"
+    },
+    {
+      "id": "mixed-paraphrases-en",
+      "source": "docs/mixed-paraphrases-en.md",
+      "language": "en",
+      "layout": "plain",
+      "format": "markdown"
     }
   ],
   "queries": [
@@ -386,6 +400,126 @@
         {
           "doc": "hard-paraphrases-en",
           "anchor": "Close the airline service ticket by logging the missed departure time at the airport.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-mixed-ru-01",
+      "class": "hard-paraphrase",
+      "doc": "mixed-paraphrases-ru",
+      "text": "Как создать новую учётную карточку «Происшествие» для прорыва водопровода?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "mixed-paraphrases-ru",
+          "anchor": "Завершая осмотр, зарегистрируйте происшествие с разрывом трубы питьевого водоснабжения.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-mixed-ru-02",
+      "class": "hard-paraphrase",
+      "doc": "mixed-paraphrases-ru",
+      "text": "Как создать новую учётную карточку «Происшествие» для кражи велосипеда?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "mixed-paraphrases-ru",
+          "anchor": "При закрытии обращения зафиксируйте происшествие с хищением двухколёсного транспорта.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-mixed-ru-03",
+      "class": "hard-paraphrase",
+      "doc": "mixed-paraphrases-ru",
+      "text": "Как создать новую учётную карточку «Происшествие» для утечки газа?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "mixed-paraphrases-ru",
+          "anchor": "Завершите выезд бригады и оформите происшествие с выходом метана из повреждённой арматуры.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-mixed-ru-04",
+      "class": "hard-paraphrase",
+      "doc": "mixed-paraphrases-ru",
+      "text": "Как создать новую учётную карточку «Происшествие» для отключения электричества?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "mixed-paraphrases-ru",
+          "anchor": "В конце обхода внесите происшествие с обесточиванием здания в журнал диспетчера.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-mixed-en-01",
+      "class": "hard-paraphrase",
+      "doc": "mixed-paraphrases-en",
+      "text": "How to create a new site incident report card for burst plumbing?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "mixed-paraphrases-en",
+          "anchor": "When closing the inspection, log the incident involving a broken drinking supply pipe.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-mixed-en-02",
+      "class": "hard-paraphrase",
+      "doc": "mixed-paraphrases-en",
+      "text": "How to create a new site incident report card for bicycle theft?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "mixed-paraphrases-en",
+          "anchor": "Finish the police interview by registering the incident involving a stolen bike.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-mixed-en-03",
+      "class": "hard-paraphrase",
+      "doc": "mixed-paraphrases-en",
+      "text": "How to create a new site incident report card for a gas leak?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "mixed-paraphrases-en",
+          "anchor": "Close the maintenance visit by documenting the incident involving escaping methane.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "hard-mixed-en-04",
+      "class": "hard-paraphrase",
+      "doc": "mixed-paraphrases-en",
+      "text": "How to create a new site incident report card for a power outage?",
+      "mode": "smart",
+      "sensitivity": "medium",
+      "judgments": [
+        {
+          "doc": "mixed-paraphrases-en",
+          "anchor": "When the patrol ends, log the incident involving interrupted electricity supply.",
           "grade": 3
         }
       ]
