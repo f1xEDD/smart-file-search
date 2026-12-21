@@ -72,8 +72,7 @@ public static class SmartFileSearchServices
         services.AddSingleton<IDictionaryService, DictionaryService>();
         services.AddSingleton<SearchEngine>();
         services.AddSingleton<IEmbeddingGenerator>(_ => new LlamaEmbeddingGenerator(
-            new EmbeddingModelOptions(options.EmbeddingModelPath ?? Path.Combine(AppContext.BaseDirectory, "models",
-                EmbeddingModelOptions.DefaultFileName), options.EmbeddingCpuOnly), LocalPath.Resolve, TimeProvider.System));
+            new EmbeddingModelOptions(options.EmbeddingModelPath ?? ResolveModel(EmbeddingModelOptions.DefaultFileName), options.EmbeddingCpuOnly), LocalPath.Resolve, TimeProvider.System));
         if (options.RerankModelPath is { } rerankPath)
         {
             services.AddSingleton(_ => new LlamaReranker(new(rerankPath, options.EmbeddingCpuOnly),
@@ -94,7 +93,7 @@ public static class SmartFileSearchServices
         services.AddSingleton<IFragmentService, FragmentService>();
         services.AddSingleton<IAnswerGenerator>(_ => new LlamaAnswerGenerator(
             new AnswerModelOptions(options.AnswerModelPath ??
-                Path.Combine(AppContext.BaseDirectory, "models", AnswerModelOptions.DefaultFileName), options.AnswerCpuOnly,
+                ResolveModel(AnswerModelOptions.DefaultFileName), options.AnswerCpuOnly,
                 options.AnswerModelMinimumBytes, options.AnswerModelMaximumBytes),
             LocalPath.Resolve, TimeProvider.System));
         services.AddSingleton<IAnswerService>(provider => new AnswerService(provider.GetRequiredService<ISearchService>(),
@@ -103,6 +102,15 @@ public static class SmartFileSearchServices
         services.AddSingleton<IDocumentService, DocumentService>();
         services.AddSingleton<IAppInitializer, AppInitializer>();
         return services;
+    }
+
+    private static string ResolveModel(string name) => ResolveModel(name, AppContext.BaseDirectory,
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify));
+
+    internal static string ResolveModel(string name, string application, string userData)
+    {
+        string local = Path.Combine(userData, "SmartFileSearch", "models", name);
+        return File.Exists(local) ? local : Path.Combine(application, "models", name);
     }
 
     private static FileThesaurusProvider CreateThesaurus(StoragePaths paths)

@@ -1,0 +1,14 @@
+[
+  {
+    "Name": "Qwen3.5-4B-Q4_K_M.gguf",
+    "Size": 3032091584,
+    "Hash": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+    "Url": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
+  },
+  {
+    "Name": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+    "Size": 639150592,
+    "Hash": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+    "Url": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/370f27d7550e0def9b39c1f16d3fbaa13aa67728/Qwen3-Embedding-0.6B-Q8_0.gguf"
+  }
+]

@@ -55,6 +55,14 @@
 
     <Grid RowDefinitions="Auto,*">
         <StackPanel Margin="22,10,22,0" Spacing="8">
+            <Grid x:Name="ModelHint" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="6"
+                  IsVisible="{Binding ShowModelHint}" HorizontalAlignment="Left">
+                <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding ModelHint}" />
+                <Button Grid.Column="1" Classes="answerCitation" Content="{Binding Text[InstallModels]}"
+                        Command="{Binding InstallModelsCommand}" />
+                <Button Grid.Column="2" x:Name="DismissModels" Classes="answerCitation" Content="×"
+                        AutomationProperties.Name="{Binding Text[DismissStatus]}" Command="{Binding DismissModelsCommand}" />
+            </Grid>
             <Border x:Name="AnswerBlock" IsVisible="{Binding ShowAnswerBlock}" Classes="searchBanner">
                 <StackPanel Spacing="6">
                     <Grid ColumnDefinitions="*,Auto">

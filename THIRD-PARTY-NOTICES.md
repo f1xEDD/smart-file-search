@@ -26,21 +26,12 @@ SOFTWARE.
 
 Upstream sources and license notices are available from [LLamaSharp](https://github.com/SciSharp/LLamaSharp) and [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
-## Qwen3-4B-Instruct-2507
+## Optional model downloads for 1.0.0
 
-Qwen3-4B-Instruct-2507 by the Qwen Team is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The Q4_K_M GGUF uses the same license and modifies the upstream weights through format conversion and quantization. See the [upstream model and license](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) and the [GGUF distribution](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF).
+Model weights are not bundled. The separate ModelSetup utility downloads two optional Apache-2.0 models from pinned upstream revisions. Copyright remains with the respective rights holders. See the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
-## Qwen3-Embedding-0.6B
-
-The Qwen Team distributes Qwen3-Embedding-0.6B under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The Q8_0 GGUF is a converted and quantized distribution. [Upstream model and GGUF files](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF)
-
-## BGE-M3
-
-BAAI distributes BGE-M3 under the MIT License. GPUStack provides the Q8_0 GGUF conversion. [Upstream model and license](https://huggingface.co/BAAI/bge-m3), [GGUF distribution](https://huggingface.co/gpustack/bge-m3-GGUF)
-
-## Qwen3.5-4B
-
-The Qwen Team distributes Qwen3.5-4B under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). ggml-org supplies the Q4_K_M GGUF conversion. [Upstream model and license](https://huggingface.co/Qwen/Qwen3.5-4B), [GGUF distribution](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF)
+- [Qwen3.5-4B-Q4_K_M.gguf](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf) — ggml-org converted and quantized the Qwen Team’s [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) to GGUF (Q4_K_M), Apache-2.0. SHA-256 217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14
+- [Qwen3-Embedding-0.6B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/370f27d7550e0def9b39c1f16d3fbaa13aa67728/Qwen3-Embedding-0.6B-Q8_0.gguf) — the Qwen Team converted and quantized its [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) to GGUF (Q8_0), Apache-2.0. SHA-256 06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439
 
 ## bblanchon.PDFium.Win32, Linux and macOS 161.0.8218 (MIT)
 

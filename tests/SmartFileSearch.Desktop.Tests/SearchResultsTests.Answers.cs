@@ -287,6 +287,11 @@ public sealed partial class SearchResultsTests
             if (status != ModelStatus.Ready)
             {
                 Assert.Equal(vm.Text["AnswerModelMissing"], vm.AnswerModelMessage);
+                var hint = Find<Grid>(ResultsView(window), "ModelHint");
+                Assert.True(hint.IsVisible);
+                Click(window, Find<Button>(ResultsView(window), "DismissModels"));
+                Assert.False(hint.IsVisible);
+                Assert.True(Find<Button>(Find<SettingsView>(window, "SettingsPage"), "InstallModels").IsVisible);
             }
         }, new(Language: AppLanguage.En, AnswersEnabled: enabled));
     }
