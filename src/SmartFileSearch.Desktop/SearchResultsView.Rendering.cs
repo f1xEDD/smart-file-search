@@ -72,10 +72,11 @@ public sealed partial class SearchResultsView
         return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05) >= 4.5;
     }
 
-    private TextBlock RichText(DocumentPreview source, PreviewBlock block, PreviewMatch[] hits, int start, int length)
+    private CopyTextBlock RichText(DocumentPreview source, PreviewBlock block, PreviewMatch[] hits, int start, int length)
     {
-        var text = new TextBlock
+        var text = new CopyTextBlock
         {
+            IsTabStop = false,
             TextWrapping = TextWrapping.Wrap, FontSize = block.Heading is int level ? Math.Max(16, 26 - level * 2) : 15,
             FontWeight = block.Heading is null ? FontWeight.Normal : FontWeight.Bold,
             TextAlignment = block.Style?.Alignment switch
@@ -150,6 +151,7 @@ public sealed partial class SearchResultsView
         var surface = new Grid { Height = page.Height * scale };
         surface.Children.Add(new Image { Source = bitmap, Stretch = Stretch.Fill });
         surface.Children.Add(new Overlay(page.Marks, scale));
+        surface.ContextMenu = PageMenu(page.Text);
         tile.Host.Child = surface;
         var marks = page.Marks;
         tile.Anchor = hit =>

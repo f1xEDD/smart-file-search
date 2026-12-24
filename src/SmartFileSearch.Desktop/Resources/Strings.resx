@@ -309,4 +309,7 @@
   <data name="SetupRunning" xml:space="preserve"><value>Model installation is already running</value></data>
   <data name="SetupFailed" xml:space="preserve"><value>Setup failed or cancelled</value></data>
   <data name="EmbeddingMissing" xml:space="preserve"><value>Semantic search model is not installed</value></data>
+  <data name="AnswerHeight" xml:space="preserve"><value>Answer height</value></data>
+  <data name="CopyFragment" xml:space="preserve"><value>Copy fragment</value></data>
+  <data name="CopyPageText" xml:space="preserve"><value>Copy page text</value></data>
 </root>

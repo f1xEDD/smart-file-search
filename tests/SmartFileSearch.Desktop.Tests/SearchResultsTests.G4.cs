@@ -124,7 +124,7 @@ public sealed partial class SearchResultsTests
                     var muted = Assert.IsAssignableFrom<ISolidColorBrush>(resource);
                     foreach (string neighbour in NeighbourPassageNames)
                     {
-                        var block = Assert.IsType<TextBlock>(Find<StackPanel>(resultsView, neighbour).Children[1]);
+                        var block = Assert.IsType<CopyTextBlock>(Find<StackPanel>(resultsView, neighbour).Children[1]);
                         Assert.Equal(muted.Color, Assert.IsAssignableFrom<ISolidColorBrush>(block.Foreground).Color);
                     }
                     var exactRow = await Dispatcher.UIThread.InvokeAsync(() => Find<StackPanel>(window, "RecentSearches")

@@ -70,6 +70,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public string DataDirectory { get; }
     public bool HasStatusMessage => StatusKey is not null;
     public string? StatusMessage => StatusKey is { } key ? Text[key] : null;
+    public int AnswerHeight
+    {
+        get => _settings.AnswerHeight;
+        set => UpdateSettings(_settings with { AnswerHeight = value });
+    }
+
     public bool ShowSettings => _settingsOpen;
     public bool ShowStart => IsReady && !_settingsOpen && !HasDocumentPage;
     public bool ShowDocument => IsReady && !_settingsOpen && HasDocumentPage;
@@ -380,6 +386,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             AppTheme.Light => ThemeVariant.Light,
             _ => _systemTheme
         };
+        OnPropertyChanged(nameof(AnswerHeight));
         OnPropertyChanged(nameof(CpuBuild));
         OnPropertyChanged(nameof(CpuAsk));
         OnPropertyChanged(nameof(CpuNever));

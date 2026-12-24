@@ -44,6 +44,11 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="12,8" />
         </Style>
+        <Style Selector="Border#AnswerSplitter:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource Ring}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="CornerRadius" Value="5" />
+        </Style>
         <Style Selector="Button.answerCitation">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource Accent}" />
@@ -64,29 +69,37 @@
                         AutomationProperties.Name="{Binding Text[DismissStatus]}" Command="{Binding DismissModelsCommand}" />
             </Grid>
             <Border x:Name="AnswerBlock" IsVisible="{Binding ShowAnswerBlock}" Classes="searchBanner">
-                <StackPanel Spacing="6">
+                <Grid RowDefinitions="Auto,*" RowSpacing="6">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="section" Text="{Binding Text[AnswerTitle]}" VerticalAlignment="Center" />
                         <Button Grid.Column="1" x:Name="CancelAnswerButton" Classes="shellButton"
                                 Content="{Binding Text[Cancel]}" IsVisible="{Binding GeneratingAnswer}"
                                 Command="{Binding CancelAnswerCommand}" />
                     </Grid>
-                    <TextBlock x:Name="AnswerState" Text="{Binding AnswerMessage}" Classes="muted contentWrap"
-                               IsVisible="{Binding AnswerMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <ScrollViewer MaxHeight="184" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <desktop:AnswerBody x:Name="AnswerTextBody" Body="{Binding AnswerText}"
-                                            Citations="{Binding AnswerCitations}" OpenCitation="{Binding OpenAnswerCitationCommand}"
-                                            Classes="documentText contentWrap" TextWrapping="Wrap" />
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="6">
+                            <TextBlock x:Name="AnswerState" Text="{Binding AnswerMessage}" Classes="muted contentWrap"
+                                       IsVisible="{Binding AnswerMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <desktop:AnswerBody x:Name="AnswerTextBody" Body="{Binding AnswerText}"
+                                                Citations="{Binding AnswerCitations}" OpenCitation="{Binding OpenAnswerCitationCommand}"
+                                                Classes="documentText contentWrap" TextWrapping="Wrap" />
+                            <desktop:AnswerBody x:Name="AnswerSearchedSources" Body="{Binding AnswerSearchedSources}"
+                                                Citations="{Binding AnswerCitations}" OpenCitation="{Binding OpenAnswerCitationCommand}"
+                                                IsVisible="{Binding HasSearchedSources}"
+                                                Classes="muted contentWrap" TextWrapping="Wrap" />
+                            <TextBlock x:Name="AnswerRephraseHint" Classes="muted contentWrap" Text="{Binding Text[AnswerRephrase]}"
+                                       IsVisible="{Binding AnswerNoAnswer}" />
+                            <TextBlock x:Name="AnswerWarning" Classes="warning contentWrap" Text="{Binding Text[AnswerUnverified]}"
+                                       IsVisible="{Binding AnswerUnverified}" />
+                        </StackPanel>
                     </ScrollViewer>
-                    <desktop:AnswerBody x:Name="AnswerSearchedSources" Body="{Binding AnswerSearchedSources}"
-                                        Citations="{Binding AnswerCitations}" OpenCitation="{Binding OpenAnswerCitationCommand}"
-                                        IsVisible="{Binding HasSearchedSources}"
-                                        Classes="muted contentWrap" TextWrapping="Wrap" />
-                    <TextBlock x:Name="AnswerRephraseHint" Classes="muted contentWrap" Text="{Binding Text[AnswerRephrase]}"
-                               IsVisible="{Binding AnswerNoAnswer}" />
-                    <TextBlock x:Name="AnswerWarning" Classes="warning contentWrap" Text="{Binding Text[AnswerUnverified]}"
-                               IsVisible="{Binding AnswerUnverified}" />
-                </StackPanel>
+                </Grid>
+            </Border>
+            <Border x:Name="AnswerSplitter" IsVisible="{Binding ShowAnswerBlock}" Focusable="True"
+                    AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Separator"
+                    AutomationProperties.Name="{Binding Text[AnswerHeight]}" Cursor="SizeNorthSouth"
+                    Height="14" Background="Transparent" Margin="0,-7,0,-7">
+                <Border Width="64" Height="4" CornerRadius="2" Background="{DynamicResource Muted}" />
             </Border>
             <Border IsVisible="{Binding ShowSourceMissing}" Classes="searchBanner">
                 <TextBlock Classes="warning contentWrap" Text="{Binding Text[SourceMissingBanner]}" />
@@ -121,7 +134,8 @@
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="desktop:ResultRow">
-                            <Border BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,0,1">
+                            <Border BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,0,1" Background="Transparent"
+                                    Loaded="OnCardLoaded">
                                 <StackPanel Margin="21,11" Spacing="6">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                         <TextBlock Text="{Binding Location}" ToolTip.Tip="{Binding Location}"
@@ -140,7 +154,7 @@
                                                IsVisible="{Binding ShowHeadingNotice}" />
                                     <TextBlock Classes="muted" Text="{Binding SemanticLabel}"
                                                IsVisible="{Binding Result.SemanticOnly}" />
-                                    <desktop:HighlightedText Classes="documentText contentWrap" Result="{Binding Result}"
+                                    <desktop:HighlightedText IsHitTestVisible="False" Focusable="False" Classes="documentText contentWrap" Result="{Binding Result}"
                                                              MarkBrush="{DynamicResource Mark}" MarkInkBrush="{DynamicResource MarkInk}"
                                                              MaxLines="3" TextWrapping="WrapWithOverflow" TextTrimming="WordEllipsis" />
                                     <Button Classes="shellButton" HorizontalAlignment="Left" FontSize="12"
@@ -253,7 +267,7 @@
                                         IsVisible="{Binding PreviousPreview, Converter={x:Static ObjectConverters.IsNotNull}}">
                                 <TextBlock Classes="section muted contentWrap"
                                            Text="{Binding PreviousPreview.Location, FallbackValue={x:Null}}" />
-                                <TextBlock Classes="documentText muted contentWrap"
+                                <desktop:CopyTextBlock IsTabStop="False" Classes="documentText muted contentWrap"
                                            Text="{Binding PreviousPreview.Text, FallbackValue={x:Null}}" />
                             </StackPanel>
                             <!-- Keep enough scroll extent to align even a short final passage to the top. -->
@@ -265,7 +279,7 @@
                                                              IsVisible="{Binding !CanReturnToResult}"
                                                              Result="{Binding SelectedResult.Result, FallbackValue={x:Null}}"
                                                              MarkBrush="{DynamicResource Mark}" MarkInkBrush="{DynamicResource MarkInk}" />
-                                    <TextBlock x:Name="SteppedText" Classes="documentText contentWrap"
+                                    <desktop:CopyTextBlock x:Name="SteppedText" Classes="documentText contentWrap"
                                                IsVisible="{Binding CanReturnToResult}"
                                                Text="{Binding SteppedPreview.Text, FallbackValue={x:Null}}" />
                                 </StackPanel>
@@ -273,7 +287,7 @@
                                             IsVisible="{Binding NextPreview, Converter={x:Static ObjectConverters.IsNotNull}}">
                                     <TextBlock Classes="section muted contentWrap"
                                                Text="{Binding NextPreview.Location, FallbackValue={x:Null}}" />
-                                    <TextBlock Classes="documentText muted contentWrap"
+                                    <desktop:CopyTextBlock IsTabStop="False" Classes="documentText muted contentWrap"
                                                Text="{Binding NextPreview.Text, FallbackValue={x:Null}}" />
                                 </StackPanel>
                             </StackPanel>

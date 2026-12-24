@@ -6,10 +6,8 @@ using SmartFileSearch.Application.Answers;
 
 namespace SmartFileSearch.Desktop;
 
-public sealed class AnswerBody : TextBlock
+public sealed class AnswerBody : CopyTextBlock
 {
-    protected override Type StyleKeyOverride => typeof(TextBlock);
-
     public static readonly StyledProperty<string> BodyProperty =
         AvaloniaProperty.Register<AnswerBody, string>(nameof(Body), string.Empty);
     public static readonly StyledProperty<IReadOnlyList<AnswerCitation>?> CitationsProperty =
@@ -41,6 +39,29 @@ public sealed class AnswerBody : TextBlock
         if (change.Property == BodyProperty || change.Property == CitationsProperty || change.Property == OpenCitationProperty)
         {
             RefreshInlines();
+        }
+    }
+
+    // A citation occupies one layout position, even for multi-digit labels.
+    protected override string SelectionText
+    {
+        get
+        {
+            int start = Math.Min(SelectionStart, SelectionEnd);
+            int end = Math.Max(SelectionStart, SelectionEnd);
+            int position = 0;
+            foreach (var inline in Inlines!)
+            {
+                if (position >= end) break;
+                if (inline is Run run) position += run.Text?.Length ?? 0;
+                else if (inline is InlineUIContainer { Child: Button { Content: string label } })
+                {
+                    if (position < start) start += label.Length - 1;
+                    end += label.Length - 1;
+                    position += label.Length;
+                }
+            }
+            return Body[Math.Min(start, Body.Length)..Math.Min(end, Body.Length)];
         }
     }
 
@@ -76,6 +97,8 @@ public sealed class AnswerBody : TextBlock
                 Child = new Button
                 {
                     Content = label,
+                    // Losing selection on focus transfer can reflow the inline before release.
+                    ClickMode = ClickMode.Press,
                     Command = OpenCitation,
                     CommandParameter = citation,
                     Classes = { "answerCitation" }

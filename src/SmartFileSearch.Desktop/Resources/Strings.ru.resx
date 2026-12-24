@@ -309,4 +309,7 @@
   <data name="SetupRunning" xml:space="preserve"><value>Установка моделей уже выполняется</value></data>
   <data name="SetupFailed" xml:space="preserve"><value>Ошибка установки или отмена</value></data>
   <data name="EmbeddingMissing" xml:space="preserve"><value>Модель смыслового поиска не установлена</value></data>
+  <data name="AnswerHeight" xml:space="preserve"><value>Высота ответа</value></data>
+  <data name="CopyFragment" xml:space="preserve"><value>Копировать фрагмент</value></data>
+  <data name="CopyPageText" xml:space="preserve"><value>Копировать текст страницы</value></data>
 </root>

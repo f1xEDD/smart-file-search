@@ -72,6 +72,8 @@
 | T20a | слит без CI (минуты Actions исчерпаны); хвосты T24/T25/T26 + наборы оценки + уровни уверенности (ADR §119–§121). 3 итерации; Opus ACCEPT WITH MINOR FIXES; тесты 738+2/304/164/14, eval SHA-256 без изменений; исключение AC-S7 (набор 2 — 2,36 % пар Medium). Хвосты → `T20a-followups.md` (после 1.0) | feature/t20a-followups | ADR §121 |
 | T20b | слит без CI; поставка win-x64: ModelSetup, Inno Setup, подсказка без моделей, CHANGELOG, notices, README «Установка», `docs/dictionaries.md` (ADR §119, §122). Opus ACCEPT WITH MINOR FIXES → correction 1; реальная загрузка проверена Lead. Открыто: AC-12 офлайн (ручной), публикация релиза GitHub — по решению пользователя | feature/t20b-release | ADR §122 |
 | T13, T20 | порядок: T20a → T20b → T13; каждый этап только по отдельному разрешению пользователя | — | |
+| Релиз 1.0.0 | опубликован на GitHub 2026-12-21 по решению пользователя: https://github.com/f1xEDD/smart-file-search/releases/tag/v1.0.0 (`SmartFileSearch-1.0.0-win-x64.exe`, SHA-256 из ADR §122); README переведён на английский, русская версия — `README.ru.md` (PR #25). Открыто: AC-12 офлайн (ручной) | — | ADR §122 |
+| T27 | слит без CI; копирование текста (#28) и высота ответа (#26), ADR §123–§124. 1 итерация; Opus ACCEPT WITH MINOR FIXES; тесты 739+2/304/173/14/12, eval SHA-256 без изменений. #27 (несколько документов) — отдельной задачей после дополнения spec 001, по разрешению пользователя | feature/t27-copy-resize | ADR §124 |
 
 ## Правила, которые нельзя терять
 
