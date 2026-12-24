@@ -320,36 +320,52 @@ public sealed partial class MainWindowViewModel
         CopyPreviewCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(CanCopyPreview))]
-    private async Task CopyPreviewAsync(CancellationToken cancellationToken)
+    private static string FormatFragment(string text, string name, string location)
     {
-        if (_windowOwner?.Clipboard is not { } clipboard || SelectedResult is not { } result || OpenDocument is not { } document)
-        {
-            return;
-        }
+        string newline = Environment.NewLine;
+        return $"{text.ReplaceLineEndings(newline)}{newline}{newline}{name} · {location}";
+    }
 
-        var preview = SteppedPreview ?? new PreviewPassage(result.Result.Text, result.Location);
+    internal void CopyFragment(ResultRow row)
+    {
+        if (OpenDocument is { } document)
+            _ = CopyTextAsync(FormatFragment(row.Result.Text, document.Name, row.Location));
+    }
+
+    internal async Task<bool> CopyTextAsync(string text, CancellationToken cancellationToken = default)
+    {
         long version = _previewVersion;
         try
         {
-            string newline = Environment.NewLine;
-            await clipboard.SetTextAsync($"{preview.Text.ReplaceLineEndings(newline)}{newline}{newline}{document.Name} · {preview.Location}");
-            if (version == _previewVersion && !cancellationToken.IsCancellationRequested)
-            {
-                _copyConfirmation?.Cancel();
-                var confirmation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                _copyConfirmation = confirmation;
-                PreviewCopied = true;
-                _ = ClearCopyConfirmationAsync(confirmation);
-            }
+            if (_windowOwner?.Clipboard is not { } clipboard) return false;
+            await clipboard.SetTextAsync(text);
+            return version == _previewVersion && !cancellationToken.IsCancellationRequested;
         }
         catch (Exception exception)
         {
             Trace.TraceWarning("Clipboard write failed: {0}", exception.GetType().Name);
             if (version == _previewVersion && !cancellationToken.IsCancellationRequested)
-            {
                 StatusKey = "PreviewCopyFailed";
-            }
+            return false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCopyPreview))]
+    private async Task CopyPreviewAsync(CancellationToken cancellationToken)
+    {
+        if (SelectedResult is not { } result || OpenDocument is not { } document)
+        {
+            return;
+        }
+
+        var preview = SteppedPreview ?? new PreviewPassage(result.Result.Text, result.Location);
+        if (await CopyTextAsync(FormatFragment(preview.Text, document.Name, preview.Location), cancellationToken))
+        {
+            _copyConfirmation?.Cancel();
+            var confirmation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _copyConfirmation = confirmation;
+            PreviewCopied = true;
+            _ = ClearCopyConfirmationAsync(confirmation);
         }
     }
 

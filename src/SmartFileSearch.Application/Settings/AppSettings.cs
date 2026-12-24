@@ -20,7 +20,8 @@ public sealed record AppSettings(
     bool AnswersEnabled = true,
     int AnswerMaxThreads = 0,
     AnswerLength AnswerLength = AnswerLength.Detailed,
-    CpuIndexing CpuIndexing = CpuIndexing.Ask);
+    CpuIndexing CpuIndexing = CpuIndexing.Ask,
+    int AnswerHeight = 184);
 
 public interface ISettingsStore
 {

@@ -52,7 +52,9 @@ internal sealed class JsonSettingsStore(StoragePaths paths,
             root["cpuIndexing"] = EnumText(settings.CpuIndexing);
             root["answerLength"] = EnumText(settings.AnswerLength);
             root["answerMaxThreads"] = settings.AnswerMaxThreads;
+            root["answerHeight"] = settings.AnswerHeight;
             saved = ReadSettings(root);
+            root["answerHeight"] = saved.AnswerHeight;
             root["language"] = EnumText(saved.Language);
             root["theme"] = EnumText(saved.Theme);
             root["defaultMode"] = EnumText(saved.DefaultMode);
@@ -146,7 +148,8 @@ internal sealed class JsonSettingsStore(StoragePaths paths,
             ReadValue(root, "answersEnabled", Defaults.AnswersEnabled, static _ => true),
             ReadValue(root, "answerMaxThreads", Defaults.AnswerMaxThreads, value => value is >= 0 and <= 256),
             ReadEnum(root, "answerLength", Defaults.AnswerLength),
-            ReadEnum(root, "cpuIndexing", Defaults.CpuIndexing));
+            ReadEnum(root, "cpuIndexing", Defaults.CpuIndexing),
+            ReadValue(root, "answerHeight", Defaults.AnswerHeight, value => value >= 80));
     }
 
     private static int ReadSchemaVersion(JsonObject root) =>

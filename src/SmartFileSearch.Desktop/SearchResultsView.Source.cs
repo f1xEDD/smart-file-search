@@ -53,12 +53,14 @@ public sealed partial class SearchResultsView
     {
         if (_model is not null) _model.PropertyChanged -= OnPreviewChanged;
         _model = model;
+        RefreshAnswerHeight();
         if (model is not null) model.PropertyChanged += OnPreviewChanged;
         SetSource();
     }
 
     private void OnPreviewChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(MainWindowViewModel.AnswerHeight)) RefreshAnswerHeight();
         if (args.PropertyName == nameof(MainWindowViewModel.SourcePreview)) SetSource();
         if (args.PropertyName == nameof(MainWindowViewModel.Text)) UpdateCounter();
     }

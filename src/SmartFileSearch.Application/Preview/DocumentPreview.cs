@@ -24,7 +24,7 @@ public readonly record struct PageMark(double X, double Y, double Width, double 
 public sealed record PreviewPage(double Width, double Height, int PixelWidth, int PixelHeight, byte[] Pixels, PageMark[] Marks)
 {
     internal int Number { get; init; }
-    internal string Text { get; init; } = "";
+    public string Text { get; internal init; } = "";
     internal List<(int Start, Letter Letter)> Glyphs { get; init; } = [];
     internal PreviewMatch[] Hits { get; init; } = [];
 }

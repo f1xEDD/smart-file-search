@@ -13,6 +13,8 @@ public sealed partial class SearchResultsView : UserControl
     {
         InitializeComponent();
         InitializeSource();
+        InitializeSplitter();
+        ResultList.KeyDown += OnResultKeyDown;
         SizeChanged += (_, args) => ArrangeColumns(args.NewSize.Width < 900);
     }
 

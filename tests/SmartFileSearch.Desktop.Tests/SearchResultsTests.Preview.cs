@@ -226,7 +226,7 @@ public sealed partial class SearchResultsTests
                 Press(window, key, physicalKey, RawInputModifiers.Alt);
                 await vm.FinishPendingWorkAsync();
                 Assert.Equal(fragments[expected].Text, vm.SteppedPreview?.Text);
-                Assert.True(Find<TextBlock>(view, "SteppedText").IsVisible);
+                Assert.True(Find<CopyTextBlock>(view, "SteppedText").IsVisible);
                 Assert.False(Find<HighlightedText>(view, "PreviewText").IsVisible);
                 Assert.Same(result, vm.SelectedResult);
                 Assert.Same(result, view.ResultsList.SelectedItem);

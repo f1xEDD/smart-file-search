@@ -7,7 +7,7 @@ using SmartFileSearch.Core.Search;
 
 namespace SmartFileSearch.Desktop;
 
-public sealed class HighlightedText : TextBlock
+public sealed class HighlightedText : CopyTextBlock
 {
     public static readonly StyledProperty<SearchResult?> ResultProperty =
         AvaloniaProperty.Register<HighlightedText, SearchResult?>(nameof(Result));
@@ -19,8 +19,6 @@ public sealed class HighlightedText : TextBlock
     static HighlightedText() => AffectsMeasure<HighlightedText>(ResultProperty, MarkBrushProperty, MarkInkBrushProperty);
 
     private (SearchResult? Result, double Width, Typeface Typeface, double Size, IBrush? Mark, IBrush? Ink) _lastLayout;
-
-    protected override Type StyleKeyOverride => typeof(TextBlock);
 
     public SearchResult? Result
     {
