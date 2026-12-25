@@ -3,6 +3,7 @@ using SmartFileSearch.Application.Indexing;
 using SmartFileSearch.Application.Searching;
 using SmartFileSearch.Core.Documents;
 using SmartFileSearch.Core.Errors;
+using SmartFileSearch.DocumentProcessing.FormatDetection;
 
 using Progress = SmartFileSearch.Application.Indexing.IndexingProgress;
 
@@ -14,6 +15,10 @@ public sealed record DocumentInspection(long SizeBytes, bool IsLarge, long Estim
     DocumentErrorCode? ErrorCode = null)
 {
     public DateTimeOffset? LastWriteUtc { get; init; }
+    public bool IsDirectory { get; init; }
+
+    public static bool CanInspectFormat(string path) =>
+        !Path.HasExtension(path) || DocumentFormatDetector.SupportsExtension(Path.GetExtension(path));
 }
 
 public interface IDocumentService

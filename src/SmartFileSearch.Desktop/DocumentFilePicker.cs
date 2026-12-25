@@ -6,22 +6,22 @@ namespace SmartFileSearch.Desktop;
 
 public interface IDocumentFilePicker
 {
-    Task<string?> PickAsync(TopLevel owner, LocalizedText text, CancellationToken cancellationToken);
+    Task<IReadOnlyList<string?>> PickAsync(TopLevel owner, LocalizedText text, CancellationToken cancellationToken);
 }
 
 internal sealed class DocumentFilePicker : IDocumentFilePicker
 {
-    public async Task<string?> PickAsync(TopLevel owner, LocalizedText text, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string?>> PickAsync(TopLevel owner, LocalizedText text, CancellationToken cancellationToken)
     {
         if (!owner.StorageProvider.CanOpen)
         {
-            return null;
+            return [];
         }
 
         var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = text["ChooseFile"],
-            AllowMultiple = false,
+            AllowMultiple = true,
             FileTypeFilter =
             [
                 new(text["SupportedFiles"]) { Patterns = ["*.pdf", "*.docx", "*.txt", "*.md"] },
@@ -35,7 +35,7 @@ internal sealed class DocumentFilePicker : IDocumentFilePicker
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return files.Count == 0 ? null : files[0].TryGetLocalPath();
+            return files.Select(file => file.TryGetLocalPath()).ToArray();
         }
         finally
         {

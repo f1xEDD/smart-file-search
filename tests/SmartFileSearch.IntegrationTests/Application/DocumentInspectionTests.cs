@@ -22,6 +22,7 @@ public sealed class DocumentInspectionTests
         var inspection = await fixture.Documents.InspectAsync(path, token);
 
         Assert.Equal(DocumentErrorCode.SourceUnavailable, inspection.ErrorCode);
+        Assert.Equal(directory, inspection.IsDirectory);
         Assert.Null(inspection.LastWriteUtc);
         Assert.Empty(await fixture.Documents.ListAsync(token));
     }

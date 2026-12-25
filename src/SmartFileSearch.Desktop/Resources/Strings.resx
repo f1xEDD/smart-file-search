@@ -19,7 +19,7 @@
   <data name="RussianName" xml:space="preserve"><value>Russian</value></data>
   <data name="Start" xml:space="preserve"><value>Start</value></data>
   <data name="StartTitle" xml:space="preserve"><value>Open a document</value></data>
-  <data name="DropFile" xml:space="preserve"><value>Drop a PDF, DOCX, Markdown or TXT file here</value></data>
+  <data name="DropFile" xml:space="preserve"><value>Drop PDF, DOCX, Markdown or TXT files here</value></data>
   <data name="ChooseFile" xml:space="preserve"><value>Choose file…</value></data>
   <data name="OfflineNote" xml:space="preserve"><value>Works offline. Files and queries never leave this computer.</value></data>
   <data name="DocumentSearch" xml:space="preserve"><value>Search this document</value></data>
@@ -168,8 +168,8 @@
   <data name="PreviewOpenSource" xml:space="preserve"><value>Open source</value></data>
   <data name="PreviewSourceUnavailable" xml:space="preserve"><value>Source unavailable</value></data>
   <data name="PreviewSourceOpenFailed" xml:space="preserve"><value>Couldn’t open the source file in the system app.</value></data>
-  <data name="DropSeveralTitle" xml:space="preserve"><value>Drop one file</value></data>
-  <data name="DropSeveralText" xml:space="preserve"><value>Open one document at a time.</value></data>
+  <data name="DropUnavailableTitle" xml:space="preserve"><value>Cannot open this item</value></data>
+  <data name="DropUnavailableText" xml:space="preserve"><value>Choose local files. Folders are not supported.</value></data>
   <data name="AlreadyIndexingTitle" xml:space="preserve"><value>A document is already being indexed</value></data>
   <data name="AlreadyIndexingText" xml:space="preserve"><value>Wait for indexing to finish or cancel it before opening another file.</value></data>
   <data name="IndexLockedTitle" xml:space="preserve"><value>Another process is indexing this document</value></data>
@@ -312,4 +312,18 @@
   <data name="AnswerHeight" xml:space="preserve"><value>Answer height</value></data>
   <data name="CopyFragment" xml:space="preserve"><value>Copy fragment</value></data>
   <data name="CopyPageText" xml:space="preserve"><value>Copy page text</value></data>
+  <data name="BatchCancelNote" xml:space="preserve"><value>Esc · up to 2 s. The current and remaining files will be skipped. Completed documents will be kept.</value></data>
+  <data name="BatchProgress" xml:space="preserve"><value>Document {0} of {1} · {2}</value></data>
+  <data name="BatchSummary" xml:space="preserve"><value>Added {0}, skipped {1}</value></data>
+  <data name="BatchLimit" xml:space="preserve"><value>Limit of {0} per batch. Skipped {1} over the limit.</value></data>
+  <data name="BatchDetails" xml:space="preserve"><value>Reasons for skipping</value></data>
+  <data name="BatchLargeTitle" xml:space="preserve"><value>Add large files?</value></data>
+  <data name="BatchLargeText" xml:space="preserve"><value>Large files: {0}. Their indexes need ≈ {1}.</value></data>
+  <data name="BatchYes" xml:space="preserve"><value>Add all</value></data>
+  <data name="BatchNo" xml:space="preserve"><value>Skip large files</value></data>
+  <data name="BatchDeclinedTitle" xml:space="preserve"><value>Large file declined</value></data>
+  <data name="BatchReadyTitle" xml:space="preserve"><value>Already indexed and unchanged</value></data>
+  <data name="BatchFolderTitle" xml:space="preserve"><value>Folders are not supported</value></data>
+  <data name="BatchUnknown" xml:space="preserve"><value>Unknown file</value></data>
+  <data name="BatchCpu" xml:space="preserve"><value>GPU unavailable. Build semantic indexes on CPU for all documents ({0})? This may take a long time.</value></data>
 </root>

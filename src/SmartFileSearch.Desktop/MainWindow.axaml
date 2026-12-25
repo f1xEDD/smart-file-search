@@ -155,6 +155,15 @@
                             </ScrollViewer>
                         </StackPanel>
                         <StackPanel Grid.Row="5">
+                            <TextBlock x:Name="BatchLimitWarning" Margin="14,6" Classes="warning contentWrap"
+                                       Text="{Binding BatchLimitMessage}"
+                                       IsVisible="{Binding BatchLimitMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <StackPanel Margin="14,6" Spacing="6" IsVisible="{Binding ShowBatchCancel}">
+                                <TextBlock Classes="ellipsize" Text="{Binding IndexingHeading}" />
+                                <Button x:Name="CancelBatch" Classes="shellButton" Content="{Binding Text[CancelIndexing]}"
+                                        Command="{Binding CancelIndexingCommand}" />
+                                <TextBlock Classes="muted contentWrap" Text="{Binding CancelIndexingNote}" />
+                            </StackPanel>
                             <Border Classes="hairline" />
                             <Grid ColumnDefinitions="*,Auto" Margin="14,9" ColumnSpacing="8" IsEnabled="{Binding IsReady}">
                                 <Button x:Name="OpenSettings" Classes="shellButton" Content="{Binding Text[Settings]}"
@@ -254,7 +263,7 @@
                 <TextBlock Text="{Binding Confirmation.Title}" Classes="heading contentWrap" FontSize="22" />
                 <TextBlock Text="{Binding Confirmation.Description}" Classes="contentWrap" />
                 <WrapPanel HorizontalAlignment="Right" ItemSpacing="8">
-                    <Button x:Name="RejectDocumentConfirmation" Classes="shellButton" Content="{Binding Text[Cancel]}"
+                    <Button x:Name="RejectDocumentConfirmation" Classes="shellButton" Content="{Binding Confirmation.Reject}"
                             Command="{Binding RejectDocumentConfirmationCommand}" />
                     <Button x:Name="AcceptDocumentConfirmation" Classes="shellButton" Content="{Binding Confirmation.Action}"
                             FontWeight="SemiBold" Command="{Binding AcceptDocumentConfirmationCommand}" />

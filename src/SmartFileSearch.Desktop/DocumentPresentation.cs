@@ -13,7 +13,7 @@ public sealed record DocumentCard(string Path, IReadOnlyList<SettingsRow> Detail
 
 public sealed record DocumentNotice(string Title, string Description, string? Action, bool IsError);
 
-public sealed record DocumentConfirmation(string Title, string Description, string Action);
+public sealed record DocumentConfirmation(string Title, string Description, string Action, string Reject);
 
 public sealed record IndexingDisplay(string Stage, string? Counter, string? Pages, string Percent, string Time,
     double Fraction, IReadOnlyList<StageSegment> Segments, string? Warning)
@@ -68,7 +68,7 @@ internal static class DocumentPresentation
             nameof(DocumentErrorCode.InsufficientDiskSpace) or nameof(DocumentErrorCode.IndexStorageFailed) => text["Retry"],
             _ => null
         };
-        return new(text[key + "Title"], description, action, key is not ("OpenCancelled" or "AlreadyIndexing" or "DropSeveral"));
+        return new(text[key + "Title"], description, action, key is not ("OpenCancelled" or "AlreadyIndexing" or "DropUnavailable"));
     }
 
     internal static string? FormatWarnings(ImmutableArray<ExtractionWarning> warnings, LocalizedText text)

@@ -80,7 +80,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool ShowStart => IsReady && !_settingsOpen && !HasDocumentPage;
     public bool ShowDocument => IsReady && !_settingsOpen && HasDocumentPage;
     public string ToolbarTitle => ShowSettings ? Text["Settings"] :
-        OpenDocument?.Name ?? (_notice is null ? Text["Start"] : _noticeName ?? Text["OpenDocumentTitle"]);
+        OpenDocument?.Name ?? (_notice is null && BatchSummary is null ? Text["Start"] : _noticeName ?? Text["OpenDocumentTitle"]);
     public string OpenShortcut => Text.Format("KeyOpen", PrimaryModifier);
     public bool IsRussian => Text.Culture.TwoLetterISOLanguageName == "ru";
     public bool IsEnglish => !IsRussian;
@@ -276,6 +276,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     internal void CancelPendingWork()
     {
+        _shuttingDown = true;
         InitializeCommand.Cancel();
         ClearHistoryCommand.Cancel();
         OpenDictionariesCommand.Cancel();
@@ -306,7 +307,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _pendingSave);
 
         // A search can update the result selection before it completes.
-        await Task.WhenAll(_previewWork.Append(_historyWork));
+        await Task.WhenAll(_previewWork.Append(_historyWork).Append(_semanticWork));
     }
 
     partial void OnFilterChanged(string value) => RefreshDocuments();
@@ -367,6 +368,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             RefreshLocalizedSettings();
             RefreshDocuments();
             RefreshDocumentNotice();
+            OnPropertyChanged(nameof(CpuPromptText));
             RefreshConfirmation();
             RefreshIndexingDisplay();
             LocalizeSearchResults();

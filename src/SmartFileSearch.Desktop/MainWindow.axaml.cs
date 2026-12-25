@@ -39,9 +39,10 @@ public sealed partial class MainWindow : Window
         AddHandler(DragDrop.DropEvent, (_, args) =>
         {
             viewModel.IsDraggingFiles = false;
-            if (viewModel.IsReady && !viewModel.HasDocumentConfirmation && args.DataTransfer.TryGetFiles() is { } items)
+            if (viewModel.CanChooseFiles && !viewModel.HasDocumentConfirmation && args.DataTransfer.TryGetFiles() is { } items)
             {
-                var paths = items.Select(item => item is IStorageFile file ? file.TryGetLocalPath() : null).ToArray();
+                var dropped = items.ToArray();
+                var paths = dropped.Select(item => item is IStorageFile || dropped.Length > 1 ? item.TryGetLocalPath() : null).ToArray();
                 viewModel.OpenDroppedFilesCommand.Execute(paths);
                 args.Handled = true;
             }
@@ -176,7 +177,7 @@ public sealed partial class MainWindow : Window
 
         void OnDragOver(object? sender, DragEventArgs args)
         {
-            bool valid = viewModel.IsReady && !viewModel.HasDocumentConfirmation &&
+            bool valid = viewModel.CanChooseFiles && !viewModel.HasDocumentConfirmation &&
                 args.DataTransfer.Formats.Contains(DataFormat.File);
             viewModel.IsDraggingFiles = valid;
             args.DragEffects = valid ? DragDropEffects.Copy : DragDropEffects.None;

@@ -69,26 +69,28 @@ public sealed partial class DocumentLoadingTests(HeadlessFixture fixture, ITestO
             RaiseDrag(window, DragDrop.DragLeaveEvent, multiple);
             Assert.False(vm.IsDraggingFiles);
             RaiseDrag(window, DragDrop.DropEvent, multiple);
-            Assert.Equal("Drop one file", vm.Notice?.Title);
-            Assert.Equal(1, source.Opens);
+            await vm.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
+            Assert.Equal("Added 2, skipped 0", vm.BatchSummary?.Title);
+            Assert.Equal(3, source.Opens);
 
             vm.OpenStartCommand.Execute(null);
             var folder = await window.StorageProvider.TryGetFolderFromPathAsync(new Uri(data.Path));
             var folderDrop = new DataTransfer();
             folderDrop.Add(DataTransferItem.CreateFile(Assert.IsAssignableFrom<IStorageFolder>(folder)));
             RaiseDrag(window, DragDrop.DropEvent, folderDrop);
-            Assert.Equal("Drop one file", vm.Notice?.Title);
+            Assert.Equal("Cannot open this item", vm.Notice?.Title);
             vm.OpenStartCommand.Execute(null);
             await vm.OpenDroppedFilesCommand.ExecuteAsync(new string?[] { null });
-            Assert.Equal("Drop one file", vm.Notice?.Title);
-            Assert.Equal(1, source.Opens);
+            Assert.Equal("Cannot open this item", vm.Notice?.Title);
+            Assert.Equal(3, source.Opens);
 
             var single = await TransferAsync(window, second);
             Assert.Equal(DragDropEffects.Copy, RaiseDrag(window, DragDrop.DragOverEvent, single).DragEffects);
             RaiseDrag(window, DragDrop.DropEvent, single);
             await vm.FinishPendingWorkAsync().WaitAsync(WaitTimeout, Token);
             Assert.False(vm.IsDraggingFiles);
-            Assert.Equal(2, source.Opens);
+            Assert.Equal(4, source.Opens);
+            Assert.Null(vm.BatchSummary);
             Assert.Equal("Second.txt", vm.SelectedDocument?.Name);
         });
     }
