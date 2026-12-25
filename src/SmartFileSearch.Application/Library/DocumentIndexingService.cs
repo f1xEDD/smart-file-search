@@ -46,6 +46,9 @@ public sealed class DocumentIndexingService(
         try
         {
             path = LocalPath.Resolve(path);
+            if (Directory.Exists(path))
+                return new(0, false, 0, DocumentErrorCode.SourceUnavailable) { IsDirectory = true };
+
             // Open for read permission and sharing checks without reading any content.
             using var source = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             long size = ReadSourceLength(path) ?? throw new FileNotFoundException();

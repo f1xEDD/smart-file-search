@@ -31,6 +31,8 @@ public sealed partial class MainWindowViewModel
     private (Guid Id, DateTimeOffset? IndexedAt)? _semanticDocument;
     private CancellationTokenSource? _semanticCancellation;
     private Task _semanticWork = Task.CompletedTask;
+    private Guid? _semanticProgressId;
+    private IReadOnlyList<Guid>? _semanticBatch;
     private double? _semanticFraction;
     private TimeSpan? _remaining;
     private SemanticIndex? _semanticIndex;
@@ -51,13 +53,13 @@ public sealed partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private void ApproveCpu() => RestartSemanticIndexing(true);
+    private void ApproveCpu() => RestartSemanticIndexing(true, _pendingCpu);
 
-    private void RestartSemanticIndexing(bool approved = false)
+    private void RestartSemanticIndexing(bool approved = false, IReadOnlyList<Guid>? ids = null)
     {
         CancelSemanticIndexing();
         _semanticDocument = null;
-        UpdateSemanticDocument(approved);
+        UpdateSemanticDocument(approved, ids);
     }
 
     private void OnRepairRequested(Guid id) => Dispatcher.UIThread.Post(() =>
@@ -76,16 +78,16 @@ public sealed partial class MainWindowViewModel
     private ConfirmationState? _confirmation;
 
     private IDocumentService Documents => _services.GetRequiredService<IDocumentService>();
-    private bool HasDocumentPage => OpenDocument is not null || _notice is not null;
+    private bool HasDocumentPage => OpenDocument is not null || _notice is not null || BatchSummary is not null;
     public bool ShowProgress => ShowDocument && _indexingRow?.Id == _openDocumentId && _indexingRow is not null;
     public bool ShowCard => ShowDocument && !ShowProgress && Card is not null;
     public bool HasDocumentNotice => Notice is not null;
     public bool HasDocumentConfirmation => Confirmation is not null;
-    public bool ShowSemanticIndexProgress => _semanticFraction.HasValue;
-    public string? SemanticIndexProgress => _semanticFraction is double fraction
+    public bool ShowSemanticIndexProgress => _semanticFraction.HasValue && _semanticProgressId == OpenDocument?.Id;
+    public string? SemanticIndexProgress => ShowSemanticIndexProgress && _semanticFraction is double fraction
         ? Text.Format("SemanticIndexProgress", fraction) + (_remaining is { } time
             ? Text.Format("SemanticEta", Math.Max(1, Math.Ceiling(time.TotalMinutes))) : "") : null;
-    public bool CanCancelIndexing => ShowProgress && !_documentToken.IsCancellationRequested && _cancelDocument is not null;
+    public bool CanCancelIndexing => (ShowProgress || ShowBatchCancel) && !_documentToken.IsCancellationRequested && _cancelDocument is not null;
     internal IndexingStatus? LastIndexingStatus { get; private set; }
 
     [ObservableProperty]
@@ -112,7 +114,9 @@ public sealed partial class MainWindowViewModel
         CopyPreviewCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(IsReady), AllowConcurrentExecutions = true)]
+    public bool CanChooseFiles => IsReady && !_batchActive;
+
+    [RelayCommand(CanExecute = nameof(CanChooseFiles), AllowConcurrentExecutions = true)]
     private Task ChooseFileAsync() => HasDocumentConfirmation ? Task.CompletedTask : StartDocumentWork(ChooseAndOpenAsync);
 
     private async Task ChooseAndOpenAsync(CancellationToken cancellationToken)
@@ -123,31 +127,33 @@ public sealed partial class MainWindowViewModel
         }
 
         var picker = _services.GetRequiredService<IDocumentFilePicker>();
-        string? path = await picker.PickAsync(_windowOwner, Text, cancellationToken);
-        if (path is not null)
-        {
-            await OpenPathAsync(path, force: false, cancellationToken);
-        }
+        var paths = await picker.PickAsync(_windowOwner, Text, cancellationToken);
+        if (paths is not [null])
+            await OpenFilesAsync(paths, cancellationToken);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task OpenDroppedFilesAsync(IReadOnlyList<string?> paths)
+    private Task OpenDroppedFilesAsync(IReadOnlyList<string?> paths) =>
+        !CanChooseFiles || HasDocumentConfirmation ? Task.CompletedTask :
+            StartDocumentWork(token => OpenFilesAsync(paths, token));
+
+    private Task OpenFilesAsync(IReadOnlyList<string?> paths, CancellationToken cancellationToken)
     {
-        if (!IsReady || HasDocumentConfirmation || paths.Count == 0)
+        if (paths.Count > 1)
         {
-            return Task.CompletedTask;
+            var seen = new HashSet<string>(StringComparer.FromComparison(PathComparison));
+            paths = paths.Where(path => path is null || seen.Add(path)).ToArray();
+            if (paths.Count > 1)
+                return OpenBatchAsync(paths, cancellationToken);
+        }
+        if (paths.Count == 1)
+        {
+            if (paths[0] is { } path)
+                return OpenPathAsync(path, force: false, cancellationToken);
+            ShowNotice("DropUnavailable");
         }
 
-        return StartDocumentWork(token =>
-        {
-            if (paths.Count == 1 && paths[0] is { } path)
-            {
-                return OpenPathAsync(path, force: false, token);
-            }
-
-            ShowNotice("DropSeveral");
-            return Task.CompletedTask;
-        });
+        return Task.CompletedTask;
     }
 
     private bool CanReindex() => Card?.CanReindex == true && _cancelDocument is null;
@@ -215,7 +221,10 @@ public sealed partial class MainWindowViewModel
     {
         if (HasDocumentConfirmation)
         {
-            RejectDocumentConfirmation();
+            if (_batchActive)
+                RequestDocumentCancellation();
+            else
+                RejectDocumentConfirmation();
         }
         else if (ShowSettings)
         {
@@ -245,7 +254,7 @@ public sealed partial class MainWindowViewModel
     {
         if (_cancelDocument is not null)
         {
-            if (_latestProgress is not null)
+            if (!_batchActive && _latestProgress is not null)
             {
                 ShowNotice("AlreadyIndexing", selectIndexing: true);
             }
@@ -328,6 +337,12 @@ public sealed partial class MainWindowViewModel
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        await IndexPathAsync(path, previous, force, cancellationToken);
+    }
+
+    private async Task<IndexingOutcome> IndexPathAsync(string path, DocumentListItem? previous, bool force,
+        CancellationToken cancellationToken)
+    {
         var previousId = _openDocumentId;
         var row = new DocumentRow(previous?.Document.DocumentId ?? Guid.NewGuid(), Path.GetFileName(path),
             previous?.Document.Format, DocumentRow.FormatAvatar(previous?.Document.Format, Text),
@@ -336,13 +351,17 @@ public sealed partial class MainWindowViewModel
         _latestProgress = progress;
         _indexingStarted = _clock.GetTimestamp();
         _indexingPages = previous?.Document.Metadata.PageCount;
+        bool followProgress = !_batchActive || _indexingRow is null || ShowProgress;
         _indexingRow = row;
-        ClearDocumentNotice();
-        _openDocumentId = row.Id;
-        _settingsOpen = false;
+        if (followProgress)
+        {
+            ClearDocumentNotice();
+            _openDocumentId = row.Id;
+            _settingsOpen = false;
+        }
         RefreshIndexingDisplay();
         RefreshDocuments();
-        OnPageNavigated();
+        if (followProgress) OnPageNavigated();
 
         IndexingOutcome outcome;
         using var timer = new PeriodicTimer(ProgressInterval);
@@ -359,8 +378,11 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception)
         {
-            Trace.TraceWarning("Indexing failed: {0}", exception.GetType().Name);
-            outcome = new(IndexingStatus.Failed, previous?.Document, [], DocumentErrorCode.IndexStorageFailed);
+            if (!_batchActive)
+                Trace.TraceWarning("Indexing failed: {0}", exception.GetType().Name);
+            var code = _batchActive && exception is UnauthorizedAccessException or FileNotFoundException
+                ? DocumentErrorCode.SourceUnavailable : DocumentErrorCode.IndexStorageFailed;
+            outcome = new(IndexingStatus.Failed, previous?.Document, [], code);
         }
         finally
         {
@@ -394,7 +416,9 @@ public sealed partial class MainWindowViewModel
             }
         }
 
-        await RefreshAfterIndexingAsync(row, outcome, notice, previousId);
+        if (!_batchActive)
+            await RefreshAfterIndexingAsync(row, outcome, notice, previousId);
+        return outcome;
     }
 
     private async Task RefreshAfterIndexingAsync(DocumentRow row, IndexingOutcome outcome, NoticeState? notice, Guid? previousId)
@@ -452,6 +476,7 @@ public sealed partial class MainWindowViewModel
             var current = progress.Value;
             ProgressDisplay = IndexingDisplay.Create(current, progress.Pages ?? _indexingPages,
                 _clock.GetElapsedTime(_indexingStarted), Text);
+            OnPropertyChanged(nameof(IndexingHeading));
             row.Subtitle = Text.Format("IndexingSubtitle", ProgressDisplay.Fraction);
         }
     }
@@ -476,7 +501,7 @@ public sealed partial class MainWindowViewModel
         bool wasVisible = HasDocumentConfirmation;
         Confirmation = _confirmation is { } state ? new(Text[state.Title], Text.Format(state.Description,
             state.Arguments.Select(arg => arg is long bytes ? DocumentRow.FormatSize(bytes, Text) : arg).ToArray()),
-            Text[state.Action]) : null;
+            Text[state.Action], Text[state.Title == "BatchLargeTitle" ? "BatchNo" : "Cancel"]) : null;
         if (wasVisible != HasDocumentConfirmation)
         {
             OnPropertyChanged(nameof(HasDocumentConfirmation));
@@ -499,6 +524,7 @@ public sealed partial class MainWindowViewModel
         }
 
         _settingsOpen = false;
+        _batchResult = null;
         _noticeName = path is null ? null : Path.GetFileName(path);
         _notice = new(key, null, path, force);
         RefreshDocumentNotice();
@@ -508,6 +534,7 @@ public sealed partial class MainWindowViewModel
 
     private void ClearDocumentNotice()
     {
+        _batchResult = null;
         _notice = null;
         _noticeName = null;
         RefreshDocumentNotice();
@@ -515,6 +542,7 @@ public sealed partial class MainWindowViewModel
 
     private void RestoreDocumentNotice(Guid documentId)
     {
+        _batchResult = null;
         _notice = _failedOpens.GetValueOrDefault(documentId);
         _noticeName = null;
         RefreshDocumentNotice();
@@ -522,6 +550,7 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshDocumentNotice()
     {
+        RefreshBatchSummary();
         if (_notice is not { } state)
         {
             Notice = null;
@@ -544,12 +573,18 @@ public sealed partial class MainWindowViewModel
         NotifyDocumentCommands();
     }
 
-    private void UpdateSemanticDocument(bool approved = false)
+    private void UpdateSemanticDocument(bool approved = false, IReadOnlyList<Guid>? ids = null)
     {
+        if (_batchActive || _shuttingDown) return;
         var document = OpenDocument?.Item?.Document;
         (Guid Id, DateTimeOffset? IndexedAt)? selected = document is { IndexState: IndexState.Ready }
             ? (document.DocumentId, document.IndexedAtUtc) : null;
-        if (selected == _semanticDocument)
+        if (ids is null && selected is { } member && _semanticBatch?.Contains(member.Id) == true)
+        {
+            _semanticDocument = selected;
+            return;
+        }
+        if (ids is null && selected == _semanticDocument)
         {
             return;
         }
@@ -565,39 +600,60 @@ public sealed partial class MainWindowViewModel
             }
             var request = new CancellationTokenSource();
             _semanticCancellation = request;
-            var progress = new System.Progress<Progress>(value =>
-            {
-                if (ReferenceEquals(_semanticCancellation, request) && value.IsSemantic)
-                {
-                    _remaining = value.EstimatedRemaining;
-                    _semanticFraction = value.Fraction;
-                    NotifySemanticProgress();
-                }
-            });
-            var work = RunSemanticIndexingAsync(next.Id, progress, approved || CpuBuild, request);
+            _semanticBatch = ids;
+            var work = RunSemanticIndexingAsync(ids ?? [next.Id], approved || CpuBuild, request);
             _semanticWork = _semanticWork.IsCompleted ? work : Task.WhenAll(_semanticWork, work);
         }
     }
 
-    private async Task RunSemanticIndexingAsync(Guid documentId, IProgress<Progress> progress, bool allowCpu, CancellationTokenSource request)
+    private async Task RunSemanticIndexingAsync(IReadOnlyList<Guid> ids, bool allowCpu, CancellationTokenSource request)
     {
         try
         {
-            var outcome = await Task.Run(() => Documents.BuildSemanticIndexAsync(documentId, progress, allowCpu, request.Token), request.Token);
-            if (ReferenceEquals(_semanticCancellation, request) && outcome?.NeedsCpuApproval == true && CpuAsk)
+            var pending = new List<Guid>();
+            foreach (var id in ids)
+            {
+                if (request.IsCancellationRequested) return;
+                try
+                {
+                    _semanticProgressId = id;
+                    _semanticFraction = null;
+                    NotifySemanticProgress();
+                    var progress = new System.Progress<Progress>(value =>
+                    {
+                        if (ReferenceEquals(_semanticCancellation, request) && _semanticProgressId == id && value.IsSemantic)
+                        {
+                            _remaining = value.EstimatedRemaining;
+                            _semanticFraction = value.Fraction;
+                            NotifySemanticProgress();
+                        }
+                    });
+                    var outcome = await Task.Run(() => Documents.BuildSemanticIndexAsync(id, progress, allowCpu, request.Token), request.Token);
+                    if (outcome?.NeedsCpuApproval == true && CpuAsk && !allowCpu)
+                        pending.Add(id);
+                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception exception)
+                {
+                    Trace.TraceWarning("Semantic indexing stopped ({0}).", exception.GetType().Name);
+                }
+            }
+
+            if (ReferenceEquals(_semanticCancellation, request) && pending.Count > 0)
+            {
+                _pendingCpu = pending;
+                OnPropertyChanged(nameof(CpuPromptText));
                 ShowCpuPrompt = true;
-        }
-        catch (OperationCanceledException) when (request.IsCancellationRequested)
-        {
-        }
-        catch (Exception exception)
-        {
-            Trace.TraceWarning("Semantic indexing stopped ({0}).", exception.GetType().Name);
+            }
         }
         finally
         {
             if (ReferenceEquals(_semanticCancellation, request))
             {
+                _semanticBatch = null;
                 _semanticCancellation = null;
                 _semanticFraction = null;
                 NotifySemanticProgress();
@@ -610,6 +666,8 @@ public sealed partial class MainWindowViewModel
     [RelayCommand]
     private void CancelSemanticIndexing()
     {
+        _semanticBatch = null;
+        _pendingCpu = null;
         ShowCpuPrompt = false;
         _remaining = null;
         var request = _semanticCancellation;
@@ -668,6 +726,10 @@ public sealed partial class MainWindowViewModel
 
     private void NotifyDocumentCommands()
     {
+        ChooseFileCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(ShowBatchCancel));
+        OnPropertyChanged(nameof(CancelIndexingNote));
+        OnPropertyChanged(nameof(BatchLimitMessage));
         OnPropertyChanged(nameof(CanCancelIndexing));
         CancelIndexingCommand.NotifyCanExecuteChanged();
         ReindexCommand.NotifyCanExecuteChanged();

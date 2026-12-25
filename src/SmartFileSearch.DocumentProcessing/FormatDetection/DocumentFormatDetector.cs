@@ -16,12 +16,7 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
     {
         string extension = Path.GetExtension(path).ToLowerInvariant();
         DocumentFormat? textFormat = GetTextFormat(extension);
-        DocumentFormat? damagedFormat = extension switch
-        {
-            ".docx" => DocumentFormat.Docx,
-            ".pdf" => DocumentFormat.Pdf,
-            _ => null
-        };
+        DocumentFormat? damagedFormat = GetBinaryFormat(extension);
 
         if (header.StartsWith("%PDF-"u8))
         {
@@ -91,6 +86,19 @@ public sealed class DocumentFormatDetector : IDocumentFormatDetector
             ContainsPdfMarker(sample, atStartOnly: GetTextFormat(Path.GetExtension(path).ToLowerInvariant()).HasValue &&
                 !HasNonPaddingNul(sample));
     }
+
+    public static bool SupportsExtension(string extension)
+    {
+        extension = extension.ToLowerInvariant();
+        return GetBinaryFormat(extension).HasValue || GetTextFormat(extension).HasValue;
+    }
+
+    private static DocumentFormat? GetBinaryFormat(string extension) => extension switch
+    {
+        ".docx" => DocumentFormat.Docx,
+        ".pdf" => DocumentFormat.Pdf,
+        _ => null
+    };
 
     private static DocumentFormat? GetTextFormat(string extension) => extension switch
     {

@@ -15,10 +15,13 @@ internal sealed class TestDocumentPicker : IDocumentFilePicker
     public Func<CancellationToken, Task<string?>>? Pick { get; set; }
     public int Calls { get; private set; }
 
-    public Task<string?> PickAsync(TopLevel owner, LocalizedText text, CancellationToken cancellationToken)
+    public IReadOnlyList<string?>? Paths { get; set; }
+
+    public async Task<IReadOnlyList<string?>> PickAsync(TopLevel owner, LocalizedText text, CancellationToken cancellationToken)
     {
         Calls++;
-        return Pick is { } pick ? pick(cancellationToken) : Task.FromResult(Path);
+        var path = Pick is { } pick ? await pick(cancellationToken) : Path;
+        return Paths ?? (path is null ? [] : [path]);
     }
 }
 
@@ -50,13 +53,17 @@ internal sealed class TestDocumentService : IDocumentService
         Deletes++;
     }
 
-    public Task<DocumentInspection> InspectAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Inspection);
+    public Func<string, DocumentInspection>? Inspect { get; set; }
+    public Task<DocumentInspection> InspectAsync(string path, CancellationToken cancellationToken) =>
+        Task.FromResult(Inspect?.Invoke(path) ?? Inspection);
 
+    public Guid? LastSemanticId { get; private set; }
     public bool? CpuAllowed { get; private set; }
 
     public Task<SemanticIndexOutcome?> BuildSemanticIndexAsync(Guid documentId, IProgress<Progress>? progress,
         bool allowCpu, CancellationToken cancellationToken)
     {
+        LastSemanticId = documentId;
         CpuAllowed = allowCpu;
         return BuildSemanticIndexAsync(documentId, progress, cancellationToken);
     }

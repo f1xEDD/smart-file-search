@@ -19,7 +19,7 @@
   <data name="RussianName" xml:space="preserve"><value>Русский</value></data>
   <data name="Start" xml:space="preserve"><value>Старт</value></data>
   <data name="StartTitle" xml:space="preserve"><value>Откройте документ</value></data>
-  <data name="DropFile" xml:space="preserve"><value>Перетащите сюда файл PDF, DOCX, Markdown или TXT</value></data>
+  <data name="DropFile" xml:space="preserve"><value>Перетащите сюда файлы PDF, DOCX, Markdown или TXT</value></data>
   <data name="ChooseFile" xml:space="preserve"><value>Выбрать файл…</value></data>
   <data name="OfflineNote" xml:space="preserve"><value>Работает офлайн. Файлы и запросы остаются на этом компьютере.</value></data>
   <data name="DocumentSearch" xml:space="preserve"><value>Поиск в документе</value></data>
@@ -168,8 +168,8 @@
   <data name="PreviewOpenSource" xml:space="preserve"><value>Открыть исходник</value></data>
   <data name="PreviewSourceUnavailable" xml:space="preserve"><value>Исходник недоступен</value></data>
   <data name="PreviewSourceOpenFailed" xml:space="preserve"><value>Не удалось открыть исходный файл в системном приложении.</value></data>
-  <data name="DropSeveralTitle" xml:space="preserve"><value>Перетащите один файл</value></data>
-  <data name="DropSeveralText" xml:space="preserve"><value>Открывайте по одному документу.</value></data>
+  <data name="DropUnavailableTitle" xml:space="preserve"><value>Не удалось открыть объект</value></data>
+  <data name="DropUnavailableText" xml:space="preserve"><value>Выберите локальные файлы. Папки не поддерживаются.</value></data>
   <data name="AlreadyIndexingTitle" xml:space="preserve"><value>Документ уже индексируется</value></data>
   <data name="AlreadyIndexingText" xml:space="preserve"><value>Дождитесь завершения индексации или отмените её перед открытием другого файла.</value></data>
   <data name="IndexLockedTitle" xml:space="preserve"><value>Другой процесс индексирует документ</value></data>
@@ -312,4 +312,18 @@
   <data name="AnswerHeight" xml:space="preserve"><value>Высота ответа</value></data>
   <data name="CopyFragment" xml:space="preserve"><value>Копировать фрагмент</value></data>
   <data name="CopyPageText" xml:space="preserve"><value>Копировать текст страницы</value></data>
+  <data name="BatchCancelNote" xml:space="preserve"><value>Esc · до 2 с. Текущий и оставшиеся файлы будут пропущены; готовые документы сохранятся.</value></data>
+  <data name="BatchProgress" xml:space="preserve"><value>Документ {0} из {1} · {2}</value></data>
+  <data name="BatchSummary" xml:space="preserve"><value>Добавлено {0}, пропущено {1}</value></data>
+  <data name="BatchLimit" xml:space="preserve"><value>Лимит за раз — {0}. Сверх лимита пропущено {1}.</value></data>
+  <data name="BatchDetails" xml:space="preserve"><value>Причины пропуска</value></data>
+  <data name="BatchLargeTitle" xml:space="preserve"><value>Добавить большие файлы?</value></data>
+  <data name="BatchLargeText" xml:space="preserve"><value>Больших файлов — {0}. Для индексов потребуется ≈ {1}.</value></data>
+  <data name="BatchYes" xml:space="preserve"><value>Добавить все</value></data>
+  <data name="BatchNo" xml:space="preserve"><value>Пропустить большие</value></data>
+  <data name="BatchDeclinedTitle" xml:space="preserve"><value>Большой файл пропущен по вашему выбору</value></data>
+  <data name="BatchReadyTitle" xml:space="preserve"><value>Уже проиндексирован без изменений</value></data>
+  <data name="BatchFolderTitle" xml:space="preserve"><value>Папки не поддерживаются</value></data>
+  <data name="BatchUnknown" xml:space="preserve"><value>Неизвестный файл</value></data>
+  <data name="BatchCpu" xml:space="preserve"><value>GPU недоступен. Построить смысловой индекс на CPU для всех документов ({0})? Это может занять много времени.</value></data>
 </root>
