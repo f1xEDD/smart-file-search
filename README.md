@@ -150,7 +150,7 @@ question and unloads after idling. Without models the app is still a full keywor
 
 ### Windows x64
 
-1. Download `SmartFileSearch-1.0.1-win-x64.exe` from the
+1. Download `SmartFileSearch-1.0.2-win-x64.exe` from the
    [release page](https://github.com/f1xEDD/smart-file-search/releases/latest) and run it. A per-user install needs
    no administrator rights; .NET does not have to be installed separately.
 2. On the last step keep "Download models (≈ 3.7 GB)" checked if you want answers and semantic search. The models are
